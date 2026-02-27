@@ -56,6 +56,7 @@ async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
         "feature_tree": lpd.get("feature_tree", []),
         "totals": lpd.get("totals", {}),
         "prototype_config": lpd.get("prototype_config", {}),
+        "prototype_screens": lpd.get("prototype_screens", []),
         "confidence_scores": lpd.get("confidence_scores", {}),
         "discussions": discussions,
     }
@@ -82,6 +83,7 @@ async def toggle_feature(
     # Update stored data
     lpd["feature_tree"] = result["feature_tree"]
     lpd["totals"] = result["totals"]
+    lpd["prototype_screens"] = result.get("prototype_screens", [])
     proposal.living_proposal_data = lpd
     flag_modified(proposal, "living_proposal_data")
 
@@ -108,6 +110,7 @@ async def toggle_feature(
         "totals": result["totals"],
         "feature_tree": result["feature_tree"],
         "impact_note": impact_note,
+        "prototype_screens": result.get("prototype_screens", []),
     }
 
 

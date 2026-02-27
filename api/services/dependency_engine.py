@@ -107,6 +107,66 @@ def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
     }
 
 
+# Feature name keywords → screen template mapping
+_FEATURE_SCREEN_MAP = {
+    "login": "login_screen",
+    "sign up": "login_screen",
+    "registration": "login_screen",
+    "auth": "login_screen",
+    "home": "home_dashboard",
+    "dashboard": "home_dashboard",
+    "search": "search_filter_list",
+    "filter": "search_filter_list",
+    "discover": "search_filter_list",
+    "booking": "booking_flow",
+    "appointment": "booking_flow",
+    "schedule": "booking_flow",
+    "calendar": "booking_flow",
+    "payment": "payment_screen",
+    "checkout": "payment_screen",
+    "billing": "payment_screen",
+    "stripe": "payment_screen",
+    "map": "search_filter_list",
+    "profile": "home_dashboard",
+    "chat": "home_dashboard",
+    "message": "home_dashboard",
+    "notification": "home_dashboard",
+}
+
+
+def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
+    """Build prototype screen configs from the feature tree.
+
+    Maps enabled features to screen templates. Each screen includes
+    the feature_id so the frontend can show/hide screens on toggle.
+    """
+    screens: list[dict] = []
+    seen_templates: set[str] = set()
+
+    # Always include splash
+    screens.append({"id": "splash", "template": "splash_screen", "feature_id": None})
+
+    for mod in feature_tree:
+        for feat in mod.get("features", []):
+            name_lower = feat.get("name", "").lower()
+            template = None
+            for keyword, tmpl in _FEATURE_SCREEN_MAP.items():
+                if keyword in name_lower:
+                    template = tmpl
+                    break
+
+            if template and template not in seen_templates:
+                seen_templates.add(template)
+                screens.append({
+                    "id": f"screen-{feat.get('feature_id', '')}",
+                    "template": template,
+                    "feature_id": feat.get("feature_id"),
+                    "enabled": feat.get("enabled", True),
+                })
+
+    return screens
+
+
 async def toggle_feature(feature_id: str, enabled: bool, current_state: dict) -> dict:
     """Toggle a feature and cascade changes through dependencies."""
     feature_tree = current_state.get("feature_tree", [])
@@ -118,8 +178,10 @@ async def toggle_feature(feature_id: str, enabled: bool, current_state: dict) ->
                 feat["enabled"] = enabled
 
     totals = calculate_totals(feature_tree, strategy)
+    prototype_screens = build_prototype_screens(feature_tree)
 
     return {
         "feature_tree": feature_tree,
         "totals": totals,
+        "prototype_screens": prototype_screens,
     }
