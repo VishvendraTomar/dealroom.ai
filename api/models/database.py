@@ -27,17 +27,6 @@ def utcnow():
     return datetime.now(timezone.utc)
 
 
-class Client(Base):
-    """Client/organization that can have multiple proposals."""
-    __tablename__ = "clients"
-
-    id = Column(String, primary_key=True, default=generate_uuid)
-    name = Column(String, nullable=False)
-    domain = Column(String, nullable=True)  # healthcare, fintech, ecommerce, etc.
-    intel = Column(JSON, default=dict)  # competitive intelligence
-    created_at = Column(DateTime, default=utcnow)
-
-
 class CaseStudy(Base):
     """Knowledge base of past projects for matching."""
     __tablename__ = "case_studies"
@@ -45,11 +34,10 @@ class CaseStudy(Base):
     id = Column(String, primary_key=True, default=generate_uuid)
     title = Column(String, nullable=False)
     domain = Column(String, nullable=False)  # healthcare, fintech, ecommerce, etc.
-    client_type = Column(String, nullable=True)  # startup, enterprise, agency
     summary = Column(Text, nullable=False)
     challenges = Column(JSON, default=list)
     solutions = Column(JSON, default=list)
-    outcomes = Column(JSON, default=list)
+    key_features = Column(JSON, default=list)
     tech_stack = Column(JSON, default=list)
     timeline_weeks = Column(Integer, nullable=True)
     budget_range = Column(String, nullable=True)  # "100k-150k", "150k-200k"
@@ -63,7 +51,6 @@ class Proposal(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid)
     slug = Column(String, unique=True, default=generate_slug, index=True)
-    client_id = Column(String, ForeignKey("clients.id"), nullable=True)
     rfp_filename = Column(String, default="")
     rfp_text = Column(Text, default="")
     rfp_pages = Column(JSON, default=list)
@@ -89,6 +76,10 @@ class AnalysisState(Base):
     confidence_scores = Column(JSON, default=dict)
     prototype_config = Column(JSON, default=dict)
     agent_messages = Column(JSON, default=list)
+    # Cached LLM outputs (generated once during analysis, reused in generate-living)
+    impact_notes = Column(JSON, default=list)  # Feature impact notes
+    case_studies = Column(JSON, default=list)  # Matched case studies with summaries
+    feature_estimates = Column(JSON, default=list)  # Per-feature hour estimates
 
 
 class AnalyticsEvent(Base):

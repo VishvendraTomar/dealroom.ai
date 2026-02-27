@@ -7,34 +7,6 @@ class HealthResponse(BaseModel):
     status: str
 
 
-# ─── Client Schemas ───────────────────────────────────────────────────────────
-
-
-class CreateClientRequest(BaseModel):
-    name: str
-    domain: str | None = None
-
-
-class UpdateClientRequest(BaseModel):
-    name: str | None = None
-    domain: str | None = None
-    intel: dict | None = None
-
-
-class ClientResponse(BaseModel):
-    id: str
-    name: str
-    domain: str | None
-    intel: dict
-    created_at: datetime
-
-    model_config = {"from_attributes": True}
-
-
-class ClientListResponse(BaseModel):
-    clients: list[ClientResponse]
-
-
 # ─── Case Study Schemas ───────────────────────────────────────────────────────
 
 

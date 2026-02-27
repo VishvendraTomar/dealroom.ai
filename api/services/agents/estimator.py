@@ -2,7 +2,7 @@ import json
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR, MODEL_FAST
-from services.agents._llm import call_llm_streaming
+from services.agents._llm import call_llm_streaming, extract_json
 
 # Progress hints emitted at token thresholds so the UI shows activity
 _PROGRESS_HINTS = [
@@ -49,9 +49,9 @@ async def run_estimator(
             char_count += len(chunk)
             yield {"event": "agent_stream", "agent": "estimator", "chunk": chunk}
 
-            # Emit progress hints at character thresholds
+            # Emit progress hints at character thresholds (not insights)
             while hint_idx < len(_PROGRESS_HINTS) and char_count >= _PROGRESS_HINTS[hint_idx][0]:
-                yield {"event": "agent_insight", "agent": "estimator", "text": _PROGRESS_HINTS[hint_idx][1]}
+                yield {"event": "agent_progress", "agent": "estimator", "text": _PROGRESS_HINTS[hint_idx][1]}
                 hint_idx += 1
     except Exception as e:
         yield {"event": "agent_insight", "agent": "estimator", "text": f"Estimation encountered an issue: {e}"}
@@ -59,16 +59,16 @@ async def run_estimator(
         return
 
     try:
-        parsed = _extract_json(full_response)
+        parsed = extract_json(full_response)
 
         # Emit confidence update
         scores = parsed.get("confidence_scores", {})
         if scores:
             yield {"event": "confidence_update", "scores": scores}
 
-        # Emit clean human-readable insights
-        for insight in _build_insights(parsed):
-            yield {"event": "agent_insight", "agent": "estimator", "text": insight}
+        # Emit single consolidated insight block
+        insight_text = _build_insights(parsed)
+        yield {"event": "agent_insight", "agent": "estimator", "text": insight_text}
 
         yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete", "result": parsed}
     except Exception:
@@ -80,14 +80,14 @@ async def run_estimator(
         yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete (raw)", "result": {"raw": full_response}}
 
 
-def _build_insights(parsed: dict) -> list[str]:
-    """Extract human-readable insights from parsed estimator output."""
-    insights = []
+def _build_insights(parsed: dict) -> str:
+    """Build a single formatted insight block from parsed estimator output."""
+    bullets = []
 
     estimates = parsed.get("feature_estimates", [])
     if estimates:
         total_hours = sum(m.get("subtotal_hours", 0) for m in estimates)
-        insights.append(f"Estimated {total_hours:,} total development hours across {len(estimates)} modules")
+        bullets.append(f"Estimated {total_hours:,} total development hours across {len(estimates)} modules")
 
     strategies = parsed.get("strategies", {})
     for key in ["conservative", "balanced", "aggressive"]:
@@ -98,21 +98,17 @@ def _build_insights(parsed: dict) -> list[str]:
             team = s.get("team_size", "?")
             cost_str = f"${cost:,.0f}" if isinstance(cost, (int, float)) else str(cost)
             label = {"conservative": "Conservative", "balanced": "Balanced", "aggressive": "Aggressive"}[key]
-            insights.append(f"{label}: {cost_str} · {weeks} weeks · {team}-person team")
+            bullets.append(f"{label}: {cost_str} · {weeks} weeks · {team}-person team")
 
     scores = parsed.get("confidence_scores", {})
     overall = scores.get("overall", 0)
     if overall:
         pct = round(overall * 100)
-        insights.append(f"Overall confidence: {pct}%")
+        bullets.append(f"Overall confidence: {pct}%")
 
-    return insights
+    lines = ["Cost Estimation"]
+    for b in bullets:
+        lines.append(f"- {b}")
+    return "\n".join(lines)
 
 
-def _extract_json(text: str) -> dict:
-    text = text.strip()
-    if text.startswith("```"):
-        lines = text.split("\n")
-        lines = [l for l in lines if not l.strip().startswith("```")]
-        text = "\n".join(lines)
-    return json.loads(text)

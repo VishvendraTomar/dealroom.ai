@@ -359,36 +359,49 @@ const MOCK_DATA: ProposalData = {
   case_studies: [
     {
       id: "cs-001",
-      title: "Patient Portal for Regional Health Network",
+      title: "HIPAA-Compliant Patient Scheduling & Telehealth Platform",
       domain: "Healthcare",
       relevance_summary:
         "Similar HIPAA-compliant patient scheduling and provider management features with mobile-first design.",
-      outcomes: [
-        "40% reduction in no-shows",
-        "2.5x increase in patient engagement",
+      key_features: [
+        "HL7 FHIR-based EHR integration",
+        "Real-time appointment sync across 10+ locations",
+        "HIPAA-compliant messaging with E2E encryption",
+        "Multi-language patient interface",
       ],
+      tech_stack: ["React Native", "Node.js", "PostgreSQL", "AWS"],
       budget_range: "$150K - $200K",
-      timeline_weeks: 14,
+      timeline_weeks: 24,
     },
     {
       id: "cs-002",
-      title: "Telehealth Platform for MultiCare",
+      title: "HIPAA-Compliant Video Consultation & Assessment Platform",
       domain: "Healthcare",
       relevance_summary:
-        "Video consultation and appointment booking system with EHR integration.",
-      outcomes: ["95% patient satisfaction", "30% operational cost reduction"],
-      budget_range: "$180K - $250K",
-      timeline_weeks: 18,
+        "Video consultation and appointment booking system with clinical assessment scoring and e-prescribing.",
+      key_features: [
+        "HIPAA-compliant video consultations",
+        "Automated clinical assessment scoring",
+        "Real-time insurance eligibility verification",
+      ],
+      tech_stack: ["React", "Node.js", "PostgreSQL", "Twilio"],
+      budget_range: "$140K - $180K",
+      timeline_weeks: 22,
     },
     {
       id: "cs-003",
-      title: "Wellness App for Corporate Clients",
-      domain: "Healthcare",
+      title: "PCI-DSS Compliant Digital Banking & Mobile Check Deposit Platform",
+      domain: "Fintech",
       relevance_summary:
-        "Employee wellness tracking with booking and payment features.",
-      outcomes: ["25% improvement in employee health metrics"],
-      budget_range: "$100K - $150K",
-      timeline_weeks: 12,
+        "Secure payment processing and multi-region deployment with compliance-first architecture.",
+      key_features: [
+        "PCI-DSS Level 1 compliant payments",
+        "ML-based real-time fraud detection",
+        "Mobile check deposit with OCR",
+      ],
+      tech_stack: ["React Native", "Node.js", "PostgreSQL", "Stripe"],
+      budget_range: "$250K - $350K",
+      timeline_weeks: 32,
     },
   ],
 };
@@ -1085,28 +1098,47 @@ function CaseStudyCard({ caseStudy }: { caseStudy: CaseStudy }) {
           </p>
         )}
 
-        <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-          <div className="flex gap-3 text-[10px] text-gray-500">
-            {caseStudy.timeline_weeks && (
-              <span className="flex items-center gap-1">
-                <Clock className="size-3" />
-                {caseStudy.timeline_weeks} wks
-              </span>
-            )}
-            {caseStudy.budget_range && (
-              <span className="flex items-center gap-1">
-                <DollarSign className="size-3" />
-                {caseStudy.budget_range}
-              </span>
-            )}
+        {caseStudy.key_features && caseStudy.key_features.length > 0 && (
+          <ul className="space-y-1 mb-3">
+            {caseStudy.key_features.map((feature, idx) => (
+              <li
+                key={idx}
+                className="text-xs text-gray-600 flex items-start gap-1.5"
+              >
+                <CheckCircle2 className="size-3 mt-0.5 shrink-0 text-emerald-500" />
+                <span>{feature}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {caseStudy.tech_stack && caseStudy.tech_stack.length > 0 && (
+          <div className="flex flex-wrap gap-1 mb-3">
+            {caseStudy.tech_stack.map((tech, idx) => (
+              <Badge
+                key={idx}
+                variant="secondary"
+                className="text-[9px] px-1.5 py-0 bg-slate-100 text-slate-600 border-0"
+              >
+                {tech}
+              </Badge>
+            ))}
           </div>
-          <a
-            href="#"
-            className="text-[10px] text-blue-600 hover:text-blue-700 flex items-center gap-1"
-          >
-            View details
-            <ExternalLink className="size-3" />
-          </a>
+        )}
+
+        <div className="flex items-center gap-3 pt-2 border-t border-gray-100 text-[10px] text-gray-500">
+          {caseStudy.timeline_weeks && (
+            <span className="flex items-center gap-1">
+              <Clock className="size-3" />
+              {caseStudy.timeline_weeks} wks
+            </span>
+          )}
+          {caseStudy.budget_range && (
+            <span className="flex items-center gap-1">
+              <DollarSign className="size-3" />
+              {caseStudy.budget_range}
+            </span>
+          )}
         </div>
       </CardContent>
     </Card>

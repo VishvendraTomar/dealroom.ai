@@ -75,7 +75,8 @@ export interface CaseStudy {
   title: string;
   domain: string;
   relevance_summary?: string;
-  outcomes?: string[];
+  key_features?: string[];
+  tech_stack?: string[];
   budget_range?: string;
   timeline_weeks?: number;
 }

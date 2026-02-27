@@ -5,9 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.database import AnalysisState, Proposal, get_db
 from models.schemas import StrategySelectRequest
 from services.budget_analyzer import analyze_budget_compromises, generate_key_factors
-from services.case_study_matcher import get_case_studies_for_proposal
 from services.dependency_engine import build_feature_tree, calculate_totals, build_prototype_screens
-from services.impact_generator import generate_impact_notes
 
 router = APIRouter()
 
@@ -82,7 +80,6 @@ async def generate_living(
     analyst_result: dict = {}
     architect_result: dict = {}
     estimator_result: dict = {}
-    feature_estimates: list[dict] = []
 
     for msg in (state.agent_messages or []):
         agent = msg.get("agent")
@@ -93,22 +90,17 @@ async def generate_living(
             architect_result = result
         elif agent == "estimator":
             estimator_result = result
-            feature_estimates = result.get("feature_estimates", [])
 
-    # Generate impact notes (LLM call)
-    impact_notes = await generate_impact_notes(modules)
+    # Use cached LLM outputs from AnalysisState (generated once during analysis)
+    # This avoids redundant LLM calls and ensures consistency
+    impact_notes = state.impact_notes or []
+    case_studies = state.case_studies or []
+    feature_estimates = state.feature_estimates or estimator_result.get("feature_estimates", [])
 
     # Build feature tree + totals + prototype screens
     feature_tree = build_feature_tree(modules, strategy, feature_estimates, impact_notes)
     totals = calculate_totals(feature_tree, strategy)
     prototype_screens = build_prototype_screens(feature_tree)
-
-    # Get relevant case studies
-    case_studies = await get_case_studies_for_proposal(
-        analyst_result=analyst_result,
-        architect_result=architect_result,
-        limit=3,
-    )
 
     # Generate budget compromise scenarios
     budget_scenarios = await analyze_budget_compromises(

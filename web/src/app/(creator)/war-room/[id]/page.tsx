@@ -183,6 +183,9 @@ export default function WarRoomPage() {
       setAgentStatuses((prev) =>
         prev[agent] === "thinking" ? { ...prev, [agent]: "speaking" } : prev,
       );
+    } else if (eventName === "agent_progress" && agent) {
+      // Transient progress — update the agent card status text, don't add to messages
+      setAgentStatuses((prev) => ({ ...prev, [agent]: "speaking" }));
     } else if (eventName === "agent_insight" && agent) {
       addMessage({ agent, type: "insight", text: evt.text as string });
     } else if (eventName === "agent_flag") {
@@ -500,7 +503,15 @@ export default function WarRoomPage() {
                       );
                     }
 
-                    // insight
+                    // insight — parse title + bullet points format
+                    const lines = msg.text.split("\n");
+                    const title =
+                      lines[0] && !lines[0].startsWith("- ") ? lines[0] : null;
+                    const bullets = lines
+                      .filter((l) => l.startsWith("- "))
+                      .map((l) => l.slice(2));
+                    const plainText = !title && bullets.length === 0;
+
                     return (
                       <motion.div
                         key={msg.id}
@@ -516,9 +527,34 @@ export default function WarRoomPage() {
                             {meta.label}
                           </span>
                         </div>
-                        <p className="whitespace-pre-wrap text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-5.5">
-                          {msg.text}
-                        </p>
+                        {plainText ? (
+                          <p className="whitespace-pre-wrap text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-5.5">
+                            {msg.text}
+                          </p>
+                        ) : (
+                          <div className="pl-5.5">
+                            {title && (
+                              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                                {title}
+                              </p>
+                            )}
+                            {bullets.length > 0 && (
+                              <ul className="space-y-0.5">
+                                {bullets.map((bullet, idx) => (
+                                  <li
+                                    key={idx}
+                                    className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed flex items-start gap-1.5"
+                                  >
+                                    <span className="text-slate-400 dark:text-slate-500 mt-1 shrink-0">
+                                      &#8226;
+                                    </span>
+                                    <span>{bullet}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        )}
                       </motion.div>
                     );
                   })}

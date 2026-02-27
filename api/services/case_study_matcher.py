@@ -95,10 +95,16 @@ async def find_relevant_case_studies(
         tech_overlap = len(set(cs_tech) & set(tech_stack_values))
         score += tech_overlap * 3
 
+        # Key features keyword overlap
+        cs_key_features = " ".join(cs.get("key_features", [])).lower()
+        for feat in module_features:
+            if feat and feat in cs_key_features:
+                score += 2
+
         # Challenge/solution keyword matching with modules
         cs_challenges = " ".join(cs.get("challenges", [])).lower()
         cs_solutions = " ".join(cs.get("solutions", [])).lower()
-        cs_text = f"{cs.get('title', '')} {cs.get('summary', '')} {cs_challenges} {cs_solutions}".lower()
+        cs_text = f"{cs.get('title', '')} {cs.get('summary', '')} {cs_challenges} {cs_solutions} {cs_key_features}".lower()
 
         for name in module_names:
             if name and name in cs_text:
@@ -122,19 +128,24 @@ async def generate_case_study_summary(
     """Generate a contextual summary connecting case study to current proposal.
 
     Uses LLM to create a relevance summary explaining why this case study
-    is relevant to the current proposal.
+    is relevant to the current proposal. Focuses on features and technical
+    capabilities — no client-identifying information.
     """
-    system_prompt = """You are a presales consultant. Given a past case study and a current proposal context,
+    system_prompt = """You are a presales consultant. Given a past project case study and a current proposal context,
 write a brief (2-3 sentences) relevance summary explaining why this case study is relevant.
-Focus on specific similarities: similar challenges, tech requirements, compliance needs, or outcomes.
+Focus on specific similarities: similar features, tech requirements, compliance needs, or architectural patterns.
+Do NOT mention any client names, company names, or client-identifying details.
 Be concrete and specific, not generic."""
+
+    key_features = case_study.get("key_features", [])
+    features_str = ", ".join(key_features[:4]) if key_features else "N/A"
 
     user_prompt = f"""Case Study:
 Title: {case_study.get('title', 'N/A')}
 Domain: {case_study.get('domain', 'N/A')}
 Summary: {case_study.get('summary', 'N/A')}
 Challenges: {', '.join(case_study.get('challenges', [])[:3])}
-Outcomes: {json.dumps(case_study.get('outcomes', [])[:3])}
+Key Features: {features_str}
 
 Current Proposal Context:
 Domain: {proposal_context.get('domain', 'N/A')}
@@ -195,7 +206,8 @@ async def get_case_studies_for_proposal(
             "title": cs.get("title", ""),
             "domain": cs.get("domain", ""),
             "relevance_summary": relevance_summary,
-            "outcomes": cs.get("outcomes", [])[:3],
+            "key_features": cs.get("key_features", []),
+            "tech_stack": cs.get("tech_stack", []),
             "budget_range": cs.get("budget_range"),
             "timeline_weeks": cs.get("timeline_weeks"),
         })
@@ -209,11 +221,10 @@ def _case_study_to_dict(cs: CaseStudy) -> dict:
         "id": cs.id,
         "title": cs.title,
         "domain": cs.domain,
-        "client_type": cs.client_type,
         "summary": cs.summary,
         "challenges": cs.challenges or [],
         "solutions": cs.solutions or [],
-        "outcomes": cs.outcomes or [],
+        "key_features": cs.key_features or [],
         "tech_stack": cs.tech_stack or [],
         "timeline_weeks": cs.timeline_weeks,
         "budget_range": cs.budget_range,

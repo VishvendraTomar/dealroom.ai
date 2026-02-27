@@ -151,10 +151,16 @@ async def get_analysis_summary(
     # Reconstruct display events from saved agent_messages
     events = []
     agent_order = ["analyst", "architect", "estimator"]
+    status_labels = {
+        "analyst": "Analyzing...",
+        "architect": "Designing solution...",
+        "estimator": "Calculating estimates...",
+    }
 
     for agent_data in (state.agent_messages or []):
         agent = agent_data.get("agent", "")
         result = agent_data.get("result", {})
+        insight_text = agent_data.get("insight_text", "")
 
         if agent not in agent_order:
             continue
@@ -163,45 +169,34 @@ async def get_analysis_summary(
         events.append({
             "event": "agent_start",
             "agent": agent,
-            "status": f"Analyzing..." if agent == "analyst" else f"Processing...",
+            "status": status_labels.get(agent, "Processing..."),
         })
 
-        # Generate insights from the result
+        # Emit stored insight text (single block, same as live stream)
+        if insight_text:
+            events.append({
+                "event": "agent_insight",
+                "agent": agent,
+                "text": insight_text,
+            })
+        else:
+            # Fallback: reconstruct from result for old data without insight_text
+            events.append({
+                "event": "agent_insight",
+                "agent": agent,
+                "text": _fallback_insight(agent, result),
+            })
+
+        # Emit risk flags separately (analyst only)
         if agent == "analyst":
-            reqs = result.get("requirements", [])
             risks = result.get("risks", [])
-            if reqs:
+            for risk in risks[:3]:
                 events.append({
-                    "event": "agent_insight",
+                    "event": "agent_flag",
                     "agent": agent,
-                    "text": f"Extracted {len(reqs)} requirements across multiple categories.",
-                })
-            if risks:
-                for risk in risks[:3]:  # Show top 3 risks
-                    events.append({
-                        "event": "agent_flag",
-                        "agent": agent,
-                        "type": "risk",
-                        "severity": risk.get("severity", "medium"),
-                        "message": risk.get("description", str(risk)),
-                    })
-        elif agent == "architect":
-            tech = result.get("tech_stack", {})
-            modules = result.get("modules", [])
-            if tech:
-                events.append({
-                    "event": "agent_insight",
-                    "agent": agent,
-                    "text": f"Tech stack: {tech.get('frontend', 'N/A')} + {tech.get('backend', 'N/A')}. Designed {len(modules)} modules.",
-                })
-        elif agent == "estimator":
-            strategies = result.get("strategies", {})
-            if strategies:
-                balanced = strategies.get("balanced", {})
-                events.append({
-                    "event": "agent_insight",
-                    "agent": agent,
-                    "text": f"Generated 3 strategies. Balanced: ${balanced.get('total_cost', 0):,} over {balanced.get('timeline_weeks', 0)} weeks.",
+                    "type": "risk",
+                    "severity": risk.get("severity", "medium"),
+                    "message": risk.get("description", str(risk)),
                 })
 
         # Agent done
@@ -228,3 +223,38 @@ async def get_analysis_summary(
         "confidence_scores": state.confidence_scores or {},
         "strategies": state.strategies or {},
     }
+
+
+def _fallback_insight(agent: str, result: dict) -> str:
+    """Generate a fallback insight block from raw result when insight_text is missing."""
+    if agent == "analyst":
+        reqs = result.get("requirements", [])
+        bullets = []
+        if reqs:
+            bullets.append(f"Extracted {len(reqs)} requirements across multiple categories")
+        compliance = result.get("compliance_needs", [])
+        if compliance:
+            bullets.append(f"Compliance: {', '.join(str(c) for c in compliance[:3])}")
+        lines = ["Requirements Analysis"] + [f"- {b}" for b in bullets]
+        return "\n".join(lines)
+    elif agent == "architect":
+        tech = result.get("tech_stack", {})
+        modules = result.get("modules", [])
+        bullets = []
+        if tech:
+            bullets.append(f"Tech stack: {tech.get('frontend', 'N/A')} + {tech.get('backend', 'N/A')}")
+        if modules:
+            bullets.append(f"Designed {len(modules)} modules")
+        lines = ["Solution Architecture"] + [f"- {b}" for b in bullets]
+        return "\n".join(lines)
+    elif agent == "estimator":
+        strategies = result.get("strategies", {})
+        bullets = []
+        balanced = strategies.get("balanced", {})
+        if balanced:
+            cost = balanced.get("total_cost", 0)
+            cost_str = f"${cost:,}" if isinstance(cost, (int, float)) else str(cost)
+            bullets.append(f"Balanced: {cost_str} over {balanced.get('timeline_weeks', '?')} weeks")
+        lines = ["Cost Estimation"] + [f"- {b}" for b in bullets]
+        return "\n".join(lines)
+    return ""

@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import UPLOADS_DIR
 from models.database import init_db
-from routes import analytics, clients, living_proposal, session, strategies, upload, websocket
+from routes import analytics, living_proposal, session, strategies, upload, websocket
 
 
 @asynccontextmanager
@@ -31,7 +31,6 @@ app.include_router(strategies.router)
 app.include_router(living_proposal.router)
 app.include_router(analytics.router)
 app.include_router(websocket.router)
-app.include_router(clients.router)
 
 
 @app.get("/health")
