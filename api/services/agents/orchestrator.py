@@ -1,14 +1,17 @@
 import asyncio
+import hashlib
 import json
-from typing import AsyncGenerator
+from pathlib import Path
 
 from sqlalchemy import select
 
+from config import API_DIR
 from models.database import AnalysisState, Proposal, async_session
 from services.agents.analyst import run_analyst
 from services.agents.architect import run_architect
 from services.agents.estimator import run_estimator
 
+CACHE_DIR = API_DIR / "data" / "demo_cache"
 
 # In-memory stores keyed by session_id
 _analysis_events: dict[str, list[dict]] = {}
@@ -28,9 +31,53 @@ def is_running(session_id: str) -> bool:
     return _running.get(session_id, False)
 
 
+def _rfp_hash(rfp_text: str) -> str:
+    """Short hash of RFP text for cache key."""
+    return hashlib.sha256(rfp_text.encode()).hexdigest()[:16]
+
+
+def _load_cache(rfp_text: str) -> dict | None:
+    """Load cached analysis results for this RFP, if available."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_file = CACHE_DIR / f"{_rfp_hash(rfp_text)}.json"
+    if cache_file.exists():
+        try:
+            return json.loads(cache_file.read_text())
+        except Exception:
+            return None
+    return None
+
+
+def _save_cache(rfp_text: str, data: dict):
+    """Save analysis results to cache."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_file = CACHE_DIR / f"{_rfp_hash(rfp_text)}.json"
+    try:
+        cache_file.write_text(json.dumps(data, indent=2))
+    except Exception:
+        pass  # Non-critical — caching is best-effort
+
+
+async def _replay_cached(session_id: str, cached: dict):
+    """Replay cached events with small delays for a realistic War Room feel."""
+    events = _analysis_events[session_id]
+
+    for evt in cached.get("events", []):
+        events.append(evt)
+        # Small delay to make the stream feel real in the UI
+        event_type = evt.get("event", "")
+        if event_type in ("agent_start", "agent_done", "confidence_update", "phase_complete"):
+            await asyncio.sleep(0.3)
+        elif event_type == "agent_insight":
+            await asyncio.sleep(0.15)
+        elif event_type == "agent_flag":
+            await asyncio.sleep(0.1)
+        # Skip delay for agent_stream (fast replay)
+
+
 async def run_analysis(session_id: str):
     """Run the full 3-agent pipeline. Pushes events to the in-memory list."""
-    events = []
+    events: list[dict] = []
     _analysis_events[session_id] = events
     _running[session_id] = True
 
@@ -47,6 +94,22 @@ async def run_analysis(session_id: str):
             proposal.status = "analyzing"
             await db.commit()
 
+        # ── Check cache ─────────────────────────────────────
+        cached = _load_cache(rfp_text)
+        if cached:
+            # Replay cached events into SSE stream
+            await _replay_cached(session_id, cached)
+
+            # Save to DB (same as fresh run)
+            await _save_to_db(
+                session_id,
+                cached.get("analyst_result", {}),
+                cached.get("architect_result", {}),
+                cached.get("estimator_result", {}),
+            )
+            return
+
+        # ── Fresh run (no cache) ────────────────────────────
         interventions = _interventions.get(session_id, [])
 
         # ── Agent 1: Analyst ─────────────────────────────────
@@ -100,37 +163,20 @@ async def run_analysis(session_id: str):
                 estimator_result = evt.get("result", {})
 
         # ── Save to database ─────────────────────────────────
-        async with async_session() as db:
-            # Update proposal status
-            stmt = select(Proposal).where(Proposal.id == session_id)
-            row = await db.execute(stmt)
-            proposal = row.scalar_one()
-            proposal.status = "analyzed"
-            await db.commit()
+        await _save_to_db(session_id, analyst_result, architect_result, estimator_result)
 
-            # Upsert analysis state
-            stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
-            row = await db.execute(stmt)
-            state = row.scalar_one_or_none()
-            if not state:
-                state = AnalysisState(proposal_id=session_id)
-                db.add(state)
-
-            state.requirements = analyst_result.get("requirements", [])
-            state.risks = analyst_result.get("risks", [])
-            state.tech_stack = architect_result.get("tech_stack", {})
-            state.modules = architect_result.get("modules", [])
-            state.strategies = estimator_result.get("strategies", {})
-            state.confidence_scores = estimator_result.get("confidence_scores", {})
-            state.prototype_config = {
-                "mapping": architect_result.get("prototype_mapping", []),
-            }
-            state.agent_messages = [
-                {"agent": "analyst", "result": _make_serializable(analyst_result)},
-                {"agent": "architect", "result": _make_serializable(architect_result)},
-                {"agent": "estimator", "result": _make_serializable(estimator_result)},
-            ]
-            await db.commit()
+        # ── Cache the results for future re-runs ─────────────
+        # Filter events to only cacheable ones (skip raw stream chunks)
+        cacheable_events = [
+            e for e in events
+            if e.get("event") != "agent_stream"
+        ]
+        _save_cache(rfp_text, {
+            "events": cacheable_events,
+            "analyst_result": _make_serializable(analyst_result),
+            "architect_result": _make_serializable(architect_result),
+            "estimator_result": _make_serializable(estimator_result),
+        })
 
         # ── Phase complete ────────────────────────────────────
         events.append({"event": "phase_complete", "phase": "war_room"})
@@ -141,6 +187,46 @@ async def run_analysis(session_id: str):
         _running[session_id] = False
         # Clean up interventions
         _interventions.pop(session_id, None)
+
+
+async def _save_to_db(
+    session_id: str,
+    analyst_result: dict,
+    architect_result: dict,
+    estimator_result: dict,
+):
+    """Persist analysis results to the database."""
+    async with async_session() as db:
+        # Update proposal status
+        stmt = select(Proposal).where(Proposal.id == session_id)
+        row = await db.execute(stmt)
+        proposal = row.scalar_one()
+        proposal.status = "analyzed"
+        await db.commit()
+
+        # Upsert analysis state
+        stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
+        row = await db.execute(stmt)
+        state = row.scalar_one_or_none()
+        if not state:
+            state = AnalysisState(proposal_id=session_id)
+            db.add(state)
+
+        state.requirements = analyst_result.get("requirements", [])
+        state.risks = analyst_result.get("risks", [])
+        state.tech_stack = architect_result.get("tech_stack", {})
+        state.modules = architect_result.get("modules", [])
+        state.strategies = estimator_result.get("strategies", {})
+        state.confidence_scores = estimator_result.get("confidence_scores", {})
+        state.prototype_config = {
+            "mapping": architect_result.get("prototype_mapping", []),
+        }
+        state.agent_messages = [
+            {"agent": "analyst", "result": _make_serializable(analyst_result)},
+            {"agent": "architect", "result": _make_serializable(architect_result)},
+            {"agent": "estimator", "result": _make_serializable(estimator_result)},
+        ]
+        await db.commit()
 
 
 def _make_serializable(data: dict) -> dict:

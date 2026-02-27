@@ -15,7 +15,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   TrendingDown,
-  Smartphone,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -45,6 +44,7 @@ import {
   type Module,
   type Feature,
 } from "@/hooks/useLiveProposal";
+import { PrototypeRenderer } from "@/components/prototype/PrototypeRenderer";
 
 // ─── Mock Data ──────────────────────────────────────────
 
@@ -102,6 +102,13 @@ const MOCK_DATA: ProposalData = {
     cost_breakdown: { frontend: 52800, backend: 63000, qa: 23160, pm: 20844, buffer: 15980 },
   },
   prototype_config: {},
+  prototype_screens: [
+    { id: "splash", template: "splash_screen", feature_id: null },
+    { id: "screen-FEAT-001", template: "login_screen", feature_id: "FEAT-001", enabled: true },
+    { id: "screen-FEAT-004", template: "booking_flow", feature_id: "FEAT-004", enabled: true },
+    { id: "screen-FEAT-007", template: "payment_screen", feature_id: "FEAT-007", enabled: true },
+    { id: "screen-FEAT-009", template: "search_filter_list", feature_id: "FEAT-009", enabled: true },
+  ],
   confidence_scores: { requirements: 0.85, tech_stack: 0.8, estimates: 0.7, timeline: 0.65, overall: 0.75 },
   discussions: [],
 };
@@ -163,6 +170,18 @@ export default function LivingProposalPage({
 
   const data = error ? MOCK_DATA : proposal;
   const originalCost = data?.strategy?.total_cost ?? 0;
+
+  // Compute enabled feature IDs for prototype sync
+  const enabledFeatureIds = useMemo(() => {
+    if (!data?.feature_tree) return new Set<string>();
+    const ids = new Set<string>();
+    for (const mod of data.feature_tree) {
+      for (const feat of mod.features) {
+        if (feat.enabled) ids.add(feat.feature_id);
+      }
+    }
+    return ids;
+  }, [data?.feature_tree]);
 
   const handleSend = useCallback(
     (e: React.FormEvent) => {
@@ -363,18 +382,19 @@ export default function LivingProposalPage({
               </CardContent>
             </Card>
 
-            {/* Prototype Placeholder */}
+            {/* Live Prototype */}
             <Card className="border-gray-200 bg-white shadow-sm">
-              <CardContent className="flex flex-col items-center py-8 px-5">
-                <div className="relative w-[200px] h-[400px] rounded-[30px] border-[3px] border-gray-800 bg-gray-950 shadow-xl overflow-hidden flex flex-col items-center justify-center">
-                  {/* Notch */}
-                  <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-gray-800 rounded-b-2xl" />
-                  <Smartphone className="size-8 text-gray-600 mb-3" />
-                  <p className="text-sm text-gray-500 font-medium">
-                    Prototype Preview
-                  </p>
-                  <p className="text-xs text-gray-600 mt-1">Coming Soon</p>
-                </div>
+              <CardContent className="flex flex-col items-center py-6 px-5">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-4">
+                  Live Prototype
+                </p>
+                <PrototypeRenderer
+                  config={{
+                    screens: data.prototype_screens ?? [],
+                    ...(data.prototype_config as Record<string, unknown>),
+                  }}
+                  enabledFeatureIds={enabledFeatureIds}
+                />
               </CardContent>
             </Card>
           </div>

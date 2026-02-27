@@ -54,6 +54,14 @@ export interface DiscussionMessage {
   created_at?: string;
 }
 
+export interface PrototypeScreen {
+  id: string;
+  template: string;
+  feature_id?: string | null;
+  enabled?: boolean;
+  props?: Record<string, unknown>;
+}
+
 export interface ProposalData {
   client_name: string;
   slug: string;
@@ -62,6 +70,7 @@ export interface ProposalData {
   feature_tree: Module[];
   totals: Totals;
   prototype_config: Record<string, unknown>;
+  prototype_screens: PrototypeScreen[];
   confidence_scores: Record<string, number>;
   discussions: DiscussionMessage[];
 }
@@ -109,6 +118,7 @@ export function useLiveProposal(slug: string) {
           totals: Totals;
           feature_tree: Module[];
           impact_note: string;
+          prototype_screens: PrototypeScreen[];
         }>(`/api/p/${slug}/toggle`, {
           method: "POST",
           body: JSON.stringify({ feature_id: featureId, enabled }),
@@ -116,7 +126,12 @@ export function useLiveProposal(slug: string) {
 
         setProposal((prev) =>
           prev
-            ? { ...prev, feature_tree: result.feature_tree, totals: result.totals }
+            ? {
+                ...prev,
+                feature_tree: result.feature_tree,
+                totals: result.totals,
+                prototype_screens: result.prototype_screens ?? prev.prototype_screens,
+              }
             : prev
         );
 

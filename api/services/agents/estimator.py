@@ -1,8 +1,16 @@
 import json
 from typing import AsyncGenerator
 
-from config import PROMPTS_DIR
+from config import PROMPTS_DIR, MODEL_FAST
 from services.agents._llm import call_llm_streaming
+
+# Progress hints emitted at token thresholds so the UI shows activity
+_PROGRESS_HINTS = [
+    (200, "Analyzing module costs..."),
+    (600, "Calculating team allocations..."),
+    (1000, "Building strategy options..."),
+    (1500, "Finalizing confidence scores..."),
+]
 
 
 def _load_prompt() -> str:
@@ -33,9 +41,22 @@ async def run_estimator(
     yield {"event": "agent_start", "agent": "estimator", "status": "Calculating estimates..."}
 
     full_response = ""
-    async for chunk in call_llm_streaming(system_prompt, user_content):
-        full_response += chunk
-        yield {"event": "agent_stream", "agent": "estimator", "chunk": chunk}
+    char_count = 0
+    hint_idx = 0
+    try:
+        async for chunk in call_llm_streaming(system_prompt, user_content, model=MODEL_FAST):
+            full_response += chunk
+            char_count += len(chunk)
+            yield {"event": "agent_stream", "agent": "estimator", "chunk": chunk}
+
+            # Emit progress hints at character thresholds
+            while hint_idx < len(_PROGRESS_HINTS) and char_count >= _PROGRESS_HINTS[hint_idx][0]:
+                yield {"event": "agent_insight", "agent": "estimator", "text": _PROGRESS_HINTS[hint_idx][1]}
+                hint_idx += 1
+    except Exception as e:
+        yield {"event": "agent_insight", "agent": "estimator", "text": f"Estimation encountered an issue: {e}"}
+        yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete (partial)", "result": {"raw": full_response}}
+        return
 
     try:
         parsed = _extract_json(full_response)

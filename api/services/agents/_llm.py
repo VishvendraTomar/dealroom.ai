@@ -41,7 +41,8 @@ async def call_llm_streaming(
         "temperature": 0.3,
     }
 
-    async with httpx.AsyncClient(timeout=120) as client:
+    timeout = httpx.Timeout(connect=10, read=30, write=10, pool=10)
+    async with httpx.AsyncClient(timeout=timeout) as client:
         async with client.stream(
             "POST",
             f"{OPENROUTER_BASE_URL}/chat/completions",
