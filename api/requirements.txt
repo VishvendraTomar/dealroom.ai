@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+langgraph
+langchain-openai
+sqlalchemy
+aiosqlite
+greenlet
+python-multipart
+pymupdf
+python-docx
+openpyxl
+sse-starlette
+websockets
+httpx
+weasyprint
+pydantic
+pydantic-settings

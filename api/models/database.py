@@ -1,0 +1,80 @@
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, String, Text
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+from config import settings
+
+engine = create_async_engine(settings.DATABASE_URL, echo=False)
+async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def generate_uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def generate_slug() -> str:
+    return uuid.uuid4().hex[:12]
+
+
+class Proposal(Base):
+    __tablename__ = "proposals"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    slug = Column(String, unique=True, default=generate_slug, index=True)
+    rfp_text = Column(Text, default="")
+    client_intel = Column(JSON, default=dict)
+    status = Column(String, default="uploaded")  # uploaded, analyzing, strategies, living, completed
+    selected_strategy = Column(String, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class AnalysisState(Base):
+    __tablename__ = "analysis_state"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    proposal_id = Column(String, ForeignKey("proposals.id"), nullable=False)
+    requirements = Column(JSON, default=list)
+    tech_stack = Column(JSON, default=dict)
+    modules = Column(JSON, default=list)
+    strategies = Column(JSON, default=dict)
+    risks = Column(JSON, default=list)
+    confidence_scores = Column(JSON, default=dict)
+    prototype_config = Column(JSON, default=dict)
+
+
+class AnalyticsEvent(Base):
+    __tablename__ = "analytics_events"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    proposal_id = Column(String, ForeignKey("proposals.id"), nullable=False)
+    event_type = Column(String, nullable=False)
+    event_data = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class Discussion(Base):
+    __tablename__ = "discussions"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    proposal_id = Column(String, ForeignKey("proposals.id"), nullable=False)
+    sender = Column(String, nullable=False)  # "client" or "ai"
+    message = Column(Text, nullable=False)
+    ai_response = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+async def init_db():
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+
+async def get_db():
+    async with async_session() as session:
+        yield session

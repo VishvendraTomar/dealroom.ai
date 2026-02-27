@@ -1,0 +1,33 @@
+from pydantic import BaseModel
+
+
+class HealthResponse(BaseModel):
+    status: str
+
+
+class UploadResponse(BaseModel):
+    session_id: str
+    slug: str
+    status: str
+
+
+class InterventionRequest(BaseModel):
+    type: str
+    value: str
+
+
+class AskBackResponse(BaseModel):
+    answer: str
+
+
+class ToggleRequest(BaseModel):
+    feature_id: str
+    enabled: bool
+
+
+class DiscussionRequest(BaseModel):
+    message: str
+
+
+class StrategySelectRequest(BaseModel):
+    strategy: str  # conservative, balanced, aggressive

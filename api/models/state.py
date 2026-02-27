@@ -1,0 +1,29 @@
+from typing import TypedDict
+
+
+class ProposalState(TypedDict, total=False):
+    rfp_text: str
+    rfp_pages: list[dict]
+    client_intel: dict
+    requirements: list[dict]
+    compliance_needs: list[str]
+    ambiguities: list[dict]
+    contradictions: list[dict]
+    budget_signals: list[str]
+    timeline_signals: list[str]
+    user_interventions: list[dict]
+    confirmed_assumptions: list[dict]
+    tech_stack: dict
+    modules: list[dict]
+    architecture_notes: str
+    prototype_mapping: list[dict]
+    strategies: dict  # conservative, balanced, aggressive
+    feature_estimates: list[dict]
+    cost_breakdown: dict
+    confidence_scores: dict
+    risks: list[dict]
+    feature_dependencies: dict
+    impact_notes: list[dict]
+    prototype_config: dict
+    current_phase: str
+    agent_messages: list[dict]
