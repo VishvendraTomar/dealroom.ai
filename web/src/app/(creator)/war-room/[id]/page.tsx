@@ -127,6 +127,7 @@ export default function WarRoomPage() {
   const [phaseComplete, setPhaseComplete] = useState(false);
   const [started, setStarted] = useState(false);
   const [interventionSent, setInterventionSent] = useState<string | null>(null);
+  const [isReplay, setIsReplay] = useState(false);
   const msgCounter = useRef(0);
   const streamEndRef = useRef<HTMLDivElement>(null);
   // Track ALL seen messages to prevent duplicates (key = "type:agent:text")
@@ -137,89 +138,136 @@ export default function WarRoomPage() {
     streamEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Process events (shared between live SSE and cached replay)
+  const processEvent = useCallback((evt: Record<string, unknown>) => {
+    const eventName = evt.event as string;
+    const agent = evt.agent as AgentName | undefined;
+
+    // Helper: only add a message if we haven't seen this exact content before
+    const addMessage = (msg: Omit<AgentMessage, "id">) => {
+      const key = `${msg.type}:${msg.agent}:${msg.text}`;
+      if (seenMessages.current.has(key)) return;
+      seenMessages.current.add(key);
+      setMessages((prev) => [...prev, { ...msg, id: ++msgCounter.current }]);
+    };
+
+    if (eventName === "agent_start" && agent) {
+      setAgentStatuses((prev) => ({ ...prev, [agent]: "thinking" }));
+      addMessage({ agent, type: "thinking", text: evt.status as string });
+    } else if (eventName === "agent_stream" && agent) {
+      setAgentStatuses((prev) =>
+        prev[agent] === "thinking" ? { ...prev, [agent]: "speaking" } : prev
+      );
+    } else if (eventName === "agent_insight" && agent) {
+      addMessage({ agent, type: "insight", text: evt.text as string });
+    } else if (eventName === "agent_flag") {
+      const flagMsg = evt.message as string;
+      if (flagMsg) {
+        addMessage({
+          agent: agent || "analyst",
+          type: "flag",
+          text: flagMsg,
+          severity: evt.severity as string,
+        });
+      }
+    } else if (eventName === "agent_done" && agent) {
+      setAgentStatuses((prev) => ({ ...prev, [agent]: "done" }));
+      const doneKey = `done:${agent}:${evt.status as string}`;
+      if (!seenMessages.current.has(doneKey)) {
+        seenMessages.current.add(doneKey);
+        setMessages((prev) => {
+          const filtered = prev.filter(
+            (m) => !(m.agent === agent && m.type === "thinking")
+          );
+          return [
+            ...filtered,
+            { id: ++msgCounter.current, agent, type: "done", text: evt.status as string },
+          ];
+        });
+      }
+    } else if (eventName === "confidence_update") {
+      const scores = evt.scores as ConfidenceScores;
+      setConfidence(scores);
+    } else if (eventName === "phase_complete") {
+      setPhaseComplete(true);
+      return true; // Signal completion
+    } else if (eventName === "error") {
+      addMessage({
+        agent: "analyst",
+        type: "flag",
+        text: `Error: ${evt.message}`,
+        severity: "high",
+      });
+      return true; // Signal completion
+    }
+    return false;
+  }, []);
+
+  // Replay cached events with animation delays
+  const replayCachedEvents = useCallback(async (events: Record<string, unknown>[]) => {
+    for (const evt of events) {
+      const eventName = evt.event as string;
+      processEvent(evt);
+
+      // Add small delays for visual effect
+      if (["agent_start", "agent_done", "confidence_update", "phase_complete"].includes(eventName)) {
+        await new Promise((r) => setTimeout(r, 150));
+      } else if (eventName === "agent_insight") {
+        await new Promise((r) => setTimeout(r, 100));
+      } else if (eventName === "agent_flag") {
+        await new Promise((r) => setTimeout(r, 80));
+      }
+    }
+  }, [processEvent]);
+
   // Start analysis + connect SSE
   const startAnalysis = useCallback(async () => {
     if (started) return;
     setStarted(true);
 
-    await apiFetch(`/api/session/${sessionId}/start-analysis`, { method: "POST" });
+    // Check if analysis already exists
+    const result = await apiFetch<{ status: string; session_id?: string }>(
+      `/api/session/${sessionId}/start-analysis`,
+      { method: "POST" }
+    );
 
+    // If already analyzed, fetch and replay the cached summary
+    if (result.status === "already_analyzed") {
+      console.log("[WarRoom] Analysis already complete, loading cached data...");
+      setIsReplay(true);
+      try {
+        const summary = await apiFetch<{
+          status: string;
+          events: Record<string, unknown>[];
+          confidence_scores: ConfidenceScores;
+        }>(`/api/session/${sessionId}/analysis-summary`);
+
+        if (summary.status === "analyzed" && summary.events) {
+          await replayCachedEvents(summary.events);
+        }
+      } catch (err) {
+        console.error("[WarRoom] Failed to load cached analysis:", err);
+      }
+      return;
+    }
+
+    // Otherwise, connect to live SSE stream
     const es = createSSEConnection(
       `/api/session/${sessionId}/stream`,
       (_type, data) => {
         const evt = data as Record<string, unknown>;
-        const eventName = evt.event as string;
-        const agent = evt.agent as AgentName | undefined;
-
-        console.log(`[WarRoom] ${eventName}`, evt);
-
-        // Helper: only add a message if we haven't seen this exact content before
-        const addMessage = (msg: Omit<AgentMessage, "id">) => {
-          const key = `${msg.type}:${msg.agent}:${msg.text}`;
-          if (seenMessages.current.has(key)) return;
-          seenMessages.current.add(key);
-          setMessages((prev) => [...prev, { ...msg, id: ++msgCounter.current }]);
-        };
-
-        if (eventName === "agent_start" && agent) {
-          setAgentStatuses((prev) => ({ ...prev, [agent]: "thinking" }));
-          addMessage({ agent, type: "thinking", text: evt.status as string });
-        } else if (eventName === "agent_stream" && agent) {
-          // Update agent status to speaking, but don't show raw JSON in the UI
-          setAgentStatuses((prev) =>
-            prev[agent] === "thinking" ? { ...prev, [agent]: "speaking" } : prev
-          );
-        } else if (eventName === "agent_insight" && agent) {
-          addMessage({ agent, type: "insight", text: evt.text as string });
-        } else if (eventName === "agent_flag") {
-          const flagMsg = evt.message as string;
-          if (flagMsg) {
-            addMessage({
-              agent: agent || "analyst",
-              type: "flag",
-              text: flagMsg,
-              severity: evt.severity as string,
-            });
-          }
-        } else if (eventName === "agent_done" && agent) {
-          setAgentStatuses((prev) => ({ ...prev, [agent]: "done" }));
-          // Remove the "thinking" placeholder and add a done marker
-          const doneKey = `done:${agent}:${evt.status as string}`;
-          if (!seenMessages.current.has(doneKey)) {
-            seenMessages.current.add(doneKey);
-            setMessages((prev) => {
-              const filtered = prev.filter(
-                (m) => !(m.agent === agent && m.type === "thinking")
-              );
-              return [
-                ...filtered,
-                { id: ++msgCounter.current, agent, type: "done", text: evt.status as string },
-              ];
-            });
-          }
-        } else if (eventName === "confidence_update") {
-          const scores = evt.scores as ConfidenceScores;
-          setConfidence(scores);
-        } else if (eventName === "phase_complete") {
-          setPhaseComplete(true);
-          es.close();
-        } else if (eventName === "error") {
-          addMessage({
-            agent: "analyst",
-            type: "flag",
-            text: `Error: ${evt.message}`,
-            severity: "high",
-          });
+        console.log(`[WarRoom] ${evt.event}`, evt);
+        const isComplete = processEvent(evt);
+        if (isComplete) {
           es.close();
         }
       },
       () => {
-        // Close on error to prevent auto-reconnect replaying all events
         console.warn("[WarRoom] SSE connection error — closing");
         es.close();
       }
     );
-  }, [sessionId, started]);
+  }, [sessionId, started, processEvent, replayCachedEvents]);
 
   // Auto-start on mount
   useEffect(() => {
@@ -253,7 +301,14 @@ export default function WarRoomPage() {
       <div className="relative z-10 mx-auto flex h-screen max-w-7xl flex-col gap-4 p-4">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold tracking-tight">War Room</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl font-bold tracking-tight">War Room</h1>
+            {isReplay && (
+              <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 text-[10px]">
+                Cached Analysis
+              </Badge>
+            )}
+          </div>
           <Badge variant="outline" className="border-slate-600 text-slate-400">
             Session {sessionId.slice(0, 8)}...
           </Badge>

@@ -70,7 +70,7 @@ def build_feature_tree(
 def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
     """Sum enabled feature costs and apply overheads.
 
-    Returns: {total_cost, timeline_weeks, team_size, dev_hours, cost_breakdown}
+    Returns: {total_cost, timeline_weeks, team_size, dev_hours, cost_breakdown, team_composition}
     """
     total_fe_hours = 0
     total_be_hours = 0
@@ -92,6 +92,18 @@ def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
     buffer = pre_buffer * 0.10
     total_cost = round(pre_buffer + buffer)
 
+    # Get team composition from strategy, or use defaults based on team size
+    team_composition = base_strategy.get("team_composition")
+    if not team_composition:
+        team_size = base_strategy.get("team_size", 6)
+        # Default distribution: ~30% FE, ~40% BE, ~20% QA, ~10% PM
+        team_composition = {
+            "frontend": round(team_size * 0.3, 1),
+            "backend": round(team_size * 0.4, 1),
+            "qa": round(team_size * 0.2, 1),
+            "pm": round(team_size * 0.1, 1),
+        }
+
     return {
         "total_cost": total_cost,
         "timeline_weeks": base_strategy.get("timeline_weeks", 16),
@@ -104,6 +116,7 @@ def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
             "pm": round(pm_cost),
             "buffer": round(buffer),
         },
+        "team_composition": team_composition,
     }
 
 

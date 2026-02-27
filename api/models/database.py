@@ -27,11 +27,43 @@ def utcnow():
     return datetime.now(timezone.utc)
 
 
+class Client(Base):
+    """Client/organization that can have multiple proposals."""
+    __tablename__ = "clients"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    name = Column(String, nullable=False)
+    domain = Column(String, nullable=True)  # healthcare, fintech, ecommerce, etc.
+    intel = Column(JSON, default=dict)  # competitive intelligence
+    created_at = Column(DateTime, default=utcnow)
+
+
+class CaseStudy(Base):
+    """Knowledge base of past projects for matching."""
+    __tablename__ = "case_studies"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    title = Column(String, nullable=False)
+    domain = Column(String, nullable=False)  # healthcare, fintech, ecommerce, etc.
+    client_type = Column(String, nullable=True)  # startup, enterprise, agency
+    summary = Column(Text, nullable=False)
+    challenges = Column(JSON, default=list)
+    solutions = Column(JSON, default=list)
+    outcomes = Column(JSON, default=list)
+    tech_stack = Column(JSON, default=list)
+    timeline_weeks = Column(Integer, nullable=True)
+    budget_range = Column(String, nullable=True)  # "100k-150k", "150k-200k"
+    team_size = Column(Integer, nullable=True)
+    source_file = Column(String, nullable=True)  # PDF filename if uploaded
+    created_at = Column(DateTime, default=utcnow)
+
+
 class Proposal(Base):
     __tablename__ = "proposals"
 
     id = Column(String, primary_key=True, default=generate_uuid)
     slug = Column(String, unique=True, default=generate_slug, index=True)
+    client_id = Column(String, ForeignKey("clients.id"), nullable=True)
     rfp_filename = Column(String, default="")
     rfp_text = Column(Text, default="")
     rfp_pages = Column(JSON, default=list)

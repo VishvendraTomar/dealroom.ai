@@ -30,6 +30,10 @@ async def start_analysis(
     if not proposal:
         raise HTTPException(status_code=404, detail="Session not found")
 
+    # Check if analysis is already complete
+    if proposal.status in ("analyzed", "ready"):
+        return {"status": "already_analyzed", "session_id": session_id}
+
     if is_running(session_id):
         return {"status": "already_running"}
 
@@ -118,4 +122,109 @@ async def get_state(
         "confidence_scores": state.confidence_scores,
         "prototype_config": state.prototype_config,
         "agent_messages": state.agent_messages,
+    }
+
+
+@router.get("/api/session/{session_id}/analysis-summary")
+async def get_analysis_summary(
+    session_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Get a summary of completed analysis for display without re-running agents."""
+    # Check proposal status
+    stmt = select(Proposal).where(Proposal.id == session_id)
+    row = await db.execute(stmt)
+    proposal = row.scalar_one_or_none()
+    if not proposal:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    if proposal.status not in ("analyzed", "ready"):
+        return {"status": "not_analyzed", "proposal_status": proposal.status}
+
+    # Get analysis state
+    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
+    row = await db.execute(stmt)
+    state = row.scalar_one_or_none()
+    if not state:
+        return {"status": "no_analysis_state"}
+
+    # Reconstruct display events from saved agent_messages
+    events = []
+    agent_order = ["analyst", "architect", "estimator"]
+
+    for agent_data in (state.agent_messages or []):
+        agent = agent_data.get("agent", "")
+        result = agent_data.get("result", {})
+
+        if agent not in agent_order:
+            continue
+
+        # Agent start
+        events.append({
+            "event": "agent_start",
+            "agent": agent,
+            "status": f"Analyzing..." if agent == "analyst" else f"Processing...",
+        })
+
+        # Generate insights from the result
+        if agent == "analyst":
+            reqs = result.get("requirements", [])
+            risks = result.get("risks", [])
+            if reqs:
+                events.append({
+                    "event": "agent_insight",
+                    "agent": agent,
+                    "text": f"Extracted {len(reqs)} requirements across multiple categories.",
+                })
+            if risks:
+                for risk in risks[:3]:  # Show top 3 risks
+                    events.append({
+                        "event": "agent_flag",
+                        "agent": agent,
+                        "type": "risk",
+                        "severity": risk.get("severity", "medium"),
+                        "message": risk.get("description", str(risk)),
+                    })
+        elif agent == "architect":
+            tech = result.get("tech_stack", {})
+            modules = result.get("modules", [])
+            if tech:
+                events.append({
+                    "event": "agent_insight",
+                    "agent": agent,
+                    "text": f"Tech stack: {tech.get('frontend', 'N/A')} + {tech.get('backend', 'N/A')}. Designed {len(modules)} modules.",
+                })
+        elif agent == "estimator":
+            strategies = result.get("strategies", {})
+            if strategies:
+                balanced = strategies.get("balanced", {})
+                events.append({
+                    "event": "agent_insight",
+                    "agent": agent,
+                    "text": f"Generated 3 strategies. Balanced: ${balanced.get('total_cost', 0):,} over {balanced.get('timeline_weeks', 0)} weeks.",
+                })
+
+        # Agent done
+        events.append({
+            "event": "agent_done",
+            "agent": agent,
+            "status": "Complete",
+            "result": result,
+        })
+
+    # Add confidence scores
+    if state.confidence_scores:
+        events.append({
+            "event": "confidence_update",
+            "scores": state.confidence_scores,
+        })
+
+    # Phase complete
+    events.append({"event": "phase_complete", "phase": "war_room"})
+
+    return {
+        "status": "analyzed",
+        "events": events,
+        "confidence_scores": state.confidence_scores or {},
+        "strategies": state.strategies or {},
     }

@@ -1,0 +1,31 @@
+{
+  "id": "fintech_001",
+  "title": "Digital Banking Platform for Credit Union",
+  "domain": "fintech",
+  "client_type": "enterprise",
+  "summary": "Developed a full-featured digital banking platform serving 200,000+ members with account management, payments, loan applications, and real-time notifications.",
+  "challenges": [
+    "PCI-DSS Level 1 compliance for payment processing",
+    "Integration with legacy core banking system (Fiserv)",
+    "Real-time fraud detection and prevention",
+    "Mobile check deposit with OCR verification",
+    "24/7 availability with 99.99% uptime SLA"
+  ],
+  "solutions": [
+    "Microservices architecture with isolated payment processing domain",
+    "Custom middleware layer for Fiserv integration",
+    "ML-based fraud detection using AWS SageMaker",
+    "React Native app with native camera modules for check scanning",
+    "Multi-region AWS deployment with automated failover"
+  ],
+  "outcomes": [
+    {"metric": "Mobile adoption", "value": "65%", "timeframe": "4 months"},
+    {"metric": "Branch transactions", "value": "-45%", "timeframe": "6 months"},
+    {"metric": "Fraud losses", "value": "-62%", "timeframe": "3 months"},
+    {"metric": "Customer satisfaction (NPS)", "value": "+28 points", "timeframe": "6 months"}
+  ],
+  "tech_stack": ["React Native", "Node.js", "PostgreSQL", "AWS", "Redis", "Stripe", "Plaid"],
+  "timeline_weeks": 32,
+  "budget_range": "250k-350k",
+  "team_size": 10
+}

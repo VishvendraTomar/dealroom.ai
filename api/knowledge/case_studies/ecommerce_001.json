@@ -1,0 +1,31 @@
+{
+  "id": "ecommerce_001",
+  "title": "Marketplace Platform for Artisan Goods",
+  "domain": "ecommerce",
+  "client_type": "startup",
+  "summary": "Built a two-sided marketplace connecting 500+ artisan sellers with consumers, featuring custom storefronts, integrated payments, and real-time inventory management.",
+  "challenges": [
+    "Multi-vendor inventory synchronization",
+    "Complex commission and payout structures",
+    "Product customization workflows with preview",
+    "SEO optimization for product discovery",
+    "Mobile-first experience for both buyers and sellers"
+  ],
+  "solutions": [
+    "Event-sourced inventory system for real-time accuracy",
+    "Stripe Connect for marketplace payments with automated splits",
+    "Canvas-based product customizer with real-time preview",
+    "Server-side rendering with Next.js for SEO",
+    "Progressive Web App with offline catalog support"
+  ],
+  "outcomes": [
+    {"metric": "Seller onboarding", "value": "500+ vendors", "timeframe": "6 months"},
+    {"metric": "GMV growth", "value": "+180%", "timeframe": "Q1"},
+    {"metric": "Mobile orders", "value": "72%", "timeframe": "3 months"},
+    {"metric": "Average order value", "value": "+34%", "timeframe": "4 months"}
+  ],
+  "tech_stack": ["Next.js", "Node.js", "PostgreSQL", "AWS", "Stripe", "Elasticsearch"],
+  "timeline_weeks": 20,
+  "budget_range": "120k-160k",
+  "team_size": 6
+}

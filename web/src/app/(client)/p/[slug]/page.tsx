@@ -22,6 +22,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   TrendingDown,
+  BookOpen,
+  ExternalLink,
+  Building2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,6 +53,7 @@ import {
   type ProposalData,
   type Module,
   type Feature,
+  type CaseStudy,
 } from "@/hooks/useLiveProposal";
 import { PrototypeRenderer } from "@/components/prototype/PrototypeRenderer";
 import { apiFetch } from "@/lib/api";
@@ -200,6 +204,7 @@ const MOCK_DATA: ProposalData = {
     team_size: 8,
     dev_hours: 1240,
     cost_breakdown: { frontend: 52800, backend: 63000, qa: 23160, pm: 20844, buffer: 15980 },
+    team_composition: { frontend: 2, backend: 2.5, qa: 1, pm: 0.5 },
   },
   prototype_config: {},
   prototype_screens: [
@@ -211,6 +216,35 @@ const MOCK_DATA: ProposalData = {
   ],
   confidence_scores: { requirements: 0.85, tech_stack: 0.8, estimates: 0.7, timeline: 0.65, overall: 0.75 },
   discussions: [],
+  case_studies: [
+    {
+      id: "cs-001",
+      title: "Patient Portal for Regional Health Network",
+      domain: "Healthcare",
+      relevance_summary: "Similar HIPAA-compliant patient scheduling and provider management features with mobile-first design.",
+      outcomes: ["40% reduction in no-shows", "2.5x increase in patient engagement"],
+      budget_range: "$150K - $200K",
+      timeline_weeks: 14,
+    },
+    {
+      id: "cs-002",
+      title: "Telehealth Platform for MultiCare",
+      domain: "Healthcare",
+      relevance_summary: "Video consultation and appointment booking system with EHR integration.",
+      outcomes: ["95% patient satisfaction", "30% operational cost reduction"],
+      budget_range: "$180K - $250K",
+      timeline_weeks: 18,
+    },
+    {
+      id: "cs-003",
+      title: "Wellness App for Corporate Clients",
+      domain: "Healthcare",
+      relevance_summary: "Employee wellness tracking with booking and payment features.",
+      outcomes: ["25% improvement in employee health metrics"],
+      budget_range: "$100K - $150K",
+      timeline_weeks: 12,
+    },
+  ],
 };
 
 // ─── Helpers ────────────────────────────────────────────
@@ -458,22 +492,31 @@ export default function LivingProposalPage({
                 </div>
 
                 {/* Stats grid */}
-                <div className="grid grid-cols-3 gap-4 mb-6">
+                <div className="grid grid-cols-2 gap-4 mb-6">
                   <StatCard
                     icon={Clock}
                     label="Timeline"
                     value={`${totals.timeline_weeks} weeks`}
                   />
                   <StatCard
-                    icon={Users}
-                    label="Team Size"
-                    value={`${totals.team_size} people`}
-                  />
-                  <StatCard
                     icon={Code2}
                     label="Dev Hours"
                     value={`${totals.dev_hours.toLocaleString()} hrs`}
                   />
+                </div>
+
+                {/* Team Composition */}
+                <div className="mb-6">
+                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+                    <Users className="size-3.5" />
+                    Team Composition
+                  </p>
+                  <div className="grid grid-cols-4 gap-3">
+                    <TeamCard label="Frontend" value={totals.team_composition?.frontend ?? 0} color="bg-blue-500" />
+                    <TeamCard label="Backend" value={totals.team_composition?.backend ?? 0} color="bg-emerald-500" />
+                    <TeamCard label="QA" value={totals.team_composition?.qa ?? 0} color="bg-amber-500" />
+                    <TeamCard label="PM" value={totals.team_composition?.pm ?? 0} color="bg-purple-500" />
+                  </div>
                 </div>
 
                 {/* Cost breakdown chart */}
@@ -503,6 +546,27 @@ export default function LivingProposalPage({
             </Card>
           </div>
         </div>
+
+        {/* ── Related Case Studies ────────────────────── */}
+        {(data.case_studies && data.case_studies.length > 0) && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="mt-8"
+          >
+            <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-4">
+              <BookOpen className="size-5 text-gray-600" />
+              Related Case Studies
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {data.case_studies.map((cs) => (
+                <CaseStudyCard key={cs.id} caseStudy={cs} />
+              ))}
+            </div>
+          </motion.div>
+        )}
 
         {/* ── Discussion Thread ──────────────────────── */}
         <div className="mt-8">
@@ -709,6 +773,28 @@ function StatCard({
   );
 }
 
+function TeamCard({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number;
+  color: string;
+}) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-center">
+      <div className="flex items-center justify-center gap-1.5 mb-1">
+        <div className={`w-2 h-2 rounded-full ${color}`} />
+        <span className="text-lg font-bold text-gray-900">
+          {value % 1 === 0 ? value : value.toFixed(1)}
+        </span>
+      </div>
+      <p className="text-[10px] text-gray-500 uppercase tracking-wide">{label}</p>
+    </div>
+  );
+}
+
 function CostBreakdownChart({
   totals,
 }: {
@@ -758,5 +844,60 @@ function CostBreakdownChart({
         </Bar>
       </BarChart>
     </ResponsiveContainer>
+  );
+}
+
+function CaseStudyCard({ caseStudy }: { caseStudy: CaseStudy }) {
+  return (
+    <Card className="border-gray-200 bg-white shadow-sm hover:shadow-md transition-shadow">
+      <CardContent className="p-4">
+        <div className="flex items-start gap-3 mb-3">
+          <div className="rounded-lg bg-blue-50 p-2">
+            <Building2 className="size-4 text-blue-600" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h4 className="font-medium text-gray-900 text-sm leading-tight">
+              {caseStudy.title}
+            </h4>
+            <Badge
+              variant="outline"
+              className="mt-1 text-[10px] border-gray-300 text-gray-500"
+            >
+              {caseStudy.domain}
+            </Badge>
+          </div>
+        </div>
+
+        {caseStudy.relevance_summary && (
+          <p className="text-xs text-gray-600 leading-relaxed mb-3">
+            {caseStudy.relevance_summary}
+          </p>
+        )}
+
+        <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+          <div className="flex gap-3 text-[10px] text-gray-500">
+            {caseStudy.timeline_weeks && (
+              <span className="flex items-center gap-1">
+                <Clock className="size-3" />
+                {caseStudy.timeline_weeks} wks
+              </span>
+            )}
+            {caseStudy.budget_range && (
+              <span className="flex items-center gap-1">
+                <DollarSign className="size-3" />
+                {caseStudy.budget_range}
+              </span>
+            )}
+          </div>
+          <a
+            href="#"
+            className="text-[10px] text-blue-600 hover:text-blue-700 flex items-center gap-1"
+          >
+            View details
+            <ExternalLink className="size-3" />
+          </a>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

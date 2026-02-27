@@ -3,13 +3,13 @@ import json
 import os
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, File
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
 from config import UPLOADS_DIR
-from models.database import Proposal, get_db, async_session
+from models.database import Client, Proposal, get_db, async_session
 from services.parser import parse_document
 
 router = APIRouter()
@@ -24,13 +24,25 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".xls"}
 @router.post("/api/upload")
 async def upload_rfp(
     file: UploadFile = File(...),
+    client_id: str | None = Form(default=None),
     db: AsyncSession = Depends(get_db),
 ):
-    """Upload an RFP document, save to disk, create proposal, start parsing."""
+    """Upload an RFP document, save to disk, create proposal, start parsing.
+
+    Optionally link to a client by providing client_id.
+    """
     filename = file.filename or "unknown"
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
+
+    # Validate client_id if provided
+    if client_id:
+        stmt = select(Client).where(Client.id == client_id)
+        result = await db.execute(stmt)
+        client = result.scalar_one_or_none()
+        if not client:
+            raise HTTPException(status_code=400, detail="Invalid client_id")
 
     # Ensure uploads directory exists
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
@@ -42,7 +54,11 @@ async def upload_rfp(
     dest.write_bytes(content)
 
     # Create proposal record
-    proposal = Proposal(rfp_filename=filename, status="parsing")
+    proposal = Proposal(
+        rfp_filename=filename,
+        status="parsing",
+        client_id=client_id,
+    )
     db.add(proposal)
     await db.commit()
     await db.refresh(proposal)
@@ -59,6 +75,7 @@ async def upload_rfp(
         "session_id": session_id,
         "filename": filename,
         "status": "parsing",
+        "client_id": client_id,
     }
 
 

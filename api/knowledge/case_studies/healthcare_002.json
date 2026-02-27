@@ -1,0 +1,31 @@
+{
+  "id": "healthcare_002",
+  "title": "Telehealth Platform for Mental Health Provider",
+  "domain": "healthcare",
+  "client_type": "scale-up",
+  "summary": "Built a HIPAA-compliant telehealth platform specializing in mental health services, featuring video consultations, secure messaging, prescription management, and outcome tracking.",
+  "challenges": [
+    "HIPAA-compliant video conferencing at scale",
+    "Integration with e-prescribing systems (Surescripts)",
+    "PHQ-9/GAD-7 assessment automation with scoring",
+    "Insurance eligibility verification in real-time",
+    "Crisis detection and escalation protocols"
+  ],
+  "solutions": [
+    "Twilio Video with HIPAA BAA and recording encryption",
+    "Surescripts EPCS integration for controlled substances",
+    "Automated assessment scoring with trend visualization",
+    "Eligibility API integration with major payers",
+    "NLP-based sentiment analysis for crisis keywords"
+  ],
+  "outcomes": [
+    {"metric": "Patient sessions", "value": "15,000+/month", "timeframe": "8 months"},
+    {"metric": "Provider utilization", "value": "+45%", "timeframe": "4 months"},
+    {"metric": "No-show rate", "value": "-55%", "timeframe": "3 months"},
+    {"metric": "Patient outcome improvement", "value": "68%", "timeframe": "6 months"}
+  ],
+  "tech_stack": ["React", "Node.js", "PostgreSQL", "AWS", "Twilio", "Redis"],
+  "timeline_weeks": 22,
+  "budget_range": "140k-180k",
+  "team_size": 6
+}

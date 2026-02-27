@@ -165,6 +165,9 @@ async def run_analysis(session_id: str):
         # ── Save to database ─────────────────────────────────
         await _save_to_db(session_id, analyst_result, architect_result, estimator_result)
 
+        # ── Phase complete ────────────────────────────────────
+        events.append({"event": "phase_complete", "phase": "war_room"})
+
         # ── Cache the results for future re-runs ─────────────
         # Filter events to only cacheable ones (skip raw stream chunks)
         cacheable_events = [
@@ -177,9 +180,6 @@ async def run_analysis(session_id: str):
             "architect_result": _make_serializable(architect_result),
             "estimator_result": _make_serializable(estimator_result),
         })
-
-        # ── Phase complete ────────────────────────────────────
-        events.append({"event": "phase_complete", "phase": "war_room"})
 
     except Exception as e:
         events.append({"event": "error", "message": str(e)})

@@ -64,6 +64,9 @@ async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
         "prototype_config": lpd.get("prototype_config", {}),
         "prototype_screens": lpd.get("prototype_screens", []),
         "confidence_scores": lpd.get("confidence_scores", {}),
+        "case_studies": lpd.get("case_studies", []),
+        "budget_scenarios": lpd.get("budget_scenarios", []),
+        "key_factors": lpd.get("key_factors", []),
         "discussions": discussions,
     }
 
