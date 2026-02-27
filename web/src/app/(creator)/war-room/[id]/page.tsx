@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Loader2,
   CheckCircle2,
+  BarChart3,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -490,6 +491,7 @@ export default function WarRoomPage() {
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
+                  className="flex flex-col gap-2"
                 >
                   <Button
                     onClick={() => router.push(`/strategies/${sessionId}`)}
@@ -498,6 +500,15 @@ export default function WarRoomPage() {
                   >
                     View Strategies
                     <ArrowRight className="size-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push(`/proposals/${sessionId}/analytics`)}
+                    className="w-full border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white"
+                    size="sm"
+                  >
+                    <BarChart3 className="size-3.5" />
+                    Client Analytics
                   </Button>
                 </motion.div>
               )}
