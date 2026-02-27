@@ -39,6 +39,7 @@ class Proposal(Base):
     client_intel = Column(JSON, default=dict)
     status = Column(String, default="draft")  # draft, parsing, analyzed, ready, shared
     selected_strategy = Column(String, nullable=True)
+    living_proposal_data = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=utcnow)
     shared_at = Column(DateTime, nullable=True)
 

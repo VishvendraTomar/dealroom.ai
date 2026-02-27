@@ -1,6 +1,3 @@
-
-# CLAUDE.md — dealroom.ai Project Context
-
 ## PROJECT OVERVIEW
 
 dealroom.ai is an AI-powered presales automation platform built for a 48-hour hackathon.

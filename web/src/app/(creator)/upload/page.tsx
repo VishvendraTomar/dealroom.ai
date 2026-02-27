@@ -133,6 +133,8 @@ export default function UploadPage() {
           const evt = data as Record<string, unknown>;
           const eventName = evt.event as string;
 
+          console.log(`[SSE] ${eventName}`, evt);
+
           if (eventName === "parse_start") {
             setStatusText(evt.status as string);
           } else if (eventName === "page_parsed") {
@@ -141,15 +143,18 @@ export default function UploadPage() {
             setTotalPages(total);
             setProgress(Math.round((parsed / total) * 100));
             setStatusText(evt.status as string);
+            console.log(`[Parsed] Page ${evt.page_num}/${total}:`, evt.preview);
           } else if (eventName === "parse_complete") {
             setProgress(100);
             setStatusText("Parsing complete");
             setTotalPages(evt.total_pages as number);
             setPhase("done");
+            console.log(`[Done] ${evt.total_pages} pages, ${evt.total_chars} chars`);
             es.close();
           } else if (eventName === "parse_error") {
             setErrorMsg((evt.error as string) || "Unknown error");
             setPhase("error");
+            console.error(`[Error]`, evt.error);
             es.close();
           }
         },

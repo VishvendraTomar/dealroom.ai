@@ -1,7 +1,638 @@
-export default function LivingProposalPage({ params }: { params: Promise<{ slug: string }> }) {
+"use client";
+
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence, useMotionValue, animate } from "motion/react";
+import {
+  Lock,
+  Package,
+  DollarSign,
+  Clock,
+  Users,
+  Code2,
+  MessageSquare,
+  Send,
+  Loader2,
+  AlertTriangle,
+  CheckCircle2,
+  TrendingDown,
+  Smartphone,
+} from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+} from "recharts";
+import {
+  useLiveProposal,
+  type ProposalData,
+  type Module,
+  type Feature,
+} from "@/hooks/useLiveProposal";
+
+// ─── Mock Data ──────────────────────────────────────────
+
+const MOCK_DATA: ProposalData = {
+  client_name: "HealthFirst Inc.",
+  slug: "demo",
+  strategy_key: "balanced",
+  strategy: {
+    name: "Balanced",
+    total_cost: 198000,
+    timeline_weeks: 16,
+    team_size: 8,
+  },
+  feature_tree: [
+    {
+      module_id: "MOD-001",
+      module_name: "User Management",
+      features: [
+        { feature_id: "FEAT-001", name: "User Registration", priority: "must", hours_frontend: 24, hours_backend: 32, enabled: true, locked: true, impact_if_removed: "", impact_if_added: "" },
+        { feature_id: "FEAT-002", name: "Social Login (Google/Apple)", priority: "should", hours_frontend: 16, hours_backend: 20, enabled: true, locked: false, impact_if_removed: "Removing social login increases signup friction by ~35%. Users must create new credentials.", impact_if_added: "Social login reduces signup time from 2min to 10sec, improving conversion by 35%." },
+        { feature_id: "FEAT-003", name: "Profile Management", priority: "should", hours_frontend: 20, hours_backend: 16, enabled: true, locked: false, impact_if_removed: "Users cannot update their profile info, leading to higher support tickets.", impact_if_added: "Self-service profile updates reduce support load by 25%." },
+      ],
+    },
+    {
+      module_id: "MOD-002",
+      module_name: "Booking System",
+      features: [
+        { feature_id: "FEAT-004", name: "Service Booking Flow", priority: "must", hours_frontend: 40, hours_backend: 48, enabled: true, locked: true, impact_if_removed: "", impact_if_added: "" },
+        { feature_id: "FEAT-005", name: "Calendar Integration", priority: "should", hours_frontend: 24, hours_backend: 20, enabled: true, locked: false, impact_if_removed: "Without calendar sync, double-bookings increase by 40% and manual scheduling is required.", impact_if_added: "Calendar integration eliminates double-bookings and saves 3hrs/week per provider." },
+        { feature_id: "FEAT-006", name: "Waitlist & Auto-fill", priority: "could", hours_frontend: 16, hours_backend: 24, enabled: false, locked: false, impact_if_removed: "Cancelled slots go unfilled, reducing revenue utilization by ~15%.", impact_if_added: "Auto-fill cancelled slots increases revenue utilization by 15%." },
+      ],
+    },
+    {
+      module_id: "MOD-003",
+      module_name: "Payments",
+      features: [
+        { feature_id: "FEAT-007", name: "Stripe Integration", priority: "must", hours_frontend: 20, hours_backend: 32, enabled: true, locked: true, impact_if_removed: "", impact_if_added: "" },
+        { feature_id: "FEAT-008", name: "BNPL (Buy Now Pay Later)", priority: "could", hours_frontend: 16, hours_backend: 24, enabled: false, locked: false, impact_if_removed: "No installment option may reduce conversion for higher-priced services by 20%.", impact_if_added: "BNPL increases average order value by 20% and broadens customer base." },
+      ],
+    },
+    {
+      module_id: "MOD-004",
+      module_name: "Discovery & Search",
+      features: [
+        { feature_id: "FEAT-009", name: "Search & Filters", priority: "must", hours_frontend: 24, hours_backend: 20, enabled: true, locked: true, impact_if_removed: "", impact_if_added: "" },
+        { feature_id: "FEAT-010", name: "Map View", priority: "should", hours_frontend: 32, hours_backend: 16, enabled: true, locked: false, impact_if_removed: "Removing Map View means users search by name only. 40% prefer location-based discovery.", impact_if_added: "Map View enables location-based discovery, preferred by 40% of users." },
+      ],
+    },
+  ],
+  totals: {
+    total_cost: 198000,
+    timeline_weeks: 16,
+    team_size: 8,
+    dev_hours: 1240,
+    cost_breakdown: { frontend: 52800, backend: 63000, qa: 23160, pm: 20844, buffer: 15980 },
+  },
+  prototype_config: {},
+  confidence_scores: { requirements: 0.85, tech_stack: 0.8, estimates: 0.7, timeline: 0.65, overall: 0.75 },
+  discussions: [],
+};
+
+// ─── Helpers ────────────────────────────────────────────
+
+function featureCost(f: Feature): number {
+  return f.hours_frontend * 80 + f.hours_backend * 90;
+}
+
+function moduleCost(mod: Module): number {
+  return mod.features
+    .filter((f) => f.enabled)
+    .reduce((sum, f) => sum + featureCost(f), 0);
+}
+
+function enabledCount(mod: Module): number {
+  return mod.features.filter((f) => f.enabled).length;
+}
+
+const PRIORITY_STYLE: Record<string, string> = {
+  must: "bg-emerald-100 text-emerald-700 border-emerald-200",
+  should: "bg-blue-100 text-blue-700 border-blue-200",
+  could: "bg-gray-100 text-gray-600 border-gray-200",
+  wont: "bg-red-100 text-red-600 border-red-200",
+};
+
+const BREAKDOWN_COLORS = ["#3b82f6", "#6366f1", "#f59e0b", "#8b5cf6", "#94a3b8"];
+
+// ─── Component ──────────────────────────────────────────
+
+export default function LivingProposalPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = use(params);
+  const {
+    proposal,
+    loading,
+    error,
+    toggleFeature,
+    togglingFeature,
+    lastToggledId,
+    lastImpactNote,
+    lastToggleEnabled,
+    discussions,
+    sendMessage,
+    discussing,
+  } = useLiveProposal(slug);
+
+  const [messageInput, setMessageInput] = useState("");
+  const discussionEndRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll discussion
+  useEffect(() => {
+    discussionEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [discussions]);
+
+  const data = error ? MOCK_DATA : proposal;
+  const originalCost = data?.strategy?.total_cost ?? 0;
+
+  const handleSend = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const msg = messageInput.trim();
+      if (!msg) return;
+      setMessageInput("");
+      sendMessage(msg);
+    },
+    [messageInput, sendMessage]
+  );
+
+  // Loading state
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="size-8 animate-spin text-blue-600" />
+          <p className="text-sm text-gray-500">Loading proposal...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white">
+        <p className="text-gray-500">Proposal not found.</p>
+      </div>
+    );
+  }
+
+  const totals = data.totals ?? {
+    total_cost: 0, timeline_weeks: 0, team_size: 0, dev_hours: 0,
+    cost_breakdown: { frontend: 0, backend: 0, qa: 0, pm: 0, buffer: 0 },
+  };
+  const savings = originalCost - totals.total_cost;
+
   return (
-    <div className="min-h-screen bg-white text-gray-900 flex items-center justify-center">
-      <h1 className="text-2xl font-bold">Living Proposal</h1>
+    <div className="min-h-screen bg-gray-50">
+      {/* Demo mode banner */}
+      {error && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-sm text-amber-700">
+          Using demo data — backend unavailable
+        </div>
+      )}
+
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <h1 className="text-2xl font-bold text-gray-900">
+            {data.client_name}
+          </h1>
+          <div className="mt-1 flex items-center gap-3">
+            <p className="text-sm text-gray-500">Interactive Proposal</p>
+            <Badge
+              variant="outline"
+              className="border-blue-200 bg-blue-50 text-blue-700 text-xs"
+            >
+              {data.strategy?.name ?? "Custom"} Strategy
+            </Badge>
+          </div>
+        </motion.div>
+
+        {/* Two-column layout */}
+        <div className="flex flex-col lg:flex-row gap-6">
+          {/* ── LEFT: Scope Configurator ─────────────── */}
+          <div className="w-full lg:w-[45%]">
+            <Card className="border-gray-200 bg-white shadow-sm">
+              <CardContent className="p-5">
+                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-4">
+                  <Package className="size-5 text-gray-600" />
+                  Scope Configurator
+                </h2>
+
+                <Accordion
+                  type="multiple"
+                  defaultValue={[data.feature_tree?.[0]?.module_id].filter(Boolean) as string[]}
+                  className="space-y-2"
+                >
+                  {(data.feature_tree ?? []).map((mod) => (
+                    <AccordionItem
+                      key={mod.module_id}
+                      value={mod.module_id}
+                      className="border border-gray-200 rounded-lg overflow-hidden"
+                    >
+                      <AccordionTrigger className="px-4 py-3 hover:bg-gray-50 hover:no-underline">
+                        <div className="flex items-center justify-between w-full pr-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-gray-900 text-sm">
+                              {mod.module_name}
+                            </span>
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] text-gray-500 border-gray-300"
+                            >
+                              {enabledCount(mod)}/{mod.features.length}
+                            </Badge>
+                          </div>
+                          <span className="text-xs font-mono text-gray-500 mr-2">
+                            ${moduleCost(mod).toLocaleString()}
+                          </span>
+                        </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="px-4 pb-4">
+                        <div className="space-y-3">
+                          {mod.features.map((feat) => (
+                            <FeatureRow
+                              key={feat.feature_id}
+                              feature={feat}
+                              isToggling={togglingFeature === feat.feature_id}
+                              showImpact={lastToggledId === feat.feature_id}
+                              impactNote={
+                                lastToggledId === feat.feature_id
+                                  ? lastImpactNote
+                                  : null
+                              }
+                              impactIsPositive={
+                                lastToggledId === feat.feature_id
+                                  ? lastToggleEnabled
+                                  : true
+                              }
+                              onToggle={(enabled) =>
+                                toggleFeature(feat.feature_id, enabled)
+                              }
+                            />
+                          ))}
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* ── RIGHT: Dashboard + Prototype ──────────── */}
+          <div className="w-full lg:w-[55%] flex flex-col gap-6">
+            {/* Live Dashboard */}
+            <Card className="border-gray-200 bg-white shadow-sm">
+              <CardContent className="p-5">
+                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-5">
+                  <DollarSign className="size-5 text-gray-600" />
+                  Live Dashboard
+                </h2>
+
+                {/* Cost hero */}
+                <div className="text-center mb-6">
+                  <p className="text-sm text-gray-500 mb-1">Total Investment</p>
+                  <div className="text-4xl font-bold text-gray-900">
+                    <AnimatedNumber value={totals.total_cost} prefix="$" />
+                  </div>
+                  <AnimatePresence>
+                    {savings > 0 && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 5 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        className="inline-flex items-center gap-1 mt-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-sm font-medium"
+                      >
+                        <TrendingDown className="size-3.5" />
+                        ${savings.toLocaleString()} saved
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Stats grid */}
+                <div className="grid grid-cols-3 gap-4 mb-6">
+                  <StatCard
+                    icon={Clock}
+                    label="Timeline"
+                    value={`${totals.timeline_weeks} weeks`}
+                  />
+                  <StatCard
+                    icon={Users}
+                    label="Team Size"
+                    value={`${totals.team_size} people`}
+                  />
+                  <StatCard
+                    icon={Code2}
+                    label="Dev Hours"
+                    value={`${totals.dev_hours.toLocaleString()} hrs`}
+                  />
+                </div>
+
+                {/* Cost breakdown chart */}
+                <div>
+                  <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">
+                    Cost Breakdown
+                  </p>
+                  <CostBreakdownChart totals={totals} />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Prototype Placeholder */}
+            <Card className="border-gray-200 bg-white shadow-sm">
+              <CardContent className="flex flex-col items-center py-8 px-5">
+                <div className="relative w-[200px] h-[400px] rounded-[30px] border-[3px] border-gray-800 bg-gray-950 shadow-xl overflow-hidden flex flex-col items-center justify-center">
+                  {/* Notch */}
+                  <div className="absolute top-0 left-1/2 -translate-x-1/2 w-20 h-5 bg-gray-800 rounded-b-2xl" />
+                  <Smartphone className="size-8 text-gray-600 mb-3" />
+                  <p className="text-sm text-gray-500 font-medium">
+                    Prototype Preview
+                  </p>
+                  <p className="text-xs text-gray-600 mt-1">Coming Soon</p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* ── Discussion Thread ──────────────────────── */}
+        <div className="mt-8">
+          <Separator className="mb-6" />
+          <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2 mb-4">
+            <MessageSquare className="size-5 text-gray-600" />
+            Discussion
+          </h3>
+
+          <Card className="border-gray-200 bg-white shadow-sm">
+            <CardContent className="p-0">
+              <ScrollArea className="h-64">
+                <div className="flex flex-col gap-3 p-4">
+                  {discussions.length === 0 && !discussing && (
+                    <p className="text-center text-sm text-gray-400 py-8">
+                      Ask a question about this proposal...
+                    </p>
+                  )}
+                  {discussions.map((msg, i) => (
+                    <div
+                      key={i}
+                      className={`flex ${msg.sender === "client" ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[75%] rounded-lg px-4 py-2.5 text-sm leading-relaxed ${
+                          msg.sender === "client"
+                            ? "bg-blue-600 text-white"
+                            : "bg-gray-100 border border-gray-200 text-gray-800"
+                        }`}
+                      >
+                        {msg.sender === "client"
+                          ? msg.message
+                          : msg.ai_response || msg.message}
+                      </div>
+                    </div>
+                  ))}
+                  {discussing && (
+                    <div className="flex justify-start">
+                      <div className="bg-gray-100 border border-gray-200 rounded-lg px-4 py-2.5 text-sm text-gray-400">
+                        <Loader2 className="size-4 animate-spin inline mr-1.5" />
+                        Thinking...
+                      </div>
+                    </div>
+                  )}
+                  <div ref={discussionEndRef} />
+                </div>
+              </ScrollArea>
+
+              <div className="border-t border-gray-200 p-3">
+                <form onSubmit={handleSend} className="flex gap-2">
+                  <Input
+                    placeholder="Ask a question about this proposal..."
+                    value={messageInput}
+                    onChange={(e) => setMessageInput(e.target.value)}
+                    className="flex-1"
+                    disabled={discussing}
+                  />
+                  <Button
+                    type="submit"
+                    disabled={!messageInput.trim() || discussing}
+                    size="icon"
+                    className="bg-blue-600 hover:bg-blue-500"
+                  >
+                    <Send className="size-4" />
+                  </Button>
+                </form>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Footer spacing */}
+        <div className="h-12" />
+      </div>
     </div>
+  );
+}
+
+// ─── Sub-components ─────────────────────────────────────
+
+function FeatureRow({
+  feature,
+  isToggling,
+  showImpact,
+  impactNote,
+  impactIsPositive,
+  onToggle,
+}: {
+  feature: Feature;
+  isToggling: boolean;
+  showImpact: boolean;
+  impactNote: string | null;
+  impactIsPositive: boolean;
+  onToggle: (enabled: boolean) => void;
+}) {
+  const cost = featureCost(feature);
+  const priorityClass = PRIORITY_STYLE[feature.priority] || PRIORITY_STYLE.could;
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-3 py-1.5">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <span className="text-sm text-gray-800 truncate">{feature.name}</span>
+          <Badge
+            variant="outline"
+            className={`text-[10px] px-1.5 py-0 border shrink-0 ${priorityClass}`}
+          >
+            {feature.priority}
+          </Badge>
+        </div>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="text-xs font-mono text-gray-400">
+            ${cost.toLocaleString()}
+          </span>
+          {feature.locked ? (
+            <Lock className="size-4 text-gray-400" />
+          ) : (
+            <Switch
+              checked={feature.enabled}
+              onCheckedChange={(checked) => onToggle(checked)}
+              disabled={isToggling}
+              className="data-[state=checked]:bg-blue-600"
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Impact note */}
+      <AnimatePresence>
+        {showImpact && impactNote && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.25 }}
+            className="overflow-hidden"
+          >
+            <div
+              className={`mt-1.5 mb-1 rounded-md p-3 text-sm leading-relaxed flex items-start gap-2 ${
+                impactIsPositive
+                  ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                  : "bg-amber-50 border border-amber-200 text-amber-800"
+              }`}
+            >
+              {impactIsPositive ? (
+                <CheckCircle2 className="size-4 mt-0.5 shrink-0 text-emerald-600" />
+              ) : (
+                <AlertTriangle className="size-4 mt-0.5 shrink-0 text-amber-600" />
+              )}
+              <span>{impactNote}</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function AnimatedNumber({
+  value,
+  prefix = "",
+  suffix = "",
+}: {
+  value: number;
+  prefix?: string;
+  suffix?: string;
+}) {
+  const motionVal = useMotionValue(0);
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    const controls = animate(motionVal, value, {
+      duration: 0.8,
+      ease: "easeOut",
+      onUpdate: (v) => setDisplay(Math.round(v)),
+    });
+    return controls.stop;
+  }, [value, motionVal]);
+
+  return (
+    <span>
+      {prefix}
+      {display.toLocaleString()}
+      {suffix}
+    </span>
+  );
+}
+
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: typeof Clock;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-center">
+      <Icon className="size-4 text-gray-400 mx-auto mb-1" />
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className="text-sm font-semibold text-gray-900">{value}</p>
+    </div>
+  );
+}
+
+function CostBreakdownChart({
+  totals,
+}: {
+  totals: ProposalData["totals"];
+}) {
+  const chartData = useMemo(
+    () => [
+      { name: "Frontend", value: totals.cost_breakdown.frontend },
+      { name: "Backend", value: totals.cost_breakdown.backend },
+      { name: "QA", value: totals.cost_breakdown.qa },
+      { name: "PM", value: totals.cost_breakdown.pm },
+      { name: "Buffer", value: totals.cost_breakdown.buffer },
+    ],
+    [totals]
+  );
+
+  return (
+    <ResponsiveContainer width="100%" height={160}>
+      <BarChart data={chartData} layout="vertical">
+        <XAxis
+          type="number"
+          tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}K`}
+          tick={{ fontSize: 11, fill: "#9ca3af" }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          type="category"
+          dataKey="name"
+          tick={{ fontSize: 11, fill: "#6b7280" }}
+          width={70}
+          axisLine={false}
+          tickLine={false}
+        />
+        <Tooltip
+          formatter={(value) => [`$${Number(value).toLocaleString()}`, "Cost"]}
+          contentStyle={{
+            fontSize: 12,
+            borderRadius: 8,
+            border: "1px solid #e5e7eb",
+          }}
+        />
+        <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={16}>
+          {chartData.map((_, idx) => (
+            <Cell key={idx} fill={BREAKDOWN_COLORS[idx % BREAKDOWN_COLORS.length]} />
+          ))}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
   );
 }
