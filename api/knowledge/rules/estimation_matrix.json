@@ -1,0 +1,27 @@
+{
+  "story_points_to_hours": [
+    {"points": 1, "hours_min": 0, "hours_max": 0.5, "effort": 0.5},
+    {"points": 2, "hours_min": 0.5, "hours_max": 1, "effort": 1},
+    {"points": 3, "hours_min": 1, "hours_max": 2, "effort": 2},
+    {"points": 5, "hours_min": 2, "hours_max": 4, "effort": 4},
+    {"points": 8, "hours_min": 4, "hours_max": 7, "effort": 7},
+    {"points": 13, "hours_min": 7, "hours_max": 11, "effort": 11},
+    {"points": 21, "hours_min": 12, "hours_max": 16, "effort": 16},
+    {"points": 34, "hours_min": 18, "hours_max": 24, "effort": 24},
+    {"points": 55, "hours_min": 25, "hours_max": 40, "effort": 40},
+    {"points": 89, "hours_min": 41, "hours_max": 60, "effort": 60}
+  ],
+  "tshirt_sizing": [
+    {"size": "XS", "hours_min": 0, "hours_max": 8},
+    {"size": "S", "hours_min": 8, "hours_max": 32},
+    {"size": "M", "hours_min": 32, "hours_max": 72},
+    {"size": "L", "hours_min": 72, "hours_max": 160},
+    {"size": "XL", "hours_min": 160, "hours_max": 999}
+  ],
+  "complexity_multipliers": {
+    "simple": 1.0,
+    "medium": 1.5,
+    "complex": 2.5,
+    "very_complex": 4.0
+  }
+}

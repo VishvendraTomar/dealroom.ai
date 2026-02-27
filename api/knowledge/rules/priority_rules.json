@@ -1,0 +1,50 @@
+{
+  "moscow": {
+    "must_have": {
+      "criteria": [
+        "Core business logic without which the product has zero value",
+        "Legal/regulatory compliance (HIPAA, GDPR, SOC2)",
+        "Authentication and authorization",
+        "Features explicitly marked mandatory in RFP",
+        "Features mentioned 5+ times in the RFP",
+        "Payment processing if revenue-critical",
+        "Data persistence for core entities"
+      ],
+      "budget_allocation": [0.60, 0.70],
+      "phase": "Phase 1 / MVP"
+    },
+    "should_have": {
+      "criteria": [
+        "Significant UX improvements",
+        "Reporting and analytics",
+        "Advanced search/filtering",
+        "Notification systems",
+        "Import/export capabilities"
+      ],
+      "budget_allocation": [0.15, 0.20],
+      "phase": "Phase 1 late or Phase 2"
+    },
+    "could_have": {
+      "criteria": [
+        "Nice-to-have UX polish",
+        "Third-party integrations (social, analytics)",
+        "AI/ML features",
+        "Multi-language support",
+        "Theming/dark mode"
+      ],
+      "budget_allocation": [0.05, 0.10],
+      "phase": "Phase 2 or 3"
+    },
+    "wont_have": {
+      "criteria": [
+        "Out of current scope",
+        "Requires unavailable third-party APIs",
+        "Contradicted by other requirements",
+        "Would blow timeline by >50%"
+      ],
+      "budget_allocation": [0, 0],
+      "phase": "Future roadmap"
+    }
+  },
+  "valid_labels": ["must_have", "should_have", "could_have", "wont_have"]
+}

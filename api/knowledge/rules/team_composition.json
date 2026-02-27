@@ -1,0 +1,52 @@
+{
+  "standard_teams": {
+    "small": {
+      "size": 4,
+      "roles": [
+        {"role": "FE_SE", "count": 1, "hours_per_day": 8},
+        {"role": "BE_SE", "count": 1, "hours_per_day": 8},
+        {"role": "UIUX_DESIGNER", "count": 1, "hours_per_day": 8},
+        {"role": "QA", "count": 1, "hours_per_day": 8}
+      ],
+      "suitable_for_hours": [0, 500],
+      "dev_hours_per_day": 24,
+      "blended_rate": 76.5
+    },
+    "medium": {
+      "size": 6,
+      "roles": [
+        {"role": "FE_SSE", "count": 1, "hours_per_day": 8},
+        {"role": "FE_SE", "count": 1, "hours_per_day": 8},
+        {"role": "BE_SSE", "count": 1, "hours_per_day": 8},
+        {"role": "BE_SE", "count": 1, "hours_per_day": 8},
+        {"role": "UIUX_DESIGNER", "count": 2, "hours_per_day": 8}
+      ],
+      "suitable_for_hours": [500, 1500],
+      "dev_hours_per_day": 48,
+      "blended_rate": 80.0
+    },
+    "large": {
+      "size": 10,
+      "roles": [
+        {"role": "TECH_LEAD", "count": 1, "hours_per_day": 4},
+        {"role": "FE_SSE", "count": 1, "hours_per_day": 8},
+        {"role": "FE_SE", "count": 2, "hours_per_day": 8},
+        {"role": "BE_SSE", "count": 1, "hours_per_day": 8},
+        {"role": "BE_SE", "count": 2, "hours_per_day": 8},
+        {"role": "UIUX_DESIGNER", "count": 2, "hours_per_day": 8},
+        {"role": "QA", "count": 1, "hours_per_day": 8}
+      ],
+      "suitable_for_hours": [1500, 99999],
+      "dev_hours_per_day": 76,
+      "blended_rate": 82.5
+    }
+  },
+  "support_hours_per_day": {
+    "ba": 3,
+    "lead": 4,
+    "qa": 8,
+    "uiux_ba": 2,
+    "uiux_lead": 2
+  },
+  "timeline_formula": "weeks = total_hours / (team_dev_hours_per_day * 5)"
+}

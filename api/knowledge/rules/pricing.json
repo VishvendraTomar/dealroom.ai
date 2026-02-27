@@ -1,0 +1,28 @@
+{
+  "hourly_rates": {
+    "frontend": 80,
+    "backend": 90,
+    "fullstack": 85,
+    "ui_ux": 70,
+    "qa": 60,
+    "ba": 65,
+    "tech_lead": 100,
+    "project_manager": 75
+  },
+  "blended_rate_by_team_size": {
+    "small": 76.5,
+    "medium": 80.0,
+    "large": 82.5
+  },
+  "overhead_percentages": {
+    "qa": 0.20,
+    "pm": 0.15,
+    "buffer": 0.10
+  },
+  "cost_formula_ADDITIVE": {
+    "description": "Overheads are ADDITIVE, not multiplicative",
+    "formula": "overhead_hours = dev_hours * (qa + pm + buffer). total_hours = dev_hours + overhead_hours. total_cost = total_hours * blended_rate",
+    "example": "100 dev hours at medium team: overhead = 100 * 0.45 = 45h. Total = 145h * $80 = $11,600"
+  },
+  "currency": "USD"
+}
