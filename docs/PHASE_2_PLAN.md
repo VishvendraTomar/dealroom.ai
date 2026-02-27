@@ -3,6 +3,16 @@
 ## Overview
 Phase 2 introduces advanced capabilities: client persona system with AI detection, and API-based phase transitions enabling true human-in-the-loop workflows.
 
+## Prerequisites
+Phase 2 requires Phase 1 completion:
+- ✅ Client schema must exist (for persona fields)
+- ✅ Case study knowledge base must be populated
+- ✅ Agent prompts must be optimized
+
+## Current State
+- **Orchestrator:** Single `run_analysis()` function in `/api/services/agents/orchestrator.py` runs all 3 agents sequentially
+- **No phase control:** No pause points between agents, no human feedback injection
+
 ---
 
 ## TODO Checklist
@@ -176,6 +186,8 @@ Based on the client persona, adapt your communication:
 
 ### 1.5 Persona API Endpoints
 
+**Note:** These endpoints extend the `/api/routes/clients.py` created in Phase 1.
+
 ```python
 # Add to /api/routes/clients.py
 
@@ -223,7 +235,12 @@ class PersonaOverrideRequest(BaseModel):
 
 ### 2.1 Current vs New Flow
 
-**Current Flow (Automatic):**
+**Current Flow (Automatic):** `/api/services/agents/orchestrator.py`
+- Single `run_analysis()` function
+- Runs all 3 agents sequentially without pause
+- No intermediate result storage
+- No human feedback injection
+
 ```
 POST /api/session/{id}/start-analysis
   → Analyst runs
@@ -232,7 +249,7 @@ POST /api/session/{id}/start-analysis
   → phase_complete
 ```
 
-**New Flow (Human-in-the-Loop):**
+**New Flow (Human-in-the-Loop):** Refactored orchestrator with separate functions
 ```
 POST /api/session/{id}/run-analyst
   → Analyst runs, SSE streams

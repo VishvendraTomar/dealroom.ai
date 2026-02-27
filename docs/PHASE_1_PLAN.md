@@ -3,6 +3,21 @@
 ## Overview
 Phase 1 focuses on foundational improvements: client-based schema, enhanced proposal format with case studies and budget analysis, and agent prompt optimization.
 
+## Current State (as of latest review)
+
+### What's Implemented ✅
+- Core War Room with 3 agents (analyst, architect, estimator)
+- Agent orchestrator with SSE streaming
+- Living Proposal with feature toggles
+- Dependency engine for feature cascading
+- Analytics dashboard, Discussion AI, WebSocket sync
+
+### What's Pending (Phase 1)
+- Client-based schema (proposals grouped by client)
+- Case study knowledge base (`/api/knowledge/case_studies/` is empty)
+- Budget compromise analysis service
+- Agent prompt enhancements
+
 ---
 
 ## TODO Checklist
@@ -228,14 +243,19 @@ async def analyze_budget_compromises(
 
 ## 3. Agent Prompt Optimization
 
-### 3.1 Analyst Prompt (`/api/prompts/analyst.txt`)
+**Current State:** All three prompts exist and are functional. They need targeted enhancements (not full rewrites).
 
-**Key Improvements:**
-- Structured requirement extraction with unique IDs
-- Risk categorization (scope creep, timeline, budget, dependency, technical)
-- Better ambiguity formatting with concrete options
-- Compliance detection (HIPAA, PCI-DSS, GDPR, SOC2, WCAG)
-- Budget/timeline signal analysis
+### 3.1 Analyst Prompt (`/api/prompts/analyst.txt`) - Currently 1,052 bytes
+
+**What's Already There:**
+- ✅ Requirement extraction with IDs
+- ✅ Compliance detection (HIPAA, GDPR, SOC2, etc.)
+- ✅ Ambiguity flagging with severity
+- ✅ Risk identification with page references
+- ✅ Budget/timeline signal analysis
+
+**What Needs to be Added:**
+- ❌ Confidence scoring per requirement category
 
 **Output Structure:**
 ```json
@@ -294,13 +314,18 @@ async def analyze_budget_compromises(
 }
 ```
 
-### 3.2 Architect Prompt (`/api/prompts/architect.txt`)
+### 3.2 Architect Prompt (`/api/prompts/architect.txt`) - Currently 1,225 bytes
 
-**Key Improvements:**
-- Company tech stack preferences (React, Node.js, PostgreSQL, AWS)
-- Complexity ratings per feature (simple/medium/complex)
-- Phase recommendations (MVP vs full)
-- Dependency documentation between features
+**What's Already There:**
+- ✅ Tech stack selection with reasoning
+- ✅ Module breakdown with features
+- ✅ Prototype mapping to screen templates
+- ✅ Locked/unlocked feature distinction
+
+**What Needs to be Added:**
+- ❌ Complexity ratings (simple/medium/complex) per module
+- ❌ Phase recommendations (MVP/Phase2/Phase3)
+- ❌ Feature dependencies array
 
 **Output Structure:**
 ```json
@@ -362,14 +387,18 @@ async def analyze_budget_compromises(
 }
 ```
 
-### 3.3 Estimator Prompt (`/api/prompts/estimator.txt`)
+### 3.3 Estimator Prompt (`/api/prompts/estimator.txt`) - Currently 1,848 bytes
 
-**Key Improvements:**
-- Clear pricing rules ($80/hr FE, $90/hr BE, 20% QA, 15% PM, 10% buffer)
-- Base hour guidelines by feature type
-- Confidence score guidelines with explanatory notes
-- Key assumptions and risks to estimates
-- Team composition breakdown
+**What's Already There:**
+- ✅ Pricing rules ($80/hr FE, $90/hr BE, 20% QA, 15% PM, 10% buffer)
+- ✅ Three strategy profiles (conservative/balanced/aggressive)
+- ✅ Confidence scores object with 5 dimensions
+- ✅ Feature estimates with hours breakdown
+
+**What Needs to be Added:**
+- ❌ Team composition breakdown (e.g., "2 FE, 3 BE, 1 QA, 1 PM")
+- ❌ Per-feature hours_qa field for transparency
+- ❌ Impact assessment for feature cuts
 
 **Output Structure:**
 ```json
@@ -582,20 +611,20 @@ class ClientResponse(BaseModel):
 
 ## 5. Critical Files to Modify
 
-| File | Changes |
-|------|---------|
-| `/api/models/database.py` | Add Client, CaseStudy tables; add client_id to Proposal |
-| `/api/models/schemas.py` | Add CreateClientRequest, UpdateClientRequest, ClientResponse |
-| `/api/routes/clients.py` | New file for client CRUD |
-| `/api/routes/strategies.py` | Include case studies and budget scenarios in output |
-| `/api/routes/upload.py` | Add optional client_id parameter |
-| `/api/main.py` | Register clients router |
-| `/api/services/case_study_matcher.py` | New file for matching case studies |
-| `/api/services/budget_analyzer.py` | New file for budget scenarios |
-| `/api/prompts/analyst.txt` | Enhanced structure and risk detection |
-| `/api/prompts/architect.txt` | Complexity ratings and phase recommendations |
-| `/api/prompts/estimator.txt` | Guidelines, assumptions, team breakdown |
-| `/api/knowledge/case_studies/` | Populate with 3-5 sample case studies |
+| File | Status | Changes |
+|------|--------|---------|
+| `/api/models/database.py` | Modify | Add Client, CaseStudy tables; add client_id to Proposal |
+| `/api/models/schemas.py` | Modify | Add CreateClientRequest, UpdateClientRequest, ClientResponse, CaseStudyResponse |
+| `/api/routes/clients.py` | **New** | Client CRUD routes |
+| `/api/main.py` | Modify | Register clients router |
+| `/api/routes/strategies.py` | Modify | Include case studies and budget scenarios in output |
+| `/api/routes/upload.py` | Modify | Add optional client_id parameter |
+| `/api/services/case_study_matcher.py` | **New** | Service for matching case studies to proposals |
+| `/api/services/budget_analyzer.py` | **New** | Service for budget scenarios with pros/cons |
+| `/api/prompts/analyst.txt` | Modify | Add confidence scoring per requirement |
+| `/api/prompts/architect.txt` | Modify | Add complexity ratings, phase recommendations, dependencies |
+| `/api/prompts/estimator.txt` | Modify | Add team composition breakdown, hours_qa per feature |
+| `/api/knowledge/case_studies/*.json` | **New** | 3-5 sample case study JSON files
 
 ---
 
