@@ -10,13 +10,13 @@ import {
   Timer,
   Sparkles,
   FileText,
-  Mail,
   Link2,
   Flame,
   Check,
   X,
   ArrowLeft,
   Loader2,
+  ExternalLink,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -210,10 +210,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
 
   if (loading) {
     return (
-      <div className="relative min-h-screen bg-[#0f172a] text-white overflow-hidden">
+      <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
         <GridBg />
         <div className="relative z-10 flex min-h-screen items-center justify-center">
-          <Loader2 className="size-8 animate-spin text-slate-400" />
+          <Loader2 className="size-8 animate-spin text-slate-400 dark:text-slate-400" />
         </div>
       </div>
     );
@@ -225,7 +225,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
   const maxTime = Math.max(...modules.map((m) => m.time_seconds), 1);
 
   return (
-    <div className="relative min-h-screen bg-[#0f172a] text-white overflow-hidden">
+    <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
       <GridBg />
 
       <div className="relative z-10 mx-auto flex max-w-7xl flex-col gap-6 p-6 pt-8">
@@ -240,7 +240,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
               variant="ghost"
               size="sm"
               onClick={() => window.history.back()}
-              className="text-slate-400 hover:text-white hover:bg-slate-800"
+              className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <ArrowLeft className="size-4" />
             </Button>
@@ -248,18 +248,18 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
               <h1 className="text-xl font-bold tracking-tight">
                 Client Analytics
               </h1>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-slate-400 dark:text-slate-400">
                 {data.client_name} — Proposal Engagement
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             {usingMock && (
-              <Badge className="bg-amber-500/10 text-amber-400 border-amber-500/20">
+              <Badge className="bg-amber-100 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-500/20">
                 Demo Data
               </Badge>
             )}
-            <Badge variant="outline" className="border-slate-600 text-slate-400">
+            <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400">
               ID {proposalId.slice(0, 8)}...
             </Badge>
           </div>
@@ -268,11 +268,11 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
         {/* ── Stats Row ─────────────────────────────────── */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {([
-            { icon: Eye, label: "Total Views", value: String(data.total_views ?? 0), color: "text-blue-400", bg: "bg-blue-500/10" },
-            { icon: Clock, label: "Total Time", value: formatTime(data.total_time_seconds ?? 0), color: "text-emerald-400", bg: "bg-emerald-500/10" },
-            { icon: ToggleRight, label: "Toggles Made", value: String(data.total_toggles ?? 0), color: "text-purple-400", bg: "bg-purple-500/10" },
-            { icon: MessageSquare, label: "Questions Asked", value: String(data.total_questions ?? 0), color: "text-amber-400", bg: "bg-amber-500/10" },
-            { icon: Timer, label: "Last Viewed", value: data.last_viewed ? timeAgo(data.last_viewed) : "Never", color: "text-rose-400", bg: "bg-rose-500/10" },
+            { icon: Eye, label: "Total Views", value: String(data.total_views ?? 0), color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-100 dark:bg-blue-500/10" },
+            { icon: Clock, label: "Total Time", value: formatTime(data.total_time_seconds ?? 0), color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-100 dark:bg-emerald-500/10" },
+            { icon: ToggleRight, label: "Toggles Made", value: String(data.total_toggles ?? 0), color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-100 dark:bg-purple-500/10" },
+            { icon: MessageSquare, label: "Questions Asked", value: String(data.total_questions ?? 0), color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-100 dark:bg-amber-500/10" },
+            { icon: Timer, label: "Last Viewed", value: data.last_viewed ? timeAgo(data.last_viewed) : "Never", color: "text-rose-600 dark:text-rose-400", bg: "bg-rose-100 dark:bg-rose-500/10" },
           ] as const).map((stat, idx) => {
             const Icon = stat.icon;
             return (
@@ -282,16 +282,16 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
               >
-                <Card className="bg-[#1e293b] border-slate-700">
+                <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700">
                   <CardContent className="flex items-center gap-3 py-3 px-4">
                     <div className={`rounded-lg p-2 ${stat.bg}`}>
                       <Icon className={`size-4 ${stat.color}`} />
                     </div>
                     <div>
-                      <p className="text-[10px] uppercase tracking-wider text-slate-500">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
                         {stat.label}
                       </p>
-                      <p className="text-lg font-bold text-slate-100">
+                      <p className="text-lg font-bold text-slate-800 dark:text-slate-100">
                         {stat.value}
                       </p>
                     </div>
@@ -310,19 +310,19 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <Card className="bg-[#1e293b] border-slate-700 h-full">
+            <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 h-full">
               <CardContent className="flex flex-col gap-4 p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-slate-200">
+                  <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Engagement by Module
                   </h2>
-                  <Badge variant="outline" className="border-slate-600 text-slate-500 text-[10px]">
+                  <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500 text-[10px]">
                     Sorted by time
                   </Badge>
                 </div>
 
                 {/* Table header */}
-                <div className="grid grid-cols-[1fr_80px_70px_60px] gap-2 text-[10px] uppercase tracking-wider text-slate-500 px-1">
+                <div className="grid grid-cols-[1fr_80px_70px_60px] gap-2 text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1">
                   <span>Module</span>
                   <span className="text-right">Time</span>
                   <span className="text-right">Toggles</span>
@@ -342,7 +342,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.3 + idx * 0.05 }}
                         className={`relative grid grid-cols-[1fr_80px_70px_60px] items-center gap-2 rounded-md px-3 py-2.5 ${
-                          isTop ? "bg-amber-500/5 border border-amber-500/20" : "bg-slate-800/40"
+                          isTop ? "bg-amber-500/5 border border-amber-300 dark:border-amber-500/20" : "bg-slate-100 dark:bg-slate-800/40"
                         }`}
                       >
                         {/* Time bar background */}
@@ -356,17 +356,17 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                           }}
                         />
 
-                        <span className="relative z-10 text-sm font-medium text-slate-200 flex items-center gap-1.5">
+                        <span className="relative z-10 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                           {mod.module_name}
-                          {isTop && <Flame className="size-3.5 text-amber-400" />}
+                          {isTop && <Flame className="size-3.5 text-amber-600 dark:text-amber-400" />}
                         </span>
-                        <span className="relative z-10 text-right text-sm font-mono text-slate-300">
+                        <span className="relative z-10 text-right text-sm font-mono text-slate-600 dark:text-slate-300">
                           {formatTime(mod.time_seconds)}
                         </span>
-                        <span className="relative z-10 text-right text-sm font-mono text-slate-400">
+                        <span className="relative z-10 text-right text-sm font-mono text-slate-500 dark:text-slate-400">
                           {mod.toggle_count}
                         </span>
-                        <span className="relative z-10 text-right text-sm font-mono text-slate-400">
+                        <span className="relative z-10 text-right text-sm font-mono text-slate-500 dark:text-slate-400">
                           {mod.views}
                         </span>
                       </motion.div>
@@ -374,7 +374,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                   })}
 
                   {modules.length === 0 && (
-                    <p className="text-center text-sm text-slate-500 py-6">
+                    <p className="text-center text-sm text-slate-400 dark:text-slate-500 py-6">
                       No engagement data yet
                     </p>
                   )}
@@ -389,13 +389,13 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.25 }}
           >
-            <Card className="bg-[#1e293b] border-slate-700 h-full">
+            <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 h-full">
               <CardContent className="flex flex-col gap-4 p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-slate-200">
+                  <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Toggle History
                   </h2>
-                  <Badge variant="outline" className="border-slate-600 text-slate-500 text-[10px]">
+                  <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500 text-[10px]">
                     {toggles.length} events
                   </Badge>
                 </div>
@@ -408,43 +408,43 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                         initial={{ opacity: 0, x: 5 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.3 + idx * 0.03 }}
-                        className="flex items-center gap-3 rounded-md bg-slate-800/40 px-3 py-2.5"
+                        className="flex items-center gap-3 rounded-md bg-slate-100 dark:bg-slate-800/40 px-3 py-2.5"
                       >
                         {/* Time */}
-                        <span className="shrink-0 w-12 text-xs font-mono text-slate-500">
+                        <span className="shrink-0 w-12 text-xs font-mono text-slate-400 dark:text-slate-500">
                           {evt.timestamp ? formatTimestamp(evt.timestamp) : "--:--"}
                         </span>
 
                         {/* ON/OFF indicator */}
                         {evt.enabled ? (
-                          <div className="shrink-0 flex items-center justify-center size-5 rounded-full bg-emerald-500/15">
-                            <Check className="size-3 text-emerald-400" />
+                          <div className="shrink-0 flex items-center justify-center size-5 rounded-full bg-emerald-100 dark:bg-emerald-500/15">
+                            <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
                           </div>
                         ) : (
-                          <div className="shrink-0 flex items-center justify-center size-5 rounded-full bg-red-500/15">
-                            <X className="size-3 text-red-400" />
+                          <div className="shrink-0 flex items-center justify-center size-5 rounded-full bg-red-100 dark:bg-red-500/15">
+                            <X className="size-3 text-red-600 dark:text-red-400" />
                           </div>
                         )}
 
                         {/* Feature + action */}
                         <div className="flex-1 min-w-0">
-                          <span className={`text-xs font-medium ${evt.enabled ? "text-emerald-400" : "text-red-400"}`}>
+                          <span className={`text-xs font-medium ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
                             {evt.enabled ? "ON" : "OFF"}
                           </span>
-                          <span className="text-xs text-slate-300 ml-1.5 truncate">
+                          <span className="text-xs text-slate-600 dark:text-slate-300 ml-1.5 truncate">
                             {evt.feature_name}
                           </span>
                         </div>
 
                         {/* Cost impact */}
-                        <span className={`shrink-0 text-xs font-mono ${evt.enabled ? "text-emerald-400" : "text-red-400"}`}>
+                        <span className={`shrink-0 text-xs font-mono ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
                           {evt.enabled ? "+" : "-"}{formatCost(evt.cost_delta)}
                         </span>
                       </motion.div>
                     ))}
 
                     {toggles.length === 0 && (
-                      <p className="text-center text-sm text-slate-500 py-6">
+                      <p className="text-center text-sm text-slate-400 dark:text-slate-500 py-6">
                         No toggles recorded yet
                       </p>
                     )}
@@ -461,36 +461,36 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.35 }}
         >
-          <Card className="bg-[#1e293b] border-slate-700 border-t-2 border-t-violet-500">
+          <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 border-t-2 border-t-violet-500">
             <CardContent className="p-6">
               <div className="flex items-center gap-2 mb-4">
-                <div className="rounded-lg p-2 bg-violet-500/10">
-                  <Sparkles className="size-4 text-violet-400" />
+                <div className="rounded-lg p-2 bg-violet-100 dark:bg-violet-500/10">
+                  <Sparkles className="size-4 text-violet-600 dark:text-violet-400" />
                 </div>
-                <h2 className="text-sm font-semibold text-slate-200">
+                <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                   AI Sales Insight
                 </h2>
                 {insightsLoading && (
-                  <Loader2 className="size-3.5 animate-spin text-slate-400 ml-2" />
+                  <Loader2 className="size-3.5 animate-spin text-slate-500 dark:text-slate-400 ml-2" />
                 )}
               </div>
 
               {insights ? (
                 <div className="flex flex-col gap-4">
                   {/* Summary */}
-                  <p className="text-sm text-slate-300 leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                     {insights.summary}
                   </p>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Key Observations */}
-                    <div className="rounded-lg bg-slate-800/50 p-4">
-                      <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">
+                    <div className="rounded-lg bg-slate-100 dark:bg-slate-800/50 p-4">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
                         Key Observations
                       </p>
                       <ul className="flex flex-col gap-1.5">
                         {(insights.key_observations ?? []).map((obs, i) => (
-                          <li key={i} className="flex items-start gap-2 text-xs text-slate-400">
+                          <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <span className="shrink-0 mt-0.5 size-1.5 rounded-full bg-violet-400" />
                             {obs}
                           </li>
@@ -499,13 +499,13 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                     </div>
 
                     {/* Recommendations */}
-                    <div className="rounded-lg bg-slate-800/50 p-4">
-                      <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">
+                    <div className="rounded-lg bg-slate-100 dark:bg-slate-800/50 p-4">
+                      <p className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2">
                         Recommendations
                       </p>
                       <ul className="flex flex-col gap-1.5">
                         {(insights.recommendations ?? []).map((rec, i) => (
-                          <li key={i} className="flex items-start gap-2 text-xs text-slate-400">
+                          <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <span className="shrink-0 mt-0.5 size-1.5 rounded-full bg-emerald-400" />
                             {rec}
                           </li>
@@ -515,7 +515,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-sm text-slate-500">
+                <div className="flex items-center gap-2 text-sm text-slate-400 dark:text-slate-500">
                   <Loader2 className="size-4 animate-spin" />
                   Generating insights...
                 </div>
@@ -533,25 +533,38 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
         >
           <Button
             variant="outline"
-            className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white hover:border-slate-500"
+            className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
+            onClick={() => window.location.href = `/war-room/${proposalId}`}
+          >
+            <ArrowLeft className="size-4" />
+            Back to War Room
+          </Button>
+          <Button
+            variant="outline"
+            className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
+            onClick={() => {
+              const slug = analytics?.slug || "demo";
+              window.open(`/p/${slug}`, "_blank");
+            }}
+          >
+            <ExternalLink className="size-4" />
+            Open Client Link
+          </Button>
+          <Button
+            variant="outline"
+            className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
+            disabled
           >
             <FileText className="size-4" />
-            Export Client Config as PDF
+            Export PDF
           </Button>
           <Button
             variant="outline"
-            className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white hover:border-slate-500"
-          >
-            <Mail className="size-4" />
-            Send Follow-up Based on Insights
-          </Button>
-          <Button
-            variant="outline"
-            className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white hover:border-slate-500"
+            className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
             onClick={handleCopyLink}
           >
             <Link2 className="size-4" />
-            {copied ? "Copied!" : "Copy Proposal Link"}
+            {copied ? "Copied!" : "Copy Link"}
           </Button>
         </motion.div>
       </div>
@@ -564,7 +577,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
 function GridBg() {
   return (
     <div
-      className="pointer-events-none absolute inset-0 opacity-[0.04]"
+      className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-[0.04]"
       style={{
         backgroundImage:
           "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",

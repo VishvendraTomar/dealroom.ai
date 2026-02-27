@@ -75,27 +75,27 @@ const STRATEGY_META: Record<
     icon: Shield,
     borderColor: "border-t-indigo-500",
     glowColor: "shadow-[0_0_24px_rgba(99,102,241,0.25)]",
-    iconBg: "bg-indigo-500/10",
-    iconColor: "text-indigo-400",
-    riskBadge: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+    iconBg: "bg-indigo-100 dark:bg-indigo-500/10",
+    iconColor: "text-indigo-600 dark:text-indigo-400",
+    riskBadge: "bg-emerald-100 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-300 dark:border-emerald-500/20",
     riskText: "Low Risk",
   },
   balanced: {
     icon: Scale,
     borderColor: "border-t-emerald-500",
     glowColor: "shadow-[0_0_24px_rgba(16,185,129,0.25)]",
-    iconBg: "bg-emerald-500/10",
-    iconColor: "text-emerald-400",
-    riskBadge: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
+    iconBg: "bg-emerald-100 dark:bg-emerald-500/10",
+    iconColor: "text-emerald-600 dark:text-emerald-400",
+    riskBadge: "bg-yellow-100 dark:bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-300 dark:border-yellow-500/20",
     riskText: "Medium Risk",
   },
   aggressive: {
     icon: Rocket,
     borderColor: "border-t-red-500",
     glowColor: "shadow-[0_0_24px_rgba(239,68,68,0.25)]",
-    iconBg: "bg-red-500/10",
-    iconColor: "text-red-400",
-    riskBadge: "bg-red-500/10 text-red-400 border-red-500/20",
+    iconBg: "bg-red-100 dark:bg-red-500/10",
+    iconColor: "text-red-600 dark:text-red-400",
+    riskBadge: "bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-300 dark:border-red-500/20",
     riskText: "High Risk",
   },
 };
@@ -183,26 +183,26 @@ export default function StrategiesPage() {
   // Loading skeleton
   if (pageState === "loading") {
     return (
-      <div className="relative min-h-screen bg-[#0f172a] text-white overflow-hidden">
+      <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
         <GridBg />
         <div className="relative z-10 mx-auto flex max-w-6xl flex-col gap-8 p-6 pt-10">
-          <div className="h-8 w-64 animate-pulse rounded bg-slate-700" />
+          <div className="h-8 w-64 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
           <div className="grid grid-cols-3 gap-6">
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-72 animate-pulse rounded-xl bg-slate-800/60"
+                className="h-72 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60"
               />
             ))}
           </div>
-          <div className="h-40 animate-pulse rounded-xl bg-slate-800/60" />
+          <div className="h-40 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/60" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-screen bg-[#0f172a] text-white overflow-hidden">
+    <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
       <GridBg />
 
       <div className="relative z-10 mx-auto flex max-w-6xl flex-col gap-8 p-6 pt-10">
@@ -220,14 +220,14 @@ export default function StrategiesPage() {
               variant="outline"
               size="sm"
               onClick={() => router.push(`/proposals/${sessionId}/analytics`)}
-              className="border-slate-600 text-slate-400 hover:bg-slate-700 hover:text-white hover:border-slate-500"
+              className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
             >
               <BarChart3 className="size-3.5" />
               Analytics
             </Button>
             <Badge
               variant="outline"
-              className="border-slate-600 text-slate-400"
+              className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400"
             >
               Session {sessionId.slice(0, 8)}...
             </Badge>
@@ -253,8 +253,8 @@ export default function StrategiesPage() {
               >
                 <Card
                   onClick={() => setSelected(key)}
-                  className={`relative cursor-pointer border-t-2 ${meta.borderColor} bg-[#1e293b] border-slate-700 transition-all duration-300
-                    ${isSelected ? `ring-2 ring-white/20 ${meta.glowColor}` : "hover:border-slate-600"}
+                  className={`relative cursor-pointer border-t-2 ${meta.borderColor} bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 transition-all duration-300
+                    ${isSelected ? `ring-2 ring-slate-900/10 dark:ring-white/20 ${meta.glowColor}` : "hover:border-slate-300 dark:hover:border-slate-600"}
                     ${isBalanced && !isSelected ? "scale-[1.02]" : ""}
                     ${isSelected ? "scale-[1.03]" : ""}
                   `}
@@ -277,7 +277,7 @@ export default function StrategiesPage() {
                         exit={{ opacity: 0, scale: 0.5 }}
                         className="absolute top-3 right-3"
                       >
-                        <CheckCircle2 className="size-5 text-emerald-400" />
+                        <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" />
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -289,7 +289,7 @@ export default function StrategiesPage() {
                         <Icon className={`size-5 ${meta.iconColor}`} />
                       </div>
                       <div>
-                        <h3 className="font-semibold text-slate-100">
+                        <h3 className="font-semibold text-slate-800 dark:text-slate-100">
                           {s.name}
                         </h3>
                         <Badge
@@ -302,7 +302,7 @@ export default function StrategiesPage() {
                     </div>
 
                     {/* Description */}
-                    <p className="text-xs text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       {s.description}
                     </p>
 
@@ -353,9 +353,9 @@ export default function StrategiesPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.4 }}
         >
-          <Card className="bg-[#1e293b] border-slate-700">
+          <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700">
             <CardContent className="p-5">
-              <p className="text-sm font-semibold text-slate-200 mb-4">
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">
                 Confidence Scores
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
@@ -370,14 +370,14 @@ export default function StrategiesPage() {
                 ).map(([label, val]) => (
                   <div key={label} className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-slate-400">{label}</span>
-                      <span className="text-xs font-mono text-slate-300">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">{label}</span>
+                      <span className="text-xs font-mono text-slate-600 dark:text-slate-300">
                         {scorePercent(val)}%
                       </span>
                     </div>
                     <Progress
                       value={scorePercent(val)}
-                      className={`h-2 bg-slate-700 ${scoreColorClass(val)}`}
+                      className={`h-2 bg-slate-200 dark:bg-slate-700 ${scoreColorClass(val)}`}
                     />
                   </div>
                 ))}
@@ -422,7 +422,7 @@ export default function StrategiesPage() {
 function GridBg() {
   return (
     <div
-      className="pointer-events-none absolute inset-0 opacity-[0.04]"
+      className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-[0.04]"
       style={{
         backgroundImage:
           "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",
@@ -443,12 +443,12 @@ function StatItem({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <Icon className="size-3.5 text-slate-500" />
+      <Icon className="size-3.5 text-slate-400 dark:text-slate-500" />
       <div>
-        <p className="text-[10px] text-slate-500 uppercase tracking-wide">
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wide">
           {label}
         </p>
-        <p className="text-sm font-medium text-slate-200">{value}</p>
+        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{value}</p>
       </div>
     </div>
   );

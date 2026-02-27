@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Home, Search, CalendarDays, User } from "lucide-react";
 
+import { useTheme } from "@/components/ThemeProvider";
 import { PhoneFrame } from "./PhoneFrame";
 import { SplashScreen } from "./templates/SplashScreen";
 import { LoginScreen } from "./templates/LoginScreen";
@@ -71,6 +72,8 @@ export function PrototypeRenderer({
   config?: PrototypeConfig;
   enabledFeatureIds?: Set<string>;
 }) {
+  const { theme } = useTheme();
+  const dark = theme === "dark";
   const [activeTab, setActiveTab] = useState("home");
   const [direction, setDirection] = useState(0);
 
@@ -146,7 +149,7 @@ export function PrototypeRenderer({
 
   return (
     <PhoneFrame>
-      <div className="flex h-full flex-col">
+      <div className={`flex h-full flex-col ${dark ? "proto-dark" : ""}`}>
         {/* Screen area */}
         <div className="relative flex-1 overflow-hidden">
           <AnimatePresence mode="popLayout" initial={false} custom={direction}>
@@ -175,7 +178,7 @@ export function PrototypeRenderer({
         </div>
 
         {/* Bottom tab navigation */}
-        <div className="shrink-0 border-t border-gray-100 bg-white px-2 pb-4 pt-1.5">
+        <div className={`shrink-0 border-t px-2 pb-4 pt-1.5 ${dark ? "border-slate-700 bg-slate-900" : "border-gray-100 bg-white"}`}>
           <div className="flex items-center justify-around">
             {visibleTabs.map((tab) => {
               const Icon = tab.icon;

@@ -124,3 +124,16 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Prototype dark mode overrides — applied to screen templates via .proto-dark wrapper */
+.proto-dark .text-gray-900 { color: #e2e8f0 !important; }
+.proto-dark .text-gray-800 { color: #cbd5e1 !important; }
+.proto-dark .text-gray-700 { color: #94a3b8 !important; }
+.proto-dark .text-gray-600 { color: #94a3b8 !important; }
+.proto-dark .text-gray-500 { color: #64748b !important; }
+.proto-dark .text-gray-400 { color: #475569 !important; }
+.proto-dark .bg-white { background-color: #0f172a !important; }
+.proto-dark .bg-gray-50 { background-color: #1e293b !important; }
+.proto-dark .bg-gray-100 { background-color: #1e293b !important; }
+.proto-dark .border-gray-100 { border-color: #334155 !important; }
+.proto-dark .border-gray-200 { border-color: #334155 !important; }

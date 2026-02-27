@@ -1,0 +1,67 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { usePathname } from "next/navigation";
+
+type Theme = "light" | "dark";
+
+interface ThemeContextValue {
+  theme: Theme;
+  toggleTheme: () => void;
+}
+
+const ThemeContext = createContext<ThemeContextValue>({
+  theme: "dark",
+  toggleTheme: () => {},
+});
+
+export const useTheme = () => useContext(ThemeContext);
+
+const STORAGE_KEY = "dealroom-theme";
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const routeDefault: Theme = pathname.startsWith("/p/") ? "light" : "dark";
+
+  const [theme, setTheme] = useState<Theme>(routeDefault);
+
+  // On mount: read localStorage, override if found
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "light" || saved === "dark") {
+      setTheme(saved);
+    }
+  }, []);
+
+  // On route change: apply route-specific default if no stored preference
+  useEffect(() => {
+    if (!localStorage.getItem(STORAGE_KEY)) {
+      setTheme(routeDefault);
+    }
+  }, [routeDefault]);
+
+  // Sync dark class to <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      localStorage.setItem(STORAGE_KEY, next);
+      return next;
+    });
+  }, []);
+
+  return (
+    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
+}
