@@ -15,11 +15,13 @@ import {
   Users,
   Layers,
   BarChart3,
+  Share2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { ShareDialog } from "@/components/ShareDialog";
 import { apiFetch } from "@/lib/api";
 
 // ─── Types ──────────────────────────────────────────────
@@ -49,6 +51,11 @@ interface StrategiesResponse {
 
 type StrategyKey = "conservative" | "balanced" | "aggressive";
 type PageState = "loading" | "ready" | "generating";
+
+interface GenerateResult {
+  slug: string;
+  url: string;
+}
 
 const STRATEGY_META: Record<
   StrategyKey,
@@ -124,6 +131,8 @@ export default function StrategiesPage() {
     overall: 0,
   });
   const [selected, setSelected] = useState<StrategyKey>("balanced");
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [generateResult, setGenerateResult] = useState<GenerateResult | null>(null);
 
   // Fetch strategies on mount
   useEffect(() => {
@@ -160,16 +169,18 @@ export default function StrategiesPage() {
       });
 
       // Generate living proposal
-      const result = await apiFetch<{ slug: string; url: string }>(
+      const result = await apiFetch<GenerateResult>(
         `/api/session/${sessionId}/generate-living`,
         { method: "POST" }
       );
 
-      router.push(result.url);
+      setGenerateResult(result);
+      setShareDialogOpen(true);
+      setPageState("ready");
     } catch {
       setPageState("ready");
     }
-  }, [sessionId, selected, router]);
+  }, [sessionId, selected]);
 
   // Loading skeleton
   if (pageState === "loading") {
@@ -207,6 +218,17 @@ export default function StrategiesPage() {
             Choose Your Strategy
           </h1>
           <div className="flex items-center gap-2">
+            {generateResult && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShareDialogOpen(true)}
+                className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
+              >
+                <Share2 className="size-3.5" />
+                Share
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -392,6 +414,18 @@ export default function StrategiesPage() {
             )}
           </Button>
         </motion.div>
+
+        {/* Share Dialog */}
+        {generateResult && (
+          <ShareDialog
+            open={shareDialogOpen}
+            onOpenChange={setShareDialogOpen}
+            proposalUrl={generateResult.url}
+            projectName={strategies[selected]?.name || "Project"}
+            showNavigateButton
+            onNavigate={() => router.push(generateResult.url)}
+          />
+        )}
       </div>
     </div>
   );
