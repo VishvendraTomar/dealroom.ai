@@ -76,6 +76,10 @@ async def _replay_cached(session_id: str, cached: dict):
             await asyncio.sleep(0.1)
         # Skip delay for agent_stream (fast replay)
 
+    # Ensure phase_complete is always the final event
+    if not any(e.get("event") == "phase_complete" for e in events):
+        events.append({"event": "phase_complete", "phase": "war_room"})
+
 
 async def run_analysis(session_id: str):
     """Run the full 3-agent pipeline. Pushes events to the in-memory list."""
@@ -195,6 +199,9 @@ async def run_analysis(session_id: str):
             cached_case_studies=case_studies,
             insight_texts=insight_texts,
         )
+
+        # ── Phase complete ────────────────────────────────────
+        events.append({"event": "phase_complete", "phase": "war_room"})
 
         # ── Phase complete ────────────────────────────────────
         events.append({"event": "phase_complete", "phase": "war_room"})

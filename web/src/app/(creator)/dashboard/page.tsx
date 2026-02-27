@@ -1,0 +1,449 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Search,
+  Eye,
+  ToggleRight,
+  MessageSquare,
+  ArrowUpDown,
+  BarChart3,
+  ExternalLink,
+  Play,
+  Share2,
+  Layers,
+  Clock,
+} from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { apiFetch } from "@/lib/api";
+import { ShareDialog } from "@/components/ShareDialog";
+import { UploadZone } from "@/components/UploadZone";
+
+// ─── Types ────────────────────────────────────────────────
+
+interface ProposalEngagement {
+  views: number;
+  toggles: number;
+  questions: number;
+}
+
+interface ProposalSummary {
+  id: string;
+  slug: string;
+  client_name: string;
+  rfp_filename: string;
+  status: string;
+  selected_strategy: string | null;
+  total_cost: number | null;
+  timeline_weeks: number | null;
+  created_at: string | null;
+  shared_at: string | null;
+  engagement: ProposalEngagement;
+}
+
+// ─── Status config ────────────────────────────────────────
+
+const STATUS_FILTERS = ["all", "draft", "analyzing", "ready", "shared"] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
+
+const STATUS_LABELS: Record<string, string> = {
+  all: "All",
+  draft: "Draft",
+  analyzing: "Analyzing",
+  ready: "Ready",
+  shared: "Shared",
+  parsing: "Analyzing",
+  analyzed: "Analyzing",
+};
+
+const STATUS_BADGE: Record<string, string> = {
+  draft: "bg-slate-500/15 text-slate-400 border-slate-500/30",
+  parsing: "bg-blue-500/15 text-blue-400 border-blue-500/30 animate-pulse",
+  analyzed: "bg-blue-500/15 text-blue-400 border-blue-500/30 animate-pulse",
+  analyzing: "bg-blue-500/15 text-blue-400 border-blue-500/30 animate-pulse",
+  ready: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  shared: "bg-purple-500/15 text-purple-400 border-purple-500/30",
+};
+
+// ─── Helpers ──────────────────────────────────────────────
+
+function timeAgo(dateStr: string | null): string {
+  if (!dateStr) return "";
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min${mins > 1 ? "s" : ""} ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs > 1 ? "s" : ""} ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days} day${days > 1 ? "s" : ""} ago`;
+}
+
+function formatCost(cost: number | null): string {
+  if (cost == null) return "--";
+  if (cost >= 1000) return `$${(cost / 1000).toFixed(0)}K`;
+  return `$${cost}`;
+}
+
+function displayStatus(status: string): string {
+  return STATUS_LABELS[status] || status;
+}
+
+// ─── Skeleton card ────────────────────────────────────────
+
+function SkeletonCard() {
+  return (
+    <Card className="flex flex-col p-4 bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700/60">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 space-y-2">
+          <div className="h-4 w-36 rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+          <div className="h-3 w-48 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+        </div>
+        <div className="h-5 w-14 rounded-full bg-slate-200 dark:bg-slate-700 animate-pulse" />
+      </div>
+      <div className="mt-4 flex gap-3">
+        <div className="h-3 w-16 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+        <div className="h-3 w-12 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+        <div className="h-3 w-14 rounded bg-slate-100 dark:bg-slate-800 animate-pulse" />
+      </div>
+      <div className="mt-auto pt-4">
+        <div className="h-8 w-28 rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+      </div>
+    </Card>
+  );
+}
+
+// ─── Component ────────────────────────────────────────────
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [proposals, setProposals] = useState<ProposalSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [search, setSearch] = useState("");
+  const [sortNewest, setSortNewest] = useState(true);
+
+  // Share dialog state
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareTarget, setShareTarget] = useState<ProposalSummary | null>(null);
+
+  // Inline upload handler (empty state)
+  const handleInlineUpload = useCallback(
+    (sessionId: string) => {
+      router.push(`/war-room/${sessionId}`);
+    },
+    [router]
+  );
+
+  // ── Fetch proposals ─────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams();
+        if (statusFilter !== "all") params.set("status", statusFilter);
+        if (search.trim()) params.set("search", search.trim());
+        params.set("sort", sortNewest ? "newest" : "oldest");
+
+        const data = await apiFetch<{ proposals: ProposalSummary[] }>(
+          `/api/proposals?${params}`
+        );
+        if (!cancelled) {
+          setProposals(data.proposals);
+        }
+      } catch {
+        if (!cancelled) {
+          setProposals([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [statusFilter, search, sortNewest]);
+
+  // ── Actions ─────────────────────────────────────────────
+
+  function openShare(p: ProposalSummary) {
+    setShareTarget(p);
+    setShareOpen(true);
+  }
+
+  function getQuickActions(p: ProposalSummary) {
+    switch (p.status) {
+      case "draft":
+        return (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white"
+            onClick={() => router.push(`/war-room/${p.id}`)}
+          >
+            <Play className="size-3.5 mr-1" /> Continue Analysis
+          </Button>
+        );
+      case "parsing":
+      case "analyzed":
+        return (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-blue-500/40 text-blue-400 hover:bg-blue-500/10 hover:text-blue-300"
+            onClick={() => router.push(`/war-room/${p.id}`)}
+          >
+            <Layers className="size-3.5 mr-1" /> War Room
+          </Button>
+        );
+      case "ready":
+        return (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white"
+              onClick={() => router.push(`/strategies/${p.id}`)}
+            >
+              <Layers className="size-3.5 mr-1" /> Strategies
+            </Button>
+            <Button
+              size="sm"
+              className="bg-emerald-600 text-white hover:bg-emerald-500"
+              onClick={() => openShare(p)}
+            >
+              <Share2 className="size-3.5 mr-1" /> Share
+            </Button>
+          </div>
+        );
+      case "shared":
+        return (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white"
+              onClick={() => router.push(`/proposals/${p.id}/analytics`)}
+            >
+              <BarChart3 className="size-3.5 mr-1" /> Analytics
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white"
+              onClick={() => window.open(`/p/${p.slug}`, "_blank")}
+            >
+              <ExternalLink className="size-3.5 mr-1" /> Client View
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-slate-400 hover:text-white hover:bg-slate-700"
+              onClick={() => openShare(p)}
+            >
+              <Share2 className="size-3.5" />
+            </Button>
+          </div>
+        );
+      default:
+        return null;
+    }
+  }
+
+  // ── Render ──────────────────────────────────────────────
+
+  return (
+    <div className="relative min-h-[calc(100vh-3rem)] bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white transition-colors">
+      {/* Grid background */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",
+          backgroundSize: "60px 60px",
+        }}
+      />
+
+      <div className="relative z-10 mx-auto max-w-6xl px-6 py-8">
+        {/* ── Header ───────────────────────────────────────── */}
+        <div className="mb-8">
+          <h1 className="text-2xl font-bold tracking-tight">Proposals</h1>
+          {!loading && (
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              {proposals.length} proposal{proposals.length !== 1 ? "s" : ""}
+            </p>
+          )}
+        </div>
+
+        {/* ── Filter bar ───────────────────────────────────── */}
+        <div className="flex flex-wrap items-center gap-3 mb-6">
+          {/* Status pills */}
+          <div className="flex gap-1.5">
+            {STATUS_FILTERS.map((s) => (
+              <button
+                key={s}
+                onClick={() => setStatusFilter(s)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  statusFilter === s
+                    ? "bg-emerald-600 text-white"
+                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700"
+                }`}
+              >
+                {STATUS_LABELS[s]}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1" />
+
+          {/* Search */}
+          <div className="relative w-56">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
+            <Input
+              placeholder="Search proposals..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-8 h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+            />
+          </div>
+
+          {/* Sort toggle */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSortNewest((v) => !v)}
+            className="border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
+          >
+            <ArrowUpDown className="size-3.5 mr-1" />
+            {sortNewest ? "Newest" : "Oldest"}
+          </Button>
+        </div>
+
+        {/* ── Card grid ────────────────────────────────────── */}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" style={{ gridAutoRows: "1fr" }}>
+            {[0, 1, 2].map((i) => (
+              <SkeletonCard key={i} />
+            ))}
+          </div>
+        ) : proposals.length === 0 ? (
+          /* ── Empty state — inline upload zone ────────────── */
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mx-auto max-w-md py-16"
+          >
+            <h2 className="text-lg font-semibold text-center text-slate-700 dark:text-slate-200 mb-1">
+              No proposals yet
+            </h2>
+            <p className="text-sm text-center text-slate-500 dark:text-slate-400 mb-6">
+              Upload your first RFP to get started.
+            </p>
+            <UploadZone onFileUploaded={handleInlineUpload} inline />
+          </motion.div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" style={{ gridAutoRows: "1fr" }}>
+            <AnimatePresence mode="popLayout">
+              {proposals.map((p, idx) => (
+                <motion.div
+                  key={p.id}
+                  layout
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ delay: idx * 0.05 }}
+                  className="flex"
+                >
+                  <Card className="flex flex-col w-full p-4 bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700/60 hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
+                    {/* Row 1: Client name + status badge */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-semibold text-sm truncate text-slate-800 dark:text-white">
+                          {p.client_name}
+                        </h3>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 truncate mt-0.5">
+                          {p.rfp_filename}
+                        </p>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className={`shrink-0 text-[10px] ${STATUS_BADGE[p.status] || STATUS_BADGE.draft}`}
+                      >
+                        {displayStatus(p.status)}
+                      </Badge>
+                    </div>
+
+                    {/* Row 2: Strategy + cost + timeline + date */}
+                    <div className="mt-3 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                      {p.selected_strategy && (
+                        <Badge variant="outline" className="text-[10px] capitalize border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400">
+                          {p.selected_strategy}
+                        </Badge>
+                      )}
+                      {p.total_cost != null && (
+                        <span className="font-medium text-slate-700 dark:text-slate-200">
+                          {formatCost(p.total_cost)}
+                        </span>
+                      )}
+                      {p.timeline_weeks != null && (
+                        <span className="flex items-center gap-0.5">
+                          <Clock className="size-3" /> {p.timeline_weeks}w
+                        </span>
+                      )}
+                      <span className="ml-auto whitespace-nowrap">{timeAgo(p.created_at)}</span>
+                    </div>
+
+                    {/* Row 3: Engagement stats for shared proposals */}
+                    {p.status === "shared" ? (
+                      <div className="mt-2 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1">
+                          <Eye className="size-3" /> {p.engagement.views} view{p.engagement.views !== 1 ? "s" : ""}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <ToggleRight className="size-3" /> {p.engagement.toggles}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <MessageSquare className="size-3" /> {p.engagement.questions}
+                        </span>
+                      </div>
+                    ) : (
+                      /* Spacer to keep cards aligned when no engagement row */
+                      <div className="mt-2 h-4" />
+                    )}
+
+                    {/* Row 4: Action buttons — always at bottom */}
+                    <div className="mt-auto pt-3 flex justify-end">
+                      {getQuickActions(p)}
+                    </div>
+                  </Card>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </div>
+
+      {/* Share dialog */}
+      {shareTarget && (
+        <ShareDialog
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          proposalUrl={`/p/${shareTarget.slug}`}
+          projectName={shareTarget.client_name}
+          clientName={shareTarget.client_name}
+        />
+      )}
+    </div>
+  );
+}

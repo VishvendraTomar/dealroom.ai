@@ -16,8 +16,8 @@ import {
   CheckCircle2,
   TrendingDown,
   BookOpen,
-  ExternalLink,
   Building2,
+  Share2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,7 @@ import { PrototypeRenderer } from "@/components/prototype/PrototypeRenderer";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/components/ThemeProvider";
 import { apiFetch } from "@/lib/api";
+import { ShareDialog } from "@/components/ShareDialog";
 
 // ─── Analytics Tracker ──────────────────────────────────
 
@@ -462,6 +463,7 @@ export default function LivingProposalPage({
   } = useLiveProposal(slug);
 
   const [messageInput, setMessageInput] = useState("");
+  const [shareOpen, setShareOpen] = useState(false);
   const discussionEndRef = useRef<HTMLDivElement>(null);
   const { observeSection } = useAnalyticsTracker(slug);
 
@@ -566,8 +568,17 @@ export default function LivingProposalPage({
             </Badge>
           </div>
 
-          {/* Theme toggle */}
-          <ThemeToggle />
+          {/* Share + Theme toggle */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShareOpen(true)}
+              className="inline-flex items-center justify-center size-9 rounded-md border transition-colors border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-600 dark:text-slate-400 hover:bg-gray-50 dark:hover:bg-slate-700 hover:text-gray-900 dark:hover:text-white"
+              title="Share proposal"
+            >
+              <Share2 className="size-4" />
+            </button>
+            <ThemeToggle />
+          </div>
         </motion.div>
 
         {/* Two-column layout */}
@@ -854,6 +865,15 @@ export default function LivingProposalPage({
         {/* Footer spacing */}
         <div className="h-12" />
       </div>
+
+      {/* Share Dialog */}
+      <ShareDialog
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        proposalUrl={`/p/${slug}`}
+        projectName={data.client_name}
+        clientName={data.client_name}
+      />
     </div>
   );
 }

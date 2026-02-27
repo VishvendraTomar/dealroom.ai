@@ -107,10 +107,10 @@ export default function Home() {
           className="mt-12"
         >
           <Link
-            href="/upload"
+            href="/dashboard"
             className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-8 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
           >
-            Upload RFP
+            Get Started
             <ArrowRight className="size-4" />
           </Link>
         </motion.div>

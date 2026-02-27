@@ -10,18 +10,19 @@ import {
   Timer,
   Sparkles,
   FileText,
-  Link2,
   Flame,
   Check,
   X,
   ArrowLeft,
   Loader2,
   ExternalLink,
+  Share2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { ShareDialog } from "@/components/ShareDialog";
 import { apiFetch } from "@/lib/api";
 
 // ─── Types ──────────────────────────────────────────────
@@ -152,7 +153,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
   const [loading, setLoading] = useState(true);
   const [usingMock, setUsingMock] = useState(false);
   const [insightsLoading, setInsightsLoading] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   // Fetch analytics data
   useEffect(() => {
@@ -200,14 +201,6 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
     if (!loading) loadInsights();
   }, [proposalId, loading, usingMock]);
 
-  const handleCopyLink = () => {
-    const slug = analytics?.slug || "demo";
-    const url = `${window.location.origin}/p/${slug}`;
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   if (loading) {
     return (
       <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
@@ -254,6 +247,15 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShareOpen(true)}
+              className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
+            >
+              <Share2 className="size-3.5" />
+              Share
+            </Button>
             {usingMock && (
               <Badge className="bg-amber-100 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-500/20">
                 Demo Data
@@ -561,12 +563,21 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
           <Button
             variant="outline"
             className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
-            onClick={handleCopyLink}
+            onClick={() => setShareOpen(true)}
           >
-            <Link2 className="size-4" />
-            {copied ? "Copied!" : "Copy Link"}
+            <Share2 className="size-4" />
+            Share
           </Button>
         </motion.div>
+
+        {/* Share Dialog */}
+        <ShareDialog
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          proposalUrl={`/p/${data.slug || "demo"}`}
+          projectName={data.client_name}
+          clientName={data.client_name}
+        />
       </div>
     </div>
   );
