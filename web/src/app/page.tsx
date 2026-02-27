@@ -1,18 +1,114 @@
+"use client";
+
 import Link from "next/link";
+import { motion } from "motion/react";
+import { FileText, Brain, Link2, ArrowRight } from "lucide-react";
+
+const STEPS = [
+  {
+    icon: FileText,
+    color: "bg-blue-500/15 text-blue-400",
+    title: "Upload RFP",
+    description: "Drop your PDF, DOCX, or Excel file",
+  },
+  {
+    icon: Brain,
+    color: "bg-purple-500/15 text-purple-400",
+    title: "AI War Room",
+    description: "3 agents analyze & strategize live",
+  },
+  {
+    icon: Link2,
+    color: "bg-emerald-500/15 text-emerald-400",
+    title: "Living Proposal",
+    description: "Interactive link your client can explore",
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-950 text-white">
-      <h1 className="text-5xl font-bold tracking-tight">dealroom.ai</h1>
-      <p className="mt-4 text-lg text-gray-400">
-        AI-powered presales automation platform
-      </p>
-      <Link
-        href="/upload"
-        className="mt-8 rounded-full bg-white px-8 py-3 font-semibold text-gray-950 transition-colors hover:bg-gray-200"
-      >
-        Get Started
-      </Link>
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0f172a] text-white overflow-hidden">
+      {/* Grid background */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",
+          backgroundSize: "60px 60px",
+        }}
+      />
+
+      <div className="relative z-10 flex flex-col items-center px-6">
+        {/* Headline */}
+        <motion.h1
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="text-5xl font-bold tracking-tight"
+        >
+          dealroom.ai
+        </motion.h1>
+        <motion.p
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="mt-3 text-lg text-gray-400"
+        >
+          Stop sending PDFs. Start closing deals.
+        </motion.p>
+
+        {/* 3-step cards */}
+        <div className="mt-14 flex items-center gap-4">
+          {STEPS.map((step, idx) => {
+            const Icon = step.icon;
+            return (
+              <div key={step.title} className="flex items-center gap-4">
+                {idx > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.3 + idx * 0.15 }}
+                  >
+                    <ArrowRight className="size-5 text-slate-600" />
+                  </motion.div>
+                )}
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.25 + idx * 0.15 }}
+                  className="flex w-48 flex-col items-center gap-3 rounded-xl border border-slate-700/60 bg-[#1e293b] px-5 py-6 text-center"
+                >
+                  <div className={`rounded-full p-3 ${step.color}`}>
+                    <Icon className="size-6" />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-200">
+                    {step.title}
+                  </p>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    {step.description}
+                  </p>
+                </motion.div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.7 }}
+          className="mt-12"
+        >
+          <Link
+            href="/upload"
+            className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-8 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
+          >
+            Upload RFP
+            <ArrowRight className="size-4" />
+          </Link>
+        </motion.div>
+      </div>
     </div>
   );
 }

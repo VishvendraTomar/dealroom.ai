@@ -10,13 +10,13 @@ import {
   Timer,
   Sparkles,
   FileText,
-  Mail,
   Link2,
   Flame,
   Check,
   X,
   ArrowLeft,
   Loader2,
+  ExternalLink,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -534,16 +534,29 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
           <Button
             variant="outline"
             className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white hover:border-slate-500"
+            onClick={() => window.location.href = `/war-room/${proposalId}`}
           >
-            <FileText className="size-4" />
-            Export Client Config as PDF
+            <ArrowLeft className="size-4" />
+            Back to War Room
           </Button>
           <Button
             variant="outline"
             className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white hover:border-slate-500"
+            onClick={() => {
+              const slug = analytics?.slug || "demo";
+              window.open(`/p/${slug}`, "_blank");
+            }}
           >
-            <Mail className="size-4" />
-            Send Follow-up Based on Insights
+            <ExternalLink className="size-4" />
+            Open Client Link
+          </Button>
+          <Button
+            variant="outline"
+            className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white hover:border-slate-500"
+            disabled
+          >
+            <FileText className="size-4" />
+            Export PDF
           </Button>
           <Button
             variant="outline"
@@ -551,7 +564,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             onClick={handleCopyLink}
           >
             <Link2 className="size-4" />
-            {copied ? "Copied!" : "Copy Proposal Link"}
+            {copied ? "Copied!" : "Copy Link"}
           </Button>
         </motion.div>
       </div>

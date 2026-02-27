@@ -16,6 +16,9 @@ import {
   Loader2,
   CheckCircle2,
   BarChart3,
+  Wifi,
+  WifiOff,
+  RotateCcw,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -127,6 +130,9 @@ export default function WarRoomPage() {
   const [phaseComplete, setPhaseComplete] = useState(false);
   const [started, setStarted] = useState(false);
   const [interventionSent, setInterventionSent] = useState<string | null>(null);
+  const [sseStatus, setSseStatus] = useState<"connected" | "reconnecting" | "failed">("connected");
+  const sseErrorCount = useRef(0);
+  const sseHadSuccess = useRef(false);
   const msgCounter = useRef(0);
   const streamEndRef = useRef<HTMLDivElement>(null);
   // Track ALL seen messages to prevent duplicates (key = "type:agent:text")
@@ -150,6 +156,11 @@ export default function WarRoomPage() {
         const evt = data as Record<string, unknown>;
         const eventName = evt.event as string;
         const agent = evt.agent as AgentName | undefined;
+
+        // Mark SSE as healthy on any successful event
+        sseErrorCount.current = 0;
+        sseHadSuccess.current = true;
+        setSseStatus("connected");
 
         console.log(`[WarRoom] ${eventName}`, evt);
 
@@ -214,11 +225,24 @@ export default function WarRoomPage() {
         }
       },
       () => {
-        // Close on error to prevent auto-reconnect replaying all events
-        console.warn("[WarRoom] SSE connection error — closing");
-        es.close();
+        sseErrorCount.current++;
+        console.warn(`[WarRoom] SSE error #${sseErrorCount.current}`);
+
+        if (sseErrorCount.current >= 5 && !sseHadSuccess.current) {
+          // Never got a successful event — give up
+          setSseStatus("failed");
+          es.close();
+        } else if (sseErrorCount.current >= 5) {
+          setSseStatus("failed");
+          es.close();
+        } else {
+          setSseStatus("reconnecting");
+          // EventSource auto-reconnects, so we just update the UI
+        }
       }
     );
+
+    return () => es.close();
   }, [sessionId, started]);
 
   // Auto-start on mount
@@ -254,9 +278,40 @@ export default function WarRoomPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-bold tracking-tight">War Room</h1>
-          <Badge variant="outline" className="border-slate-600 text-slate-400">
-            Session {sessionId.slice(0, 8)}...
-          </Badge>
+          <div className="flex items-center gap-2">
+            {sseStatus === "reconnecting" && (
+              <Badge className="bg-yellow-500/10 text-yellow-400 border-yellow-500/20 animate-pulse">
+                <Wifi className="size-3 mr-1" />
+                Reconnecting...
+              </Badge>
+            )}
+            {sseStatus === "failed" && (
+              <Badge className="bg-red-500/10 text-red-400 border-red-500/20">
+                <WifiOff className="size-3 mr-1" />
+                Connection lost
+              </Badge>
+            )}
+            {sseStatus === "failed" && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 px-2 text-xs text-red-400 hover:text-white hover:bg-red-500/20"
+                onClick={() => {
+                  sseErrorCount.current = 0;
+                  sseHadSuccess.current = false;
+                  setSseStatus("connected");
+                  setStarted(false);
+                  setTimeout(() => startAnalysis(), 0);
+                }}
+              >
+                <RotateCcw className="size-3 mr-1" />
+                Retry
+              </Button>
+            )}
+            <Badge variant="outline" className="border-slate-600 text-slate-400">
+              Session {sessionId.slice(0, 8)}...
+            </Badge>
+          </div>
         </div>
 
         {/* Main layout: left (agents + stream) + right (confidence) */}

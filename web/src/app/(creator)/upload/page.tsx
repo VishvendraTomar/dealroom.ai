@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -175,11 +175,28 @@ export default function UploadPage() {
     }
   }, [file]);
 
+  const [autoNavCountdown, setAutoNavCountdown] = useState<number | null>(null);
+
   const goToWarRoom = useCallback(() => {
     if (sessionId) {
       router.push(`/war-room/${sessionId}`);
     }
   }, [router, sessionId]);
+
+  // Auto-navigate to war room 2s after parsing completes
+  useEffect(() => {
+    if (phase !== "done" || !sessionId) return;
+    setAutoNavCountdown(2);
+    const t1 = setTimeout(() => setAutoNavCountdown(1), 1000);
+    const t2 = setTimeout(() => {
+      setAutoNavCountdown(0);
+      router.push(`/war-room/${sessionId}`);
+    }, 2000);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [phase, sessionId, router]);
 
   return (
     <div className="relative min-h-screen bg-[#0f172a] text-white overflow-hidden">
@@ -360,7 +377,11 @@ export default function UploadPage() {
                 className="w-full bg-emerald-600 py-5 text-sm font-semibold text-white hover:bg-emerald-500"
                 size="lg"
               >
-                Enter War Room
+                {autoNavCountdown !== null && autoNavCountdown > 0
+                  ? `Entering War Room in ${autoNavCountdown}s...`
+                  : autoNavCountdown === 0
+                    ? "Entering War Room..."
+                    : "Enter War Room"}
                 <ArrowRight className="size-4" />
               </Button>
             </motion.div>
