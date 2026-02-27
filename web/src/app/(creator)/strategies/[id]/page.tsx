@@ -14,6 +14,7 @@ import {
   DollarSign,
   Users,
   Layers,
+  BarChart3,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -205,12 +206,23 @@ export default function StrategiesPage() {
           <h1 className="text-2xl font-bold tracking-tight">
             Choose Your Strategy
           </h1>
-          <Badge
-            variant="outline"
-            className="border-slate-600 text-slate-400"
-          >
-            Session {sessionId.slice(0, 8)}...
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push(`/proposals/${sessionId}/analytics`)}
+              className="border-slate-600 text-slate-400 hover:bg-slate-700 hover:text-white hover:border-slate-500"
+            >
+              <BarChart3 className="size-3.5" />
+              Analytics
+            </Button>
+            <Badge
+              variant="outline"
+              className="border-slate-600 text-slate-400"
+            >
+              Session {sessionId.slice(0, 8)}...
+            </Badge>
+          </div>
         </motion.div>
 
         {/* Strategy cards */}

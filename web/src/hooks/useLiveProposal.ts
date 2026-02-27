@@ -65,6 +65,7 @@ export interface PrototypeScreen {
 export interface ProposalData {
   client_name: string;
   slug: string;
+  proposal_id?: string;
   strategy_key: string;
   strategy: Strategy;
   feature_tree: Module[];

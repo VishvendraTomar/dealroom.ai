@@ -1,6 +1,13 @@
 "use client";
 
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { motion, AnimatePresence, useMotionValue, animate } from "motion/react";
 import {
   Lock,
@@ -45,6 +52,99 @@ import {
   type Feature,
 } from "@/hooks/useLiveProposal";
 import { PrototypeRenderer } from "@/components/prototype/PrototypeRenderer";
+import { apiFetch } from "@/lib/api";
+
+// ─── Analytics Tracker ──────────────────────────────────
+
+function useAnalyticsTracker(slug: string) {
+  const pageLoadTime = useRef(Date.now());
+  const sectionTimers = useRef<Map<string, number>>(new Map());
+
+  const track = useCallback(
+    (eventType: string, eventData: Record<string, unknown>) => {
+      apiFetch(`/api/p/${slug}/track`, {
+        method: "POST",
+        body: JSON.stringify({ event_type: eventType, event_data: eventData }),
+      }).catch(() => {});
+    },
+    [slug]
+  );
+
+  // Track section visibility with IntersectionObserver
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  const observeSection = useCallback(
+    (el: HTMLElement | null, moduleId: string, moduleName: string) => {
+      if (!el) return;
+
+      if (!observerRef.current) {
+        observerRef.current = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              const id = entry.target.getAttribute("data-module-id") || "";
+              const name = entry.target.getAttribute("data-module-name") || "";
+              if (entry.isIntersecting) {
+                sectionTimers.current.set(id, Date.now());
+              } else {
+                const start = sectionTimers.current.get(id);
+                if (start) {
+                  const duration = Math.round((Date.now() - start) / 1000);
+                  sectionTimers.current.delete(id);
+                  if (duration >= 2) {
+                    track("section_view", {
+                      module_id: id,
+                      module_name: name,
+                      duration_seconds: duration,
+                    });
+                  }
+                }
+              }
+            }
+          },
+          { threshold: 0.3 }
+        );
+      }
+
+      el.setAttribute("data-module-id", moduleId);
+      el.setAttribute("data-module-name", moduleName);
+      observerRef.current.observe(el);
+    },
+    [track]
+  );
+
+  // Flush remaining section timers + log page exit on unmount
+  useEffect(() => {
+    return () => {
+      // Flush any sections still visible
+      sectionTimers.current.forEach((start, id) => {
+        const duration = Math.round((Date.now() - start) / 1000);
+        if (duration >= 2) {
+          // Use sendBeacon for reliable delivery on page exit
+          const url = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/p/${slug}/track`;
+          const body = JSON.stringify({
+            event_type: "section_view",
+            event_data: { module_id: id, duration_seconds: duration },
+          });
+          navigator.sendBeacon(url, new Blob([body], { type: "application/json" }));
+        }
+      });
+
+      // Log total page time
+      const totalTime = Math.round((Date.now() - pageLoadTime.current) / 1000);
+      const url = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/p/${slug}/track`;
+      const body = JSON.stringify({
+        event_type: "page_exit",
+        event_data: { time_on_page_seconds: totalTime },
+      });
+      navigator.sendBeacon(url, new Blob([body], { type: "application/json" }));
+
+      observerRef.current?.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug]);
+
+  return { observeSection };
+}
 
 // ─── Mock Data ──────────────────────────────────────────
 
@@ -162,6 +262,7 @@ export default function LivingProposalPage({
 
   const [messageInput, setMessageInput] = useState("");
   const discussionEndRef = useRef<HTMLDivElement>(null);
+  const { observeSection } = useAnalyticsTracker(slug);
 
   // Auto-scroll discussion
   useEffect(() => {
@@ -271,6 +372,9 @@ export default function LivingProposalPage({
                       key={mod.module_id}
                       value={mod.module_id}
                       className="border border-gray-200 rounded-lg overflow-hidden"
+                      ref={(el: HTMLDivElement | null) =>
+                        observeSection(el, mod.module_id, mod.module_name)
+                      }
                     >
                       <AccordionTrigger className="px-4 py-3 hover:bg-gray-50 hover:no-underline">
                         <div className="flex items-center justify-between w-full pr-2">

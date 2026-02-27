@@ -31,3 +31,8 @@ class DiscussionRequest(BaseModel):
 
 class StrategySelectRequest(BaseModel):
     strategy: str  # conservative, balanced, aggressive
+
+
+class TrackEventRequest(BaseModel):
+    event_type: str
+    event_data: dict = {}
