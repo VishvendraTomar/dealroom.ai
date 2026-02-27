@@ -3,12 +3,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from config import UPLOADS_DIR
 from models.database import init_db
 from routes import analytics, living_proposal, session, strategies, upload, websocket
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     await init_db()
     yield
 

@@ -7,7 +7,7 @@ class HealthResponse(BaseModel):
 
 class UploadResponse(BaseModel):
     session_id: str
-    slug: str
+    filename: str
     status: str
 
 
