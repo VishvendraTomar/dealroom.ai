@@ -4,11 +4,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from models.database import AnalyticsEvent, Discussion, Proposal, get_db
-from models.schemas import DiscussionRequest, ToggleRequest
+from models.schemas import DiscussionRequest, ToggleRequest, TrackEventRequest
 from services.dependency_engine import toggle_feature as dep_toggle_feature, calculate_totals
 from services.discussion_ai import respond_to_question
 
 router = APIRouter()
+
+
+def _resolve_proposal(proposal, require_lpd=True):
+    """Shared check: proposal exists and has living_proposal_data."""
+    if not proposal:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    if require_lpd and not proposal.living_proposal_data:
+        raise HTTPException(status_code=404, detail="Living proposal not generated yet")
 
 
 @router.get("/api/p/{slug}")
@@ -17,10 +25,7 @@ async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
     stmt = select(Proposal).where(Proposal.slug == slug)
     row = await db.execute(stmt)
     proposal = row.scalar_one_or_none()
-    if not proposal:
-        raise HTTPException(status_code=404, detail="Proposal not found")
-    if not proposal.living_proposal_data:
-        raise HTTPException(status_code=404, detail="Living proposal not generated yet")
+    _resolve_proposal(proposal)
 
     # Load discussions
     disc_stmt = (
@@ -51,6 +56,7 @@ async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
     return {
         "client_name": proposal.client_name or "Client",
         "slug": proposal.slug,
+        "proposal_id": proposal.id,
         "strategy_key": lpd.get("strategy_key", ""),
         "strategy": lpd.get("strategy", {}),
         "feature_tree": lpd.get("feature_tree", []),
@@ -72,10 +78,12 @@ async def toggle_feature(
     stmt = select(Proposal).where(Proposal.slug == slug)
     row = await db.execute(stmt)
     proposal = row.scalar_one_or_none()
-    if not proposal or not proposal.living_proposal_data:
-        raise HTTPException(status_code=404, detail="Proposal not found")
+    _resolve_proposal(proposal)
 
     lpd = proposal.living_proposal_data
+
+    # Snapshot old cost
+    old_cost = lpd.get("totals", {}).get("total_cost", 0)
 
     # Toggle and recalculate
     result = await dep_toggle_feature(body.feature_id, body.enabled, lpd)
@@ -87,22 +95,39 @@ async def toggle_feature(
     proposal.living_proposal_data = lpd
     flag_modified(proposal, "living_proposal_data")
 
-    # Find impact note for the toggled feature
+    new_cost = result["totals"].get("total_cost", 0)
+
+    # Find feature name and impact note
     impact_note = ""
+    feature_name = body.feature_id
+    feature_cost = 0
     for mod in result["feature_tree"]:
         for feat in mod.get("features", []):
             if feat.get("feature_id") == body.feature_id:
+                feature_name = feat.get("name", body.feature_id)
+                hours = feat.get("hours_frontend", 0) + feat.get("hours_backend", 0)
+                feature_cost = int(
+                    feat.get("hours_frontend", 0) * 80
+                    + feat.get("hours_backend", 0) * 90
+                )
                 if body.enabled:
                     impact_note = feat.get("impact_if_added", "")
                 else:
                     impact_note = feat.get("impact_if_removed", "")
                 break
 
-    # Log analytics event
+    # Log analytics event with full context
     db.add(AnalyticsEvent(
         proposal_id=proposal.id,
         event_type="toggle",
-        event_data={"feature_id": body.feature_id, "enabled": body.enabled},
+        event_data={
+            "feature_id": body.feature_id,
+            "feature_name": feature_name,
+            "enabled": body.enabled,
+            "cost_delta": feature_cost,
+            "old_total": old_cost,
+            "new_total": new_cost,
+        },
     ))
     await db.commit()
 
@@ -124,8 +149,7 @@ async def discuss(
     stmt = select(Proposal).where(Proposal.slug == slug)
     row = await db.execute(stmt)
     proposal = row.scalar_one_or_none()
-    if not proposal or not proposal.living_proposal_data:
-        raise HTTPException(status_code=404, detail="Proposal not found")
+    _resolve_proposal(proposal)
 
     lpd = proposal.living_proposal_data
     proposal_context = {
@@ -156,14 +180,41 @@ async def discuss(
     return {"sender": "ai", "message": ai_response}
 
 
+@router.post("/api/p/{slug}/track")
+async def track_event(
+    slug: str,
+    body: TrackEventRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Log a client-side analytics event (section_view, page_exit, etc.)."""
+    stmt = select(Proposal).where(Proposal.slug == slug)
+    row = await db.execute(stmt)
+    proposal = row.scalar_one_or_none()
+    if not proposal:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+
+    # Whitelist allowed event types from frontend
+    allowed = {"section_view", "page_exit", "prototype_interaction"}
+    if body.event_type not in allowed:
+        raise HTTPException(status_code=400, detail=f"Unknown event type: {body.event_type}")
+
+    db.add(AnalyticsEvent(
+        proposal_id=proposal.id,
+        event_type=body.event_type,
+        event_data=body.event_data,
+    ))
+    await db.commit()
+
+    return {"ok": True}
+
+
 @router.get("/api/p/{slug}/prototype")
 async def get_prototype(slug: str, db: AsyncSession = Depends(get_db)):
     """Get prototype configuration."""
     stmt = select(Proposal).where(Proposal.slug == slug)
     row = await db.execute(stmt)
     proposal = row.scalar_one_or_none()
-    if not proposal or not proposal.living_proposal_data:
-        raise HTTPException(status_code=404, detail="Proposal not found")
+    _resolve_proposal(proposal)
 
     return {
         "prototype_config": proposal.living_proposal_data.get("prototype_config", {}),

@@ -31,6 +31,8 @@ async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
     # Aggregate metrics
     total_views = sum(1 for e in events if e.event_type == "page_view")
     toggle_events = [e for e in events if e.event_type == "toggle"]
+    section_events = [e for e in events if e.event_type == "section_view"]
+    page_exit_events = [e for e in events if e.event_type == "page_exit"]
     total_toggles = len(toggle_events)
 
     # Count discussions
@@ -50,25 +52,34 @@ async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
             last_view = e.created_at.isoformat()
             break
 
-    # Per-module engagement — aggregate toggle counts by module
-    # We track which features were toggled; group by module from living_proposal_data
-    module_engagement = {}
+    # ── Per-module engagement ─────────────────────────────
     lpd = proposal.living_proposal_data or {}
     feature_tree = lpd.get("feature_tree", [])
 
-    # Build feature→module lookup
-    feature_to_module = {}
+    # Build feature→module lookup + initialize modules
+    feature_to_module: dict[str, str] = {}
+    module_engagement: dict[str, dict] = {}
     for mod in feature_tree:
         mod_name = mod.get("module_name", "Unknown")
+        mod_id = mod.get("module_id", mod_name)
         for feat in mod.get("features", []):
             feature_to_module[feat.get("feature_id", "")] = mod_name
-        if mod_name not in module_engagement:
-            module_engagement[mod_name] = {
-                "module_name": mod_name,
-                "toggle_count": 0,
-                "views": 0,
-                "time_seconds": 0,
-            }
+        module_engagement[mod_name] = {
+            "module_name": mod_name,
+            "module_id": mod_id,
+            "toggle_count": 0,
+            "views": 0,
+            "time_seconds": 0,
+        }
+
+    # Real section_view durations (from frontend IntersectionObserver)
+    for e in section_events:
+        data = e.event_data or {}
+        mod_name = data.get("module_name", "")
+        duration = data.get("duration_seconds", 0)
+        if mod_name in module_engagement:
+            module_engagement[mod_name]["time_seconds"] += int(duration)
+            module_engagement[mod_name]["views"] += 1
 
     # Count toggles per module
     for e in toggle_events:
@@ -78,20 +89,24 @@ async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
         if mod_name not in module_engagement:
             module_engagement[mod_name] = {
                 "module_name": mod_name,
+                "module_id": mod_name,
                 "toggle_count": 0,
                 "views": 0,
                 "time_seconds": 0,
             }
         module_engagement[mod_name]["toggle_count"] += 1
 
-    # Estimate time per module (distribute total time proportionally by toggle count)
-    # For now, use a simple heuristic: more toggles = more time
-    total_est_seconds = total_views * 180  # ~3 min per view
-    total_toggle_weight = max(sum(m["toggle_count"] for m in module_engagement.values()), 1)
-    for mod_data in module_engagement.values():
-        weight = max(mod_data["toggle_count"], 1)
-        mod_data["time_seconds"] = int(total_est_seconds * weight / (total_toggle_weight + len(module_engagement)))
-        mod_data["views"] = max(1, mod_data["toggle_count"])
+    # If no section_view events yet, fall back to heuristic
+    has_real_timing = any(m["time_seconds"] > 0 for m in module_engagement.values())
+    if not has_real_timing and total_views > 0:
+        total_est_seconds = total_views * 180  # ~3 min per view
+        total_weight = max(
+            sum(max(m["toggle_count"], 1) for m in module_engagement.values()), 1
+        )
+        for mod_data in module_engagement.values():
+            weight = max(mod_data["toggle_count"], 1)
+            mod_data["time_seconds"] = int(total_est_seconds * weight / total_weight)
+            mod_data["views"] = max(1, mod_data["toggle_count"])
 
     # Sort by time (highest first)
     modules_sorted = sorted(
@@ -100,33 +115,47 @@ async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
         reverse=True,
     )
 
-    # Toggle history with details
+    # ── Total time from real page_exit events, else heuristic ──
+    total_time_seconds = sum(
+        (e.event_data or {}).get("time_on_page_seconds", 0)
+        for e in page_exit_events
+    )
+    if total_time_seconds == 0:
+        total_time_seconds = sum(m["time_seconds"] for m in modules_sorted)
+    if total_time_seconds == 0:
+        total_time_seconds = total_views * 180
+
+    # ── Toggle history with details ───────────────────────
     toggle_history = []
     for e in reversed(toggle_events):  # Newest first
         data = e.event_data or {}
         fid = data.get("feature_id", "")
         enabled = data.get("enabled", True)
 
-        # Find feature name and cost from feature_tree
-        feature_name = fid
-        cost_delta = 0
-        for mod in feature_tree:
-            for feat in mod.get("features", []):
-                if feat.get("feature_id") == fid:
-                    feature_name = feat.get("name", fid)
-                    hours = feat.get("hours_frontend", 0) + feat.get("hours_backend", 0)
-                    cost_delta = int(hours * 85)  # avg rate
-                    break
+        # Prefer pre-logged data, fall back to feature_tree lookup
+        feature_name = data.get("feature_name", "")
+        cost_delta = data.get("cost_delta", 0)
+
+        if not feature_name or not cost_delta:
+            for mod in feature_tree:
+                for feat in mod.get("features", []):
+                    if feat.get("feature_id") == fid:
+                        if not feature_name:
+                            feature_name = feat.get("name", fid)
+                        if not cost_delta:
+                            cost_delta = int(
+                                feat.get("hours_frontend", 0) * 80
+                                + feat.get("hours_backend", 0) * 90
+                            )
+                        break
 
         toggle_history.append({
             "timestamp": e.created_at.isoformat() if e.created_at else None,
             "feature_id": fid,
-            "feature_name": feature_name,
+            "feature_name": feature_name or fid,
             "enabled": enabled,
             "cost_delta": cost_delta,
         })
-
-    total_time_seconds = total_est_seconds
 
     return {
         "proposal_id": proposal_id,
