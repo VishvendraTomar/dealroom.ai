@@ -67,6 +67,13 @@ async def stream_analysis(session_id: str, request: Request):
 
             # If pipeline is no longer running and we've sent everything, stop
             if not is_running(session_id) and sent >= len(events) and sent > 0:
+                # Ensure client always gets phase_complete before we close
+                last_evt = events[-1] if events else {}
+                if last_evt.get("event") not in ("phase_complete", "error"):
+                    yield {
+                        "id": str(sent),
+                        "data": json.dumps({"event": "phase_complete", "phase": "war_room"}),
+                    }
                 return
 
             empty_ticks += 1

@@ -175,12 +175,14 @@ export default function StrategiesPage() {
       );
 
       setGenerateResult(result);
-      setShareDialogOpen(true);
       setPageState("ready");
+
+      // Navigate directly to the living proposal
+      router.push(result.url);
     } catch {
       setPageState("ready");
     }
-  }, [sessionId, selected]);
+  }, [sessionId, selected, router]);
 
   // Loading skeleton
   if (pageState === "loading") {
@@ -422,8 +424,6 @@ export default function StrategiesPage() {
             onOpenChange={setShareDialogOpen}
             proposalUrl={generateResult.url}
             projectName={strategies[selected]?.name || "Project"}
-            showNavigateButton
-            onNavigate={() => router.push(generateResult.url)}
           />
         )}
       </div>

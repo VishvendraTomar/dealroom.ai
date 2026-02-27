@@ -228,6 +228,21 @@ export default function WarRoomPage() {
         sseErrorCount.current++;
         console.warn(`[WarRoom] SSE error #${sseErrorCount.current}`);
 
+        // If all 3 agents are done, the stream closed because analysis
+        // finished — treat as phase_complete, not a connection failure.
+        setAgentStatuses((prev) => {
+          const allDone =
+            prev.analyst === "done" &&
+            prev.architect === "done" &&
+            prev.estimator === "done";
+          if (allDone) {
+            setPhaseComplete(true);
+            setSseStatus("connected");
+            es.close();
+          }
+          return prev;
+        });
+
         if (sseErrorCount.current >= 5 && !sseHadSuccess.current) {
           // Never got a successful event — give up
           setSseStatus("failed");
