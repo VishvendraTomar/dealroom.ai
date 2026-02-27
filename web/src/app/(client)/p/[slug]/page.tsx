@@ -147,265 +147,6 @@ function useAnalyticsTracker(slug: string) {
   return { observeSection };
 }
 
-// ─── Mock Data ──────────────────────────────────────────
-
-const MOCK_DATA: ProposalData = {
-  client_name: "HealthFirst Inc.",
-  slug: "demo",
-  strategy_key: "balanced",
-  strategy: {
-    name: "Balanced",
-    total_cost: 198000,
-    timeline_weeks: 16,
-    team_size: 8,
-  },
-  feature_tree: [
-    {
-      module_id: "MOD-001",
-      module_name: "User Management",
-      features: [
-        {
-          feature_id: "FEAT-001",
-          name: "User Registration",
-          priority: "must",
-          hours_frontend: 24,
-          hours_backend: 32,
-          enabled: true,
-          locked: true,
-          impact_if_removed: "",
-          impact_if_added: "",
-        },
-        {
-          feature_id: "FEAT-002",
-          name: "Social Login (Google/Apple)",
-          priority: "should",
-          hours_frontend: 16,
-          hours_backend: 20,
-          enabled: true,
-          locked: false,
-          impact_if_removed:
-            "Removing social login increases signup friction by ~35%. Users must create new credentials.",
-          impact_if_added:
-            "Social login reduces signup time from 2min to 10sec, improving conversion by 35%.",
-        },
-        {
-          feature_id: "FEAT-003",
-          name: "Profile Management",
-          priority: "should",
-          hours_frontend: 20,
-          hours_backend: 16,
-          enabled: true,
-          locked: false,
-          impact_if_removed:
-            "Users cannot update their profile info, leading to higher support tickets.",
-          impact_if_added:
-            "Self-service profile updates reduce support load by 25%.",
-        },
-      ],
-    },
-    {
-      module_id: "MOD-002",
-      module_name: "Booking System",
-      features: [
-        {
-          feature_id: "FEAT-004",
-          name: "Service Booking Flow",
-          priority: "must",
-          hours_frontend: 40,
-          hours_backend: 48,
-          enabled: true,
-          locked: true,
-          impact_if_removed: "",
-          impact_if_added: "",
-        },
-        {
-          feature_id: "FEAT-005",
-          name: "Calendar Integration",
-          priority: "should",
-          hours_frontend: 24,
-          hours_backend: 20,
-          enabled: true,
-          locked: false,
-          impact_if_removed:
-            "Without calendar sync, double-bookings increase by 40% and manual scheduling is required.",
-          impact_if_added:
-            "Calendar integration eliminates double-bookings and saves 3hrs/week per provider.",
-        },
-        {
-          feature_id: "FEAT-006",
-          name: "Waitlist & Auto-fill",
-          priority: "could",
-          hours_frontend: 16,
-          hours_backend: 24,
-          enabled: false,
-          locked: false,
-          impact_if_removed:
-            "Cancelled slots go unfilled, reducing revenue utilization by ~15%.",
-          impact_if_added:
-            "Auto-fill cancelled slots increases revenue utilization by 15%.",
-        },
-      ],
-    },
-    {
-      module_id: "MOD-003",
-      module_name: "Payments",
-      features: [
-        {
-          feature_id: "FEAT-007",
-          name: "Stripe Integration",
-          priority: "must",
-          hours_frontend: 20,
-          hours_backend: 32,
-          enabled: true,
-          locked: true,
-          impact_if_removed: "",
-          impact_if_added: "",
-        },
-        {
-          feature_id: "FEAT-008",
-          name: "BNPL (Buy Now Pay Later)",
-          priority: "could",
-          hours_frontend: 16,
-          hours_backend: 24,
-          enabled: false,
-          locked: false,
-          impact_if_removed:
-            "No installment option may reduce conversion for higher-priced services by 20%.",
-          impact_if_added:
-            "BNPL increases average order value by 20% and broadens customer base.",
-        },
-      ],
-    },
-    {
-      module_id: "MOD-004",
-      module_name: "Discovery & Search",
-      features: [
-        {
-          feature_id: "FEAT-009",
-          name: "Search & Filters",
-          priority: "must",
-          hours_frontend: 24,
-          hours_backend: 20,
-          enabled: true,
-          locked: true,
-          impact_if_removed: "",
-          impact_if_added: "",
-        },
-        {
-          feature_id: "FEAT-010",
-          name: "Map View",
-          priority: "should",
-          hours_frontend: 32,
-          hours_backend: 16,
-          enabled: true,
-          locked: false,
-          impact_if_removed:
-            "Removing Map View means users search by name only. 40% prefer location-based discovery.",
-          impact_if_added:
-            "Map View enables location-based discovery, preferred by 40% of users.",
-        },
-      ],
-    },
-  ],
-  totals: {
-    total_cost: 198000,
-    timeline_weeks: 16,
-    team_size: 8,
-    dev_hours: 1240,
-    cost_breakdown: {
-      frontend: 52800,
-      backend: 63000,
-      qa: 23160,
-      pm: 20844,
-      buffer: 15980,
-    },
-    team_composition: { frontend: 2, backend: 2.5, qa: 1, pm: 0.5 },
-  },
-  prototype_config: {},
-  prototype_screens: [
-    { id: "splash", template: "splash_screen", feature_id: null },
-    {
-      id: "screen-FEAT-001",
-      template: "login_screen",
-      feature_id: "FEAT-001",
-      enabled: true,
-    },
-    {
-      id: "screen-FEAT-004",
-      template: "booking_flow",
-      feature_id: "FEAT-004",
-      enabled: true,
-    },
-    {
-      id: "screen-FEAT-007",
-      template: "payment_screen",
-      feature_id: "FEAT-007",
-      enabled: true,
-    },
-    {
-      id: "screen-FEAT-009",
-      template: "search_filter_list",
-      feature_id: "FEAT-009",
-      enabled: true,
-    },
-  ],
-  confidence_scores: {
-    requirements: 0.85,
-    tech_stack: 0.8,
-    estimates: 0.7,
-    timeline: 0.65,
-    overall: 0.75,
-  },
-  discussions: [],
-  case_studies: [
-    {
-      id: "cs-001",
-      title: "HIPAA-Compliant Patient Scheduling & Telehealth Platform",
-      domain: "Healthcare",
-      relevance_summary:
-        "Similar HIPAA-compliant patient scheduling and provider management features with mobile-first design.",
-      key_features: [
-        "HL7 FHIR-based EHR integration",
-        "Real-time appointment sync across 10+ locations",
-        "HIPAA-compliant messaging with E2E encryption",
-        "Multi-language patient interface",
-      ],
-      tech_stack: ["React Native", "Node.js", "PostgreSQL", "AWS"],
-      budget_range: "$150K - $200K",
-      timeline_weeks: 24,
-    },
-    {
-      id: "cs-002",
-      title: "HIPAA-Compliant Video Consultation & Assessment Platform",
-      domain: "Healthcare",
-      relevance_summary:
-        "Video consultation and appointment booking system with clinical assessment scoring and e-prescribing.",
-      key_features: [
-        "HIPAA-compliant video consultations",
-        "Automated clinical assessment scoring",
-        "Real-time insurance eligibility verification",
-      ],
-      tech_stack: ["React", "Node.js", "PostgreSQL", "Twilio"],
-      budget_range: "$140K - $180K",
-      timeline_weeks: 22,
-    },
-    {
-      id: "cs-003",
-      title: "PCI-DSS Compliant Digital Banking & Mobile Check Deposit Platform",
-      domain: "Fintech",
-      relevance_summary:
-        "Secure payment processing and multi-region deployment with compliance-first architecture.",
-      key_features: [
-        "PCI-DSS Level 1 compliant payments",
-        "ML-based real-time fraud detection",
-        "Mobile check deposit with OCR",
-      ],
-      tech_stack: ["React Native", "Node.js", "PostgreSQL", "Stripe"],
-      budget_range: "$250K - $350K",
-      timeline_weeks: 32,
-    },
-  ],
-};
 
 // ─── Helpers ────────────────────────────────────────────
 
@@ -472,7 +213,32 @@ export default function LivingProposalPage({
     discussionEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [discussions]);
 
-  const data = error ? MOCK_DATA : proposal;
+  // Error state — show error card instead of fake data
+  if (error && !proposal) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-[#0f172a]">
+        <Card className="max-w-md mx-auto shadow-sm border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b]">
+          <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
+            <AlertTriangle className="size-10 text-amber-500" />
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+              Unable to load proposal
+            </h2>
+            <p className="text-sm text-gray-500 dark:text-slate-400">
+              {error}
+            </p>
+            <Button
+              onClick={() => window.location.reload()}
+              className="bg-blue-600 hover:bg-blue-500"
+            >
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const data = proposal;
   const originalCost = data?.strategy?.total_cost ?? 0;
 
   // Compute enabled feature IDs for prototype sync
@@ -541,12 +307,6 @@ export default function LivingProposalPage({
         }}
       />
 
-      {/* Demo mode banner */}
-      {error && (
-        <div className="border-b px-4 py-2 text-center text-sm bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-700 dark:text-amber-400">
-          Using demo data — backend unavailable
-        </div>
-      )}
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {/* Header */}

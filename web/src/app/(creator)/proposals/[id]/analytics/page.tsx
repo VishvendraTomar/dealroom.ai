@@ -61,53 +61,6 @@ interface InsightsData {
   recommendations: string[];
 }
 
-// ─── Mock Data ──────────────────────────────────────────
-
-const MOCK_ANALYTICS: AnalyticsData = {
-  proposal_id: "",
-  client_name: "Acme Corp",
-  slug: "",
-  total_views: 7,
-  total_time_seconds: 1380,
-  total_toggles: 12,
-  total_questions: 3,
-  last_viewed: new Date(Date.now() - 12 * 60 * 1000).toISOString(),
-  module_engagement: [
-    { module_name: "Payments & Billing", toggle_count: 5, views: 4, time_seconds: 390 },
-    { module_name: "Booking System", toggle_count: 3, views: 3, time_seconds: 255 },
-    { module_name: "Admin Dashboard", toggle_count: 2, views: 2, time_seconds: 225 },
-    { module_name: "User Management", toggle_count: 1, views: 2, time_seconds: 180 },
-    { module_name: "Notifications", toggle_count: 1, views: 1, time_seconds: 120 },
-    { module_name: "Search & Discovery", toggle_count: 0, views: 1, time_seconds: 90 },
-  ],
-  toggle_history: [
-    { timestamp: new Date(Date.now() - 8 * 60000).toISOString(), feature_id: "f1", feature_name: "WhatsApp Notifications", enabled: true, cost_delta: 3400 },
-    { timestamp: new Date(Date.now() - 12 * 60000).toISOString(), feature_id: "f2", feature_name: "BNPL Integration", enabled: false, cost_delta: 12600 },
-    { timestamp: new Date(Date.now() - 15 * 60000).toISOString(), feature_id: "f3", feature_name: "AI Matching Engine", enabled: false, cost_delta: 8200 },
-    { timestamp: new Date(Date.now() - 18 * 60000).toISOString(), feature_id: "f4", feature_name: "Multi-Currency Support", enabled: true, cost_delta: 4800 },
-    { timestamp: new Date(Date.now() - 22 * 60000).toISOString(), feature_id: "f5", feature_name: "Stripe Connect", enabled: true, cost_delta: 6200 },
-    { timestamp: new Date(Date.now() - 28 * 60000).toISOString(), feature_id: "f6", feature_name: "Push Notifications", enabled: false, cost_delta: 2800 },
-    { timestamp: new Date(Date.now() - 33 * 60000).toISOString(), feature_id: "f7", feature_name: "Advanced Analytics", enabled: false, cost_delta: 5400 },
-    { timestamp: new Date(Date.now() - 38 * 60000).toISOString(), feature_id: "f8", feature_name: "Calendar Sync", enabled: true, cost_delta: 3200 },
-  ],
-};
-
-const MOCK_INSIGHTS: InsightsData = {
-  summary:
-    "Client is cost-conscious but values direct communication. Spent most time on Payments & Billing (6:30) — likely their #1 concern. Toggled off AI features and BNPL. Asked about Adyen integration — they may have an existing payment provider relationship.",
-  key_observations: [
-    "Heavy focus on Payments module (5 toggles, 6:30 time spent)",
-    "Disabled AI Matching and BNPL — suggests budget constraints on advanced features",
-    "Enabled WhatsApp Notifications — values direct client communication",
-    "Asked about Adyen — likely has existing payment infrastructure",
-  ],
-  recommendations: [
-    "Prepare payment migration options for the follow-up call",
-    "Lead with WhatsApp as a differentiator — they clearly value it",
-    "Propose a phased approach: core payments now, AI features in Phase 2",
-    "Research their current payment provider before the call",
-  ],
-};
 
 // ─── Helpers ────────────────────────────────────────────
 
@@ -151,7 +104,8 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
+  const [isEmpty, setIsEmpty] = useState(false);
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -164,14 +118,11 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
         );
         setAnalytics(data);
 
-        // If no real data, fall back to mock
         if (data.total_views === 0 && data.total_toggles === 0) {
-          setAnalytics({ ...MOCK_ANALYTICS, proposal_id: proposalId });
-          setUsingMock(true);
+          setIsEmpty(true);
         }
       } catch {
-        setAnalytics({ ...MOCK_ANALYTICS, proposal_id: proposalId });
-        setUsingMock(true);
+        setFetchError(true);
       } finally {
         setLoading(false);
       }
@@ -179,13 +130,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
     load();
   }, [proposalId]);
 
-  // Fetch insights (separate, may be slow due to LLM)
+  // Fetch insights only when there's real engagement data
   useEffect(() => {
     async function loadInsights() {
-      if (usingMock) {
-        setInsights(MOCK_INSIGHTS);
-        return;
-      }
+      if (isEmpty || fetchError) return;
       setInsightsLoading(true);
       try {
         const data = await apiFetch<InsightsData>(
@@ -193,13 +141,13 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
         );
         setInsights(data);
       } catch {
-        setInsights(MOCK_INSIGHTS);
+        // Insights failed — leave null, UI handles it
       } finally {
         setInsightsLoading(false);
       }
     }
     if (!loading) loadInsights();
-  }, [proposalId, loading, usingMock]);
+  }, [proposalId, loading, isEmpty, fetchError]);
 
   if (loading) {
     return (
@@ -212,7 +160,33 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
     );
   }
 
-  const data = analytics!;
+  if (fetchError || !analytics) {
+    return (
+      <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
+        <GridBg />
+        <div className="relative z-10 flex min-h-screen items-center justify-center">
+          <Card className="max-w-md bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700">
+            <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
+              <Eye className="size-10 text-slate-300 dark:text-slate-600" />
+              <h2 className="text-lg font-semibold">Unable to load analytics</h2>
+              <p className="text-sm text-slate-400 dark:text-slate-500">
+                Could not fetch analytics data for this proposal.
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => window.location.reload()}
+                className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const data = analytics;
   const modules = data.module_engagement ?? [];
   const toggles = data.toggle_history ?? [];
   const maxTime = Math.max(...modules.map((m) => m.time_seconds), 1);
@@ -256,11 +230,6 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
               <Share2 className="size-3.5" />
               Share
             </Button>
-            {usingMock && (
-              <Badge className="bg-amber-100 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-500/20">
-                Demo Data
-              </Badge>
-            )}
             <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400">
               ID {proposalId.slice(0, 8)}...
             </Badge>
@@ -303,6 +272,18 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             );
           })}
         </div>
+
+        {/* Empty state banner */}
+        {isEmpty && (
+          <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 border-l-4 border-l-blue-500">
+            <CardContent className="flex items-center gap-3 py-4 px-5">
+              <Eye className="size-5 text-blue-500 shrink-0" />
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                No client engagement yet — share the proposal link to start tracking.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* ── Middle Row: Heatmap + Toggle History ──────── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -477,7 +458,11 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                 )}
               </div>
 
-              {insights ? (
+              {isEmpty ? (
+                <p className="text-sm text-slate-400 dark:text-slate-500 py-4">
+                  Insights will appear once the client engages with the proposal.
+                </p>
+              ) : insights ? (
                 <div className="flex flex-col gap-4">
                   {/* Summary */}
                   <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -516,11 +501,15 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                     </div>
                   </div>
                 </div>
-              ) : (
+              ) : insightsLoading ? (
                 <div className="flex items-center gap-2 text-sm text-slate-400 dark:text-slate-500">
                   <Loader2 className="size-4 animate-spin" />
                   Generating insights...
                 </div>
+              ) : (
+                <p className="text-sm text-slate-400 dark:text-slate-500 py-4">
+                  No insights available yet.
+                </p>
               )}
             </CardContent>
           </Card>
@@ -545,7 +534,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             variant="outline"
             className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
             onClick={() => {
-              const slug = analytics?.slug || "demo";
+              const slug = analytics?.slug || "";
               window.open(`/p/${slug}`, "_blank");
             }}
           >
@@ -574,7 +563,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
         <ShareDialog
           open={shareOpen}
           onOpenChange={setShareOpen}
-          proposalUrl={`/p/${data.slug || "demo"}`}
+          proposalUrl={`/p/${data.slug || ""}`}
           projectName={data.client_name}
           clientName={data.client_name}
         />
