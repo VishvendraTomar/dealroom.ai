@@ -2,13 +2,16 @@
 
 import { Wifi, Signal, Battery } from "lucide-react";
 
+import { useTheme } from "@/components/ThemeProvider";
+
 export function PhoneFrame({
   children,
-  dark,
 }: {
   children: React.ReactNode;
-  dark?: boolean;
 }) {
+  const { theme } = useTheme();
+  const dark = theme === "dark";
+
   return (
     <div className="relative mx-auto w-[300px] h-[600px] rounded-[40px] border-[4px] border-gray-900 bg-gray-900 shadow-2xl overflow-hidden">
       {/* Status bar */}

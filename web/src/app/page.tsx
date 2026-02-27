@@ -3,23 +3,24 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { FileText, Brain, Link2, ArrowRight } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const STEPS = [
   {
     icon: FileText,
-    color: "bg-blue-500/15 text-blue-400",
+    color: "bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400",
     title: "Upload RFP",
     description: "Drop your PDF, DOCX, or Excel file",
   },
   {
     icon: Brain,
-    color: "bg-purple-500/15 text-purple-400",
+    color: "bg-purple-100 dark:bg-purple-500/15 text-purple-600 dark:text-purple-400",
     title: "AI War Room",
     description: "3 agents analyze & strategize live",
   },
   {
     icon: Link2,
-    color: "bg-emerald-500/15 text-emerald-400",
+    color: "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
     title: "Living Proposal",
     description: "Interactive link your client can explore",
   },
@@ -27,16 +28,21 @@ const STEPS = [
 
 export default function Home() {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#0f172a] text-white overflow-hidden">
-      {/* Grid background */}
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
+      {/* Grid background (dark only) */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-[0.04]"
         style={{
           backgroundImage:
             "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",
           backgroundSize: "60px 60px",
         }}
       />
+
+      {/* Theme toggle */}
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
 
       <div className="relative z-10 flex flex-col items-center px-6">
         {/* Headline */}
@@ -52,7 +58,7 @@ export default function Home() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="mt-3 text-lg text-gray-400"
+          className="mt-3 text-lg text-slate-500 dark:text-gray-400"
         >
           Stop sending PDFs. Start closing deals.
         </motion.p>
@@ -69,22 +75,22 @@ export default function Home() {
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.3 + idx * 0.15 }}
                   >
-                    <ArrowRight className="size-5 text-slate-600" />
+                    <ArrowRight className="size-5 text-slate-300 dark:text-slate-600" />
                   </motion.div>
                 )}
                 <motion.div
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.25 + idx * 0.15 }}
-                  className="flex w-48 flex-col items-center gap-3 rounded-xl border border-slate-700/60 bg-[#1e293b] px-5 py-6 text-center"
+                  className="flex w-48 flex-col items-center gap-3 rounded-xl border border-slate-200 dark:border-slate-700/60 bg-white dark:bg-[#1e293b] px-5 py-6 text-center transition-colors"
                 >
                   <div className={`rounded-full p-3 ${step.color}`}>
                     <Icon className="size-6" />
                   </div>
-                  <p className="text-sm font-semibold text-slate-200">
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     {step.title}
                   </p>
-                  <p className="text-xs text-slate-400 leading-relaxed">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {step.description}
                   </p>
                 </motion.div>

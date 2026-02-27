@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Home, Search, CalendarDays, User } from "lucide-react";
 
+import { useTheme } from "@/components/ThemeProvider";
 import { PhoneFrame } from "./PhoneFrame";
 import { SplashScreen } from "./templates/SplashScreen";
 import { LoginScreen } from "./templates/LoginScreen";
@@ -67,12 +68,12 @@ const DEFAULT_SCREENS: ScreenConfig[] = [
 export function PrototypeRenderer({
   config,
   enabledFeatureIds,
-  dark,
 }: {
   config?: PrototypeConfig;
   enabledFeatureIds?: Set<string>;
-  dark?: boolean;
 }) {
+  const { theme } = useTheme();
+  const dark = theme === "dark";
   const [activeTab, setActiveTab] = useState("home");
   const [direction, setDirection] = useState(0);
 
@@ -147,7 +148,7 @@ export function PrototypeRenderer({
     : null;
 
   return (
-    <PhoneFrame dark={dark}>
+    <PhoneFrame>
       <div className={`flex h-full flex-col ${dark ? "proto-dark" : ""}`}>
         {/* Screen area */}
         <div className="relative flex-1 overflow-hidden">

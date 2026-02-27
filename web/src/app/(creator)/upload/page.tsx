@@ -36,10 +36,10 @@ const ACCEPT_STRING = Object.entries(ACCEPTED_TYPES)
 
 function getFileIcon(name: string) {
   const ext = name.split(".").pop()?.toLowerCase();
-  if (ext === "pdf") return <FileText className="size-8 text-red-400" />;
+  if (ext === "pdf") return <FileText className="size-8 text-red-500 dark:text-red-400" />;
   if (ext === "xlsx" || ext === "xls")
-    return <FileSpreadsheet className="size-8 text-green-400" />;
-  return <File className="size-8 text-blue-400" />;
+    return <FileSpreadsheet className="size-8 text-green-500 dark:text-green-400" />;
+  return <File className="size-8 text-blue-500 dark:text-blue-400" />;
 }
 
 function getFileTypeLabel(name: string) {
@@ -111,7 +111,6 @@ export default function UploadPage() {
     setProgress(0);
 
     try {
-      // 1. Upload the file
       const formData = new FormData();
       formData.append("file", file);
 
@@ -126,14 +125,11 @@ export default function UploadPage() {
       setPhase("parsing");
       setStatusText("Starting document parser...");
 
-      // 2. Connect to SSE for parse progress
       const es = createSSEConnection(
         `/api/session/${sid}/parse-status`,
         (_eventType, data) => {
           const evt = data as Record<string, unknown>;
           const eventName = evt.event as string;
-
-          console.log(`[SSE] ${eventName}`, evt);
 
           if (eventName === "parse_start") {
             setStatusText(evt.status as string);
@@ -143,23 +139,19 @@ export default function UploadPage() {
             setTotalPages(total);
             setProgress(Math.round((parsed / total) * 100));
             setStatusText(evt.status as string);
-            console.log(`[Parsed] Page ${evt.page_num}/${total}:`, evt.preview);
           } else if (eventName === "parse_complete") {
             setProgress(100);
             setStatusText("Parsing complete");
             setTotalPages(evt.total_pages as number);
             setPhase("done");
-            console.log(`[Done] ${evt.total_pages} pages, ${evt.total_chars} chars`);
             es.close();
           } else if (eventName === "parse_error") {
             setErrorMsg((evt.error as string) || "Unknown error");
             setPhase("error");
-            console.error(`[Error]`, evt.error);
             es.close();
           }
         },
         () => {
-          // SSE connection error — only set error if we're still parsing
           setPhase((prev) => {
             if (prev === "parsing") {
               setErrorMsg("Lost connection to server");
@@ -199,10 +191,10 @@ export default function UploadPage() {
   }, [phase, sessionId, router]);
 
   return (
-    <div className="relative min-h-screen bg-[#0f172a] text-white overflow-hidden">
+    <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
       {/* Grid background */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-[0.04]"
         style={{
           backgroundImage:
             "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",
@@ -218,14 +210,14 @@ export default function UploadPage() {
       >
         {/* Title */}
         <h1 className="text-4xl font-bold tracking-tight">dealroom.ai</h1>
-        <p className="mt-2 text-sm text-slate-400">Drop your RFP to begin</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Drop your RFP to begin</p>
 
         {/* Drop zone */}
         <Card
-          className={`mt-10 w-full cursor-pointer border-dashed border-2 bg-[#1e293b] transition-colors ${
+          className={`mt-10 w-full cursor-pointer border-dashed border-2 bg-white dark:bg-[#1e293b] transition-colors ${
             dragOver
-              ? "border-blue-400 bg-blue-500/10"
-              : "border-slate-600 hover:border-slate-500"
+              ? "border-blue-400 bg-blue-50 dark:bg-blue-500/10"
+              : "border-slate-300 dark:border-slate-600 hover:border-slate-400 dark:hover:border-slate-500"
           }`}
           onClick={() => phase === "idle" && inputRef.current?.click()}
           onDrop={onDrop}
@@ -242,13 +234,13 @@ export default function UploadPage() {
                   exit={{ opacity: 0 }}
                   className="flex flex-col items-center gap-3"
                 >
-                  <div className="rounded-full bg-blue-500/10 p-4">
-                    <Upload className="size-8 text-blue-400" />
+                  <div className="rounded-full bg-blue-100 dark:bg-blue-500/10 p-4">
+                    <Upload className="size-8 text-blue-600 dark:text-blue-400" />
                   </div>
-                  <p className="text-sm font-medium text-slate-300">
+                  <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
                     Drag & drop your RFP here
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-400 dark:text-slate-500">
                     PDF, DOCX, or XLSX — up to 50 MB
                   </p>
                 </motion.div>
@@ -264,21 +256,21 @@ export default function UploadPage() {
                 >
                   {/* File details row */}
                   <div className="flex items-center gap-4">
-                    <div className="flex shrink-0 items-center justify-center rounded-lg bg-slate-700/60 p-3">
+                    <div className="flex shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-700/60 p-3">
                       {getFileIcon(file.name)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-slate-200">
+                      <p className="truncate text-sm font-medium text-slate-700 dark:text-slate-200">
                         {file.name}
                       </p>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
                         {getFileTypeLabel(file.name)} &middot;{" "}
                         {formatSize(file.size)}
                       </p>
                     </div>
                     {phase === "selected" && (
                       <button
-                        className="text-xs text-slate-500 hover:text-slate-300"
+                        className="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
                         onClick={(e) => {
                           e.stopPropagation();
                           setFile(null);
@@ -301,11 +293,11 @@ export default function UploadPage() {
                     >
                       <Progress
                         value={progress}
-                        className="h-2 bg-slate-700 [&>[data-slot=progress-indicator]]:bg-blue-500"
+                        className="h-2 bg-slate-200 dark:bg-slate-700 [&>[data-slot=progress-indicator]]:bg-blue-500"
                       />
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         {phase === "done" ? (
-                          <span className="flex items-center gap-1 text-emerald-400">
+                          <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                             <CheckCircle2 className="size-3" />
                             {totalPages} page{totalPages !== 1 ? "s" : ""}{" "}
                             parsed successfully
@@ -322,7 +314,7 @@ export default function UploadPage() {
                     <motion.div
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
-                      className="flex items-center gap-2 rounded-md bg-red-500/10 px-3 py-2 text-xs text-red-400"
+                      className="flex items-center gap-2 rounded-md bg-red-50 dark:bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-400"
                     >
                       <AlertCircle className="size-4 shrink-0" />
                       {errorMsg}
@@ -402,7 +394,7 @@ export default function UploadPage() {
                   setErrorMsg("");
                 }}
                 variant="outline"
-                className="w-full border-slate-600 py-5 text-sm text-slate-300 hover:bg-slate-800"
+                className="w-full border-slate-300 dark:border-slate-600 py-5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 size="lg"
               >
                 Try Again

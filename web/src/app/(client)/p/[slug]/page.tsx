@@ -22,8 +22,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   TrendingDown,
-  Sun,
-  Moon,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -54,6 +52,8 @@ import {
   type Feature,
 } from "@/hooks/useLiveProposal";
 import { PrototypeRenderer } from "@/components/prototype/PrototypeRenderer";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTheme } from "@/components/ThemeProvider";
 import { apiFetch } from "@/lib/api";
 
 // ─── Analytics Tracker ──────────────────────────────────
@@ -230,17 +230,10 @@ function enabledCount(mod: Module): number {
 }
 
 const PRIORITY_STYLE: Record<string, string> = {
-  must: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  should: "bg-blue-100 text-blue-700 border-blue-200",
-  could: "bg-gray-100 text-gray-600 border-gray-200",
-  wont: "bg-red-100 text-red-600 border-red-200",
-};
-
-const PRIORITY_STYLE_DARK: Record<string, string> = {
-  must: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-  should: "bg-blue-500/10 text-blue-400 border-blue-500/30",
-  could: "bg-slate-700 text-slate-400 border-slate-600",
-  wont: "bg-red-500/10 text-red-400 border-red-500/30",
+  must: "bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30",
+  should: "bg-blue-100 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-500/30",
+  could: "bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-slate-400 border-gray-200 dark:border-slate-600",
+  wont: "bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-200 dark:border-red-500/30",
 };
 
 const BREAKDOWN_COLORS = ["#3b82f6", "#6366f1", "#f59e0b", "#8b5cf6", "#94a3b8"];
@@ -270,25 +263,6 @@ export default function LivingProposalPage({
   const [messageInput, setMessageInput] = useState("");
   const discussionEndRef = useRef<HTMLDivElement>(null);
   const { observeSection } = useAnalyticsTracker(slug);
-
-  // ─── Dark mode ──────────────────────────────────────
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("dealroom-theme");
-    if (saved === "dark") setDark(true);
-  }, []);
-
-  const toggleDark = useCallback(() => {
-    setDark((prev) => {
-      const next = !prev;
-      localStorage.setItem("dealroom-theme", next ? "dark" : "light");
-      return next;
-    });
-  }, []);
-
-  /** Shorthand: pick light or dark class string */
-  const d = (light: string, darkVal: string) => (dark ? darkVal : light);
 
   // Auto-scroll discussion
   useEffect(() => {
@@ -324,10 +298,10 @@ export default function LivingProposalPage({
   // Loading state
   if (loading) {
     return (
-      <div className={`flex min-h-screen items-center justify-center ${d("bg-white", "bg-[#0f172a]")}`}>
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f172a]">
         <div className="flex flex-col items-center gap-3">
-          <Loader2 className={`size-8 animate-spin ${d("text-blue-600", "text-blue-400")}`} />
-          <p className={`text-sm ${d("text-gray-500", "text-slate-400")}`}>Loading proposal...</p>
+          <Loader2 className="size-8 animate-spin text-blue-600 dark:text-blue-400" />
+          <p className="text-sm text-gray-500 dark:text-slate-400">Loading proposal...</p>
         </div>
       </div>
     );
@@ -335,8 +309,8 @@ export default function LivingProposalPage({
 
   if (!data) {
     return (
-      <div className={`flex min-h-screen items-center justify-center ${d("bg-white", "bg-[#0f172a]")}`}>
-        <p className={d("text-gray-500", "text-slate-400")}>Proposal not found.</p>
+      <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f172a]">
+        <p className="text-gray-500 dark:text-slate-400">Proposal not found.</p>
       </div>
     );
   }
@@ -348,25 +322,20 @@ export default function LivingProposalPage({
   const savings = originalCost - totals.total_cost;
 
   return (
-    <div className={`relative min-h-screen transition-colors duration-200 ${d("bg-gray-50", "bg-[#0f172a]")}`}>
+    <div className="relative min-h-screen transition-colors duration-200 bg-gray-50 dark:bg-[#0f172a]">
       {/* Grid background (dark mode only) */}
-      {dark && (
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.04]"
-          style={{
-            backgroundImage:
-              "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",
-            backgroundSize: "60px 60px",
-          }}
-        />
-      )}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-[0.04]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",
+          backgroundSize: "60px 60px",
+        }}
+      />
 
       {/* Demo mode banner */}
       {error && (
-        <div className={`border-b px-4 py-2 text-center text-sm ${d(
-          "bg-amber-50 border-amber-200 text-amber-700",
-          "bg-amber-500/10 border-amber-500/20 text-amber-400"
-        )}`}>
+        <div className="border-b px-4 py-2 text-center text-sm bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-700 dark:text-amber-400">
           Using demo data — backend unavailable
         </div>
       )}
@@ -379,24 +348,21 @@ export default function LivingProposalPage({
           className="mb-8 flex items-start justify-between"
         >
           <div>
-            <h1 className={`text-2xl font-bold transition-colors duration-200 ${d("text-gray-900", "text-white")}`}>
+            <h1 className="text-2xl font-bold transition-colors duration-200 text-gray-900 dark:text-white">
               {data.client_name}
             </h1>
             <div className="mt-1 flex items-center gap-3">
-              <p className={`text-sm ${d("text-gray-500", "text-slate-400")}`}>Interactive Proposal</p>
+              <p className="text-sm text-gray-500 dark:text-slate-400">Interactive Proposal</p>
               <Badge
                 variant="outline"
-                className={`text-xs ${d(
-                  "border-blue-200 bg-blue-50 text-blue-700",
-                  "border-blue-500/30 bg-blue-500/10 text-blue-400"
-                )}`}
+                className="text-xs border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400"
               >
                 {data.strategy?.name ?? "Custom"} Strategy
               </Badge>
               {(data as ProposalData & { proposal_id?: string }).proposal_id && (
                 <a
                   href={`/proposals/${(data as ProposalData & { proposal_id?: string }).proposal_id}/analytics`}
-                  className={`text-xs transition-colors ${d("text-gray-400 hover:text-gray-600", "text-slate-500 hover:text-slate-300")}`}
+                  className="text-xs transition-colors text-gray-400 dark:text-slate-500 hover:text-gray-600 dark:hover:text-slate-300"
                 >
                   Presales View &rarr;
                 </a>
@@ -405,29 +371,17 @@ export default function LivingProposalPage({
           </div>
 
           {/* Theme toggle */}
-          <button
-            onClick={toggleDark}
-            className={`rounded-full p-2 transition-colors ${d(
-              "text-gray-400 hover:bg-gray-100 hover:text-gray-600",
-              "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-            )}`}
-            aria-label="Toggle theme"
-          >
-            {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </button>
+          <ThemeToggle />
         </motion.div>
 
         {/* Two-column layout */}
         <div className="flex flex-col lg:flex-row gap-6">
           {/* ── LEFT: Scope Configurator ─────────────── */}
           <div className="w-full lg:w-[45%]">
-            <Card className={`shadow-sm transition-colors duration-200 ${d(
-              "border-gray-200 bg-white",
-              "border-slate-700 bg-[#1e293b]"
-            )}`}>
+            <Card className="shadow-sm transition-colors duration-200 border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b]">
               <CardContent className="p-5">
-                <h2 className={`text-lg font-semibold flex items-center gap-2 mb-4 ${d("text-gray-900", "text-white")}`}>
-                  <Package className={`size-5 ${d("text-gray-600", "text-slate-400")}`} />
+                <h2 className="text-lg font-semibold flex items-center gap-2 mb-4 text-gray-900 dark:text-white">
+                  <Package className="size-5 text-gray-600 dark:text-slate-400" />
                   Scope Configurator
                 </h2>
 
@@ -440,25 +394,25 @@ export default function LivingProposalPage({
                     <AccordionItem
                       key={mod.module_id}
                       value={mod.module_id}
-                      className={`rounded-lg overflow-hidden border ${d("border-gray-200", "border-slate-700")}`}
+                      className="rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700"
                       ref={(el: HTMLDivElement | null) =>
                         observeSection(el, mod.module_id, mod.module_name)
                       }
                     >
-                      <AccordionTrigger className={`px-4 py-3 hover:no-underline ${d("hover:bg-gray-50", "hover:bg-slate-800")}`}>
+                      <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-gray-50 dark:hover:bg-slate-800">
                         <div className="flex items-center justify-between w-full pr-2">
                           <div className="flex items-center gap-2">
-                            <span className={`font-medium text-sm ${d("text-gray-900", "text-slate-200")}`}>
+                            <span className="font-medium text-sm text-gray-900 dark:text-slate-200">
                               {mod.module_name}
                             </span>
                             <Badge
                               variant="outline"
-                              className={`text-[10px] ${d("text-gray-500 border-gray-300", "text-slate-400 border-slate-600")}`}
+                              className="text-[10px] text-gray-500 dark:text-slate-400 border-gray-300 dark:border-slate-600"
                             >
                               {enabledCount(mod)}/{mod.features.length}
                             </Badge>
                           </div>
-                          <span className={`text-xs font-mono mr-2 ${d("text-gray-500", "text-slate-400")}`}>
+                          <span className="text-xs font-mono mr-2 text-gray-500 dark:text-slate-400">
                             ${moduleCost(mod).toLocaleString()}
                           </span>
                         </div>
@@ -469,7 +423,6 @@ export default function LivingProposalPage({
                             <FeatureRow
                               key={feat.feature_id}
                               feature={feat}
-                              dark={dark}
                               isToggling={togglingFeature === feat.feature_id}
                               showImpact={lastToggledId === feat.feature_id}
                               impactNote={
@@ -499,20 +452,17 @@ export default function LivingProposalPage({
           {/* ── RIGHT: Dashboard + Prototype ──────────── */}
           <div className="w-full lg:w-[55%] flex flex-col gap-6">
             {/* Live Dashboard */}
-            <Card className={`shadow-sm transition-colors duration-200 ${d(
-              "border-gray-200 bg-white",
-              "border-slate-700 bg-[#1e293b]"
-            )}`}>
+            <Card className="shadow-sm transition-colors duration-200 border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b]">
               <CardContent className="p-5">
-                <h2 className={`text-lg font-semibold flex items-center gap-2 mb-5 ${d("text-gray-900", "text-white")}`}>
-                  <DollarSign className={`size-5 ${d("text-gray-600", "text-slate-400")}`} />
+                <h2 className="text-lg font-semibold flex items-center gap-2 mb-5 text-gray-900 dark:text-white">
+                  <DollarSign className="size-5 text-gray-600 dark:text-slate-400" />
                   Live Dashboard
                 </h2>
 
                 {/* Cost hero */}
                 <div className="text-center mb-6">
-                  <p className={`text-sm mb-1 ${d("text-gray-500", "text-slate-400")}`}>Total Investment</p>
-                  <div className={`text-4xl font-bold ${d("text-gray-900", "text-white")}`}>
+                  <p className="text-sm mb-1 text-gray-500 dark:text-slate-400">Total Investment</p>
+                  <div className="text-4xl font-bold text-gray-900 dark:text-white">
                     <AnimatedNumber value={totals.total_cost} prefix="$" />
                   </div>
                   <AnimatePresence>
@@ -521,10 +471,7 @@ export default function LivingProposalPage({
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
-                        className={`inline-flex items-center gap-1 mt-2 px-3 py-1 rounded-full text-sm font-medium ${d(
-                          "bg-emerald-50 text-emerald-700",
-                          "bg-emerald-500/10 text-emerald-400"
-                        )}`}
+                        className="inline-flex items-center gap-1 mt-2 px-3 py-1 rounded-full text-sm font-medium bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                       >
                         <TrendingDown className="size-3.5" />
                         ${savings.toLocaleString()} saved
@@ -535,28 +482,25 @@ export default function LivingProposalPage({
 
                 {/* Stats grid */}
                 <div className="grid grid-cols-3 gap-4 mb-6">
-                  <StatCard icon={Clock} label="Timeline" value={`${totals.timeline_weeks} weeks`} dark={dark} />
-                  <StatCard icon={Users} label="Team Size" value={`${totals.team_size} people`} dark={dark} />
-                  <StatCard icon={Code2} label="Dev Hours" value={`${totals.dev_hours.toLocaleString()} hrs`} dark={dark} />
+                  <StatCard icon={Clock} label="Timeline" value={`${totals.timeline_weeks} weeks`} />
+                  <StatCard icon={Users} label="Team Size" value={`${totals.team_size} people`} />
+                  <StatCard icon={Code2} label="Dev Hours" value={`${totals.dev_hours.toLocaleString()} hrs`} />
                 </div>
 
                 {/* Cost breakdown chart */}
                 <div>
-                  <p className={`text-xs font-medium uppercase tracking-wide mb-3 ${d("text-gray-500", "text-slate-400")}`}>
+                  <p className="text-xs font-medium uppercase tracking-wide mb-3 text-gray-500 dark:text-slate-400">
                     Cost Breakdown
                   </p>
-                  <CostBreakdownChart totals={totals} dark={dark} />
+                  <CostBreakdownChart totals={totals} />
                 </div>
               </CardContent>
             </Card>
 
             {/* Live Prototype */}
-            <Card className={`shadow-sm transition-colors duration-200 ${d(
-              "border-gray-200 bg-white",
-              "border-slate-700 bg-[#1e293b]"
-            )}`}>
+            <Card className="shadow-sm transition-colors duration-200 border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b]">
               <CardContent className="flex flex-col items-center py-6 px-5">
-                <p className={`text-xs font-medium uppercase tracking-wide mb-4 ${d("text-gray-500", "text-slate-400")}`}>
+                <p className="text-xs font-medium uppercase tracking-wide mb-4 text-gray-500 dark:text-slate-400">
                   Live Prototype
                 </p>
                 <PrototypeRenderer
@@ -565,7 +509,6 @@ export default function LivingProposalPage({
                     ...(data.prototype_config as Record<string, unknown>),
                   }}
                   enabledFeatureIds={enabledFeatureIds}
-                  dark={dark}
                 />
               </CardContent>
             </Card>
@@ -574,22 +517,19 @@ export default function LivingProposalPage({
 
         {/* ── Discussion Thread ──────────────────────── */}
         <div className="mt-8">
-          <Separator className={d("", "bg-slate-700")} />
+          <Separator className="dark:bg-slate-700" />
           <div className="mt-6" />
-          <h3 className={`text-lg font-semibold flex items-center gap-2 mb-4 ${d("text-gray-900", "text-white")}`}>
-            <MessageSquare className={`size-5 ${d("text-gray-600", "text-slate-400")}`} />
+          <h3 className="text-lg font-semibold flex items-center gap-2 mb-4 text-gray-900 dark:text-white">
+            <MessageSquare className="size-5 text-gray-600 dark:text-slate-400" />
             Discussion
           </h3>
 
-          <Card className={`shadow-sm transition-colors duration-200 ${d(
-            "border-gray-200 bg-white",
-            "border-slate-700 bg-[#1e293b]"
-          )}`}>
+          <Card className="shadow-sm transition-colors duration-200 border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b]">
             <CardContent className="p-0">
               <ScrollArea className="h-64">
                 <div className="flex flex-col gap-3 p-4">
                   {discussions.length === 0 && !discussing && (
-                    <p className={`text-center text-sm py-8 ${d("text-gray-400", "text-slate-500")}`}>
+                    <p className="text-center text-sm py-8 text-gray-400 dark:text-slate-500">
                       Ask a question about this proposal...
                     </p>
                   )}
@@ -602,10 +542,7 @@ export default function LivingProposalPage({
                         className={`max-w-[75%] rounded-lg px-4 py-2.5 text-sm leading-relaxed ${
                           msg.sender === "client"
                             ? "bg-blue-600 text-white"
-                            : d(
-                                "bg-gray-100 border border-gray-200 text-gray-800",
-                                "bg-slate-800 border border-slate-700 text-slate-200"
-                              )
+                            : "bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-800 dark:text-slate-200"
                         }`}
                       >
                         {msg.sender === "client"
@@ -616,10 +553,7 @@ export default function LivingProposalPage({
                   ))}
                   {discussing && (
                     <div className="flex justify-start">
-                      <div className={`rounded-lg px-4 py-2.5 text-sm ${d(
-                        "bg-gray-100 border border-gray-200 text-gray-400",
-                        "bg-slate-800 border border-slate-700 text-slate-400"
-                      )}`}>
+                      <div className="rounded-lg px-4 py-2.5 text-sm bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-gray-400 dark:text-slate-400">
                         <Loader2 className="size-4 animate-spin inline mr-1.5" />
                         Thinking...
                       </div>
@@ -629,13 +563,13 @@ export default function LivingProposalPage({
                 </div>
               </ScrollArea>
 
-              <div className={`border-t p-3 ${d("border-gray-200", "border-slate-700")}`}>
+              <div className="border-t p-3 border-gray-200 dark:border-slate-700">
                 <form onSubmit={handleSend} className="flex gap-2">
                   <Input
                     placeholder="Ask a question about this proposal..."
                     value={messageInput}
                     onChange={(e) => setMessageInput(e.target.value)}
-                    className={`flex-1 ${d("", "bg-slate-800 border-slate-600 text-white placeholder:text-slate-500")}`}
+                    className="flex-1 dark:bg-slate-800 dark:border-slate-600 dark:text-white dark:placeholder:text-slate-500"
                     disabled={discussing}
                   />
                   <Button
@@ -663,7 +597,6 @@ export default function LivingProposalPage({
 
 function FeatureRow({
   feature,
-  dark,
   isToggling,
   showImpact,
   impactNote,
@@ -671,7 +604,6 @@ function FeatureRow({
   onToggle,
 }: {
   feature: Feature;
-  dark: boolean;
   isToggling: boolean;
   showImpact: boolean;
   impactNote: string | null;
@@ -679,14 +611,13 @@ function FeatureRow({
   onToggle: (enabled: boolean) => void;
 }) {
   const cost = featureCost(feature);
-  const styles = dark ? PRIORITY_STYLE_DARK : PRIORITY_STYLE;
-  const priorityClass = styles[feature.priority] || styles.could;
+  const priorityClass = PRIORITY_STYLE[feature.priority] || PRIORITY_STYLE.could;
 
   return (
     <div>
       <div className="flex items-center justify-between gap-3 py-1.5">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <span className={`text-sm truncate ${dark ? "text-slate-200" : "text-gray-800"}`}>{feature.name}</span>
+          <span className="text-sm truncate text-gray-800 dark:text-slate-200">{feature.name}</span>
           <Badge
             variant="outline"
             className={`text-[10px] px-1.5 py-0 border shrink-0 ${priorityClass}`}
@@ -695,17 +626,17 @@ function FeatureRow({
           </Badge>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <span className={`text-xs font-mono ${dark ? "text-slate-500" : "text-gray-400"}`}>
+          <span className="text-xs font-mono text-gray-400 dark:text-slate-500">
             ${cost.toLocaleString()}
           </span>
           {feature.locked ? (
-            <Lock className={`size-4 ${dark ? "text-slate-500" : "text-gray-400"}`} />
+            <Lock className="size-4 text-gray-400 dark:text-slate-500" />
           ) : (
             <Switch
               checked={feature.enabled}
               onCheckedChange={(checked) => onToggle(checked)}
               disabled={isToggling}
-              className={`data-[state=checked]:bg-blue-600 ${dark ? "data-[state=unchecked]:bg-slate-700" : ""}`}
+              className="data-[state=checked]:bg-blue-600 dark:data-[state=unchecked]:bg-slate-700"
             />
           )}
         </div>
@@ -724,18 +655,14 @@ function FeatureRow({
             <div
               className={`mt-1.5 mb-1 rounded-md p-3 text-sm leading-relaxed flex items-start gap-2 ${
                 impactIsPositive
-                  ? dark
-                    ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-300"
-                    : "bg-emerald-50 border border-emerald-200 text-emerald-800"
-                  : dark
-                    ? "bg-amber-500/10 border border-amber-500/20 text-amber-300"
-                    : "bg-amber-50 border border-amber-200 text-amber-800"
+                  ? "bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-800 dark:text-emerald-300"
+                  : "bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-300"
               }`}
             >
               {impactIsPositive ? (
-                <CheckCircle2 className={`size-4 mt-0.5 shrink-0 ${dark ? "text-emerald-400" : "text-emerald-600"}`} />
+                <CheckCircle2 className="size-4 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               ) : (
-                <AlertTriangle className={`size-4 mt-0.5 shrink-0 ${dark ? "text-amber-400" : "text-amber-600"}`} />
+                <AlertTriangle className="size-4 mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
               )}
               <span>{impactNote}</span>
             </div>
@@ -780,33 +707,28 @@ function StatCard({
   icon: Icon,
   label,
   value,
-  dark,
 }: {
   icon: typeof Clock;
   label: string;
   value: string;
-  dark: boolean;
 }) {
   return (
-    <div className={`rounded-lg border px-4 py-3 text-center transition-colors duration-200 ${
-      dark
-        ? "border-slate-700 bg-slate-800/50"
-        : "border-gray-200 bg-gray-50"
-    }`}>
-      <Icon className={`size-4 mx-auto mb-1 ${dark ? "text-slate-500" : "text-gray-400"}`} />
-      <p className={`text-xs ${dark ? "text-slate-400" : "text-gray-500"}`}>{label}</p>
-      <p className={`text-sm font-semibold ${dark ? "text-slate-100" : "text-gray-900"}`}>{value}</p>
+    <div className="rounded-lg border px-4 py-3 text-center transition-colors duration-200 border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800/50">
+      <Icon className="size-4 mx-auto mb-1 text-gray-400 dark:text-slate-500" />
+      <p className="text-xs text-gray-500 dark:text-slate-400">{label}</p>
+      <p className="text-sm font-semibold text-gray-900 dark:text-slate-100">{value}</p>
     </div>
   );
 }
 
 function CostBreakdownChart({
   totals,
-  dark,
 }: {
   totals: ProposalData["totals"];
-  dark: boolean;
 }) {
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+
   const chartData = useMemo(
     () => [
       { name: "Frontend", value: totals.cost_breakdown.frontend },
@@ -824,14 +746,14 @@ function CostBreakdownChart({
         <XAxis
           type="number"
           tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}K`}
-          tick={{ fontSize: 11, fill: dark ? "#94a3b8" : "#9ca3af" }}
+          tick={{ fontSize: 11, fill: isDark ? "#94a3b8" : "#9ca3af" }}
           axisLine={false}
           tickLine={false}
         />
         <YAxis
           type="category"
           dataKey="name"
-          tick={{ fontSize: 11, fill: dark ? "#cbd5e1" : "#6b7280" }}
+          tick={{ fontSize: 11, fill: isDark ? "#cbd5e1" : "#6b7280" }}
           width={70}
           axisLine={false}
           tickLine={false}
@@ -841,9 +763,9 @@ function CostBreakdownChart({
           contentStyle={{
             fontSize: 12,
             borderRadius: 8,
-            border: dark ? "1px solid #334155" : "1px solid #e5e7eb",
-            backgroundColor: dark ? "#1e293b" : "#fff",
-            color: dark ? "#e2e8f0" : undefined,
+            border: isDark ? "1px solid #334155" : "1px solid #e5e7eb",
+            backgroundColor: isDark ? "#1e293b" : "#fff",
+            color: isDark ? "#e2e8f0" : undefined,
           }}
         />
         <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={16}>

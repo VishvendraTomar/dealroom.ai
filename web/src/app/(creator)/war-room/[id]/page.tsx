@@ -64,9 +64,9 @@ const AGENT_META: Record<
   analyst: {
     label: "The Analyst",
     icon: Microscope,
-    color: "text-blue-400",
-    textColor: "text-blue-300",
-    bg: "bg-blue-500/10",
+    color: "text-blue-600 dark:text-blue-400",
+    textColor: "text-blue-500 dark:text-blue-300",
+    bg: "bg-blue-100 dark:bg-blue-500/10",
     border: "border-t-blue-500",
     glow: "shadow-[0_0_20px_rgba(59,130,246,0.3)]",
     msgBorder: "border-l-blue-500",
@@ -74,9 +74,9 @@ const AGENT_META: Record<
   architect: {
     label: "The Architect",
     icon: HardHat,
-    color: "text-purple-400",
-    textColor: "text-purple-300",
-    bg: "bg-purple-500/10",
+    color: "text-purple-600 dark:text-purple-400",
+    textColor: "text-purple-500 dark:text-purple-300",
+    bg: "bg-purple-100 dark:bg-purple-500/10",
     border: "border-t-purple-500",
     glow: "shadow-[0_0_20px_rgba(139,92,246,0.3)]",
     msgBorder: "border-l-purple-500",
@@ -84,9 +84,9 @@ const AGENT_META: Record<
   estimator: {
     label: "The Estimator",
     icon: DollarSign,
-    color: "text-amber-400",
-    textColor: "text-amber-300",
-    bg: "bg-amber-500/10",
+    color: "text-amber-600 dark:text-amber-400",
+    textColor: "text-amber-500 dark:text-amber-300",
+    bg: "bg-amber-100 dark:bg-amber-500/10",
     border: "border-t-amber-500",
     glow: "shadow-[0_0_20px_rgba(245,158,11,0.3)]",
     msgBorder: "border-l-amber-500",
@@ -263,10 +263,10 @@ export default function WarRoomPage() {
   );
 
   return (
-    <div className="relative min-h-screen bg-[#0f172a] text-white overflow-hidden">
+    <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
       {/* Grid bg */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-[0.04]"
+        className="pointer-events-none absolute inset-0 opacity-0 dark:opacity-[0.04]"
         style={{
           backgroundImage:
             "linear-gradient(rgba(255,255,255,.3) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.3) 1px, transparent 1px)",
@@ -277,16 +277,16 @@ export default function WarRoomPage() {
       <div className="relative z-10 mx-auto flex h-screen max-w-7xl flex-col gap-4 p-4">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold tracking-tight">War Room</h1>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">War Room</h1>
           <div className="flex items-center gap-2">
             {sseStatus === "reconnecting" && (
-              <Badge className="bg-yellow-500/10 text-yellow-400 border-yellow-500/20 animate-pulse">
+              <Badge className="bg-yellow-100 dark:bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-300 dark:border-yellow-500/20 animate-pulse">
                 <Wifi className="size-3 mr-1" />
                 Reconnecting...
               </Badge>
             )}
             {sseStatus === "failed" && (
-              <Badge className="bg-red-500/10 text-red-400 border-red-500/20">
+              <Badge className="bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-300 dark:border-red-500/20">
                 <WifiOff className="size-3 mr-1" />
                 Connection lost
               </Badge>
@@ -295,7 +295,7 @@ export default function WarRoomPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-6 px-2 text-xs text-red-400 hover:text-white hover:bg-red-500/20"
+                className="h-6 px-2 text-xs text-red-600 dark:text-red-400 hover:text-white hover:bg-red-100 dark:hover:bg-red-500/20"
                 onClick={() => {
                   sseErrorCount.current = 0;
                   sseHadSuccess.current = false;
@@ -308,7 +308,7 @@ export default function WarRoomPage() {
                 Retry
               </Button>
             )}
-            <Badge variant="outline" className="border-slate-600 text-slate-400">
+            <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400">
               Session {sessionId.slice(0, 8)}...
             </Badge>
           </div>
@@ -334,7 +334,7 @@ export default function WarRoomPage() {
                     transition={{ delay: idx * 0.1 }}
                   >
                     <Card
-                      className={`bg-[#1e293b] border-t-2 ${meta.border} border-slate-700 transition-shadow duration-300 ${
+                      className={`bg-white dark:bg-[#1e293b] border-t-2 ${meta.border} border-slate-200 dark:border-slate-700 transition-shadow duration-300 ${
                         isActive ? meta.glow : ""
                       }`}
                     >
@@ -343,22 +343,22 @@ export default function WarRoomPage() {
                           <Icon className={`size-5 ${meta.color}`} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-200 truncate">
+                          <p className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
                             {meta.label}
                           </p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-slate-400 dark:text-slate-500">
                             {status === "speaking" ? (
-                              <span className="flex items-center gap-1 text-green-400">
-                                <span className="inline-block size-1.5 rounded-full bg-green-400 animate-pulse" />
+                              <span className="flex items-center gap-1 text-green-600 dark:text-green-400">
+                                <span className="inline-block size-1.5 rounded-full bg-green-600 dark:bg-green-400 animate-pulse" />
                                 Speaking
                               </span>
                             ) : status === "thinking" ? (
-                              <span className="flex items-center gap-1 text-blue-400">
+                              <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
                                 <Loader2 className="size-3 animate-spin" />
                                 Thinking
                               </span>
                             ) : isDone ? (
-                              <span className="flex items-center gap-1 text-emerald-400">
+                              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                                 <CheckCircle2 className="size-3" />
                                 Done
                               </span>
@@ -375,7 +375,7 @@ export default function WarRoomPage() {
             </div>
 
             {/* Debate stream */}
-            <ScrollArea className="h-0 flex-1 rounded-lg border border-slate-700 bg-[#1e293b]/50">
+            <ScrollArea className="h-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-[#1e293b]/50">
               <div className="flex flex-col gap-2 p-4">
                 <AnimatePresence initial={false}>
                   {messages.map((msg) => {
@@ -388,17 +388,17 @@ export default function WarRoomPage() {
                           key={msg.id}
                           initial={{ opacity: 0, x: -10 }}
                           animate={{ opacity: 1, x: 0 }}
-                          className="rounded-md border border-red-500/40 bg-red-500/10 p-3"
+                          className="rounded-md border border-red-400 dark:border-red-500/40 bg-red-100 dark:bg-red-500/10 p-3"
                         >
                           <div className="flex items-start gap-2">
-                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-400" />
+                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 mb-1">
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-red-400">
+                                <span className="text-[10px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
                                   Risk {msg.severity === "high" ? "— High" : msg.severity === "medium" ? "— Medium" : ""}
                                 </span>
                               </div>
-                              <p className="text-xs text-red-200 leading-relaxed">
+                              <p className="text-xs text-red-700 dark:text-red-200 leading-relaxed">
                                 {msg.text}
                               </p>
                             </div>
@@ -413,11 +413,11 @@ export default function WarRoomPage() {
                           key={msg.id}
                           initial={{ opacity: 0, x: -10 }}
                           animate={{ opacity: 1, x: 0 }}
-                          className={`rounded-md border-l-2 ${meta.msgBorder} bg-emerald-500/5 border border-emerald-500/20 p-3`}
+                          className={`rounded-md border-l-2 ${meta.msgBorder} bg-emerald-100 dark:bg-emerald-500/5 border border-emerald-300 dark:border-emerald-500/20 p-3`}
                         >
                           <div className="flex items-center gap-2">
-                            <CheckCircle2 className="size-3.5 text-emerald-400" />
-                            <span className="text-xs font-medium text-emerald-400">
+                            <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                               {meta.label} — {msg.text}
                             </span>
                           </div>
@@ -431,7 +431,7 @@ export default function WarRoomPage() {
                           key={msg.id}
                           initial={{ opacity: 0, x: -10 }}
                           animate={{ opacity: 1, x: 0 }}
-                          className={`rounded-md border-l-2 ${meta.msgBorder} bg-[#1e293b] p-3`}
+                          className={`rounded-md border-l-2 ${meta.msgBorder} bg-white dark:bg-[#1e293b] p-3`}
                         >
                           <div className="flex items-center gap-2">
                             <Icon className={`size-3.5 shrink-0 ${meta.color}`} />
@@ -440,8 +440,8 @@ export default function WarRoomPage() {
                             </span>
                           </div>
                           <div className="mt-1.5 flex items-center gap-2">
-                            <Loader2 className="size-3 animate-spin text-slate-400" />
-                            <p className="text-xs text-slate-400 italic">
+                            <Loader2 className="size-3 animate-spin text-slate-500 dark:text-slate-400" />
+                            <p className="text-xs text-slate-500 dark:text-slate-400 italic">
                               {msg.text}
                             </p>
                           </div>
@@ -455,7 +455,7 @@ export default function WarRoomPage() {
                         key={msg.id}
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className={`rounded-md border-l-2 ${meta.msgBorder} bg-[#1e293b] p-3`}
+                        className={`rounded-md border-l-2 ${meta.msgBorder} bg-white dark:bg-[#1e293b] p-3`}
                       >
                         <div className="flex items-center gap-2 mb-1.5">
                           <Icon className={`size-3.5 shrink-0 ${meta.color}`} />
@@ -463,7 +463,7 @@ export default function WarRoomPage() {
                             {meta.label}
                           </span>
                         </div>
-                        <p className="whitespace-pre-wrap text-xs text-slate-300 leading-relaxed pl-5.5">
+                        <p className="whitespace-pre-wrap text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-5.5">
                           {msg.text}
                         </p>
                       </motion.div>
@@ -483,7 +483,7 @@ export default function WarRoomPage() {
                     key={i.value}
                     variant="outline"
                     size="sm"
-                    className="border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white hover:border-slate-500 transition-colors"
+                    className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 transition-colors"
                     onClick={() => sendIntervention(i.value)}
                     disabled={phaseComplete}
                   >
@@ -498,7 +498,7 @@ export default function WarRoomPage() {
                     initial={{ opacity: 0, x: 10 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0 }}
-                    className="flex items-center gap-1 text-xs text-emerald-400"
+                    className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400"
                   >
                     <CheckCircle2 className="size-3" />
                     Intervention sent
@@ -510,9 +510,9 @@ export default function WarRoomPage() {
 
           {/* ── Right sidebar: Confidence ─────────────── */}
           <div className="flex w-64 shrink-0 flex-col gap-4">
-            <Card className="bg-[#1e293b] border-slate-700">
+            <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700">
               <CardContent className="flex flex-col gap-4 py-4 px-4">
-                <p className="text-sm font-semibold text-slate-200">
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                   Confidence Scores
                 </p>
                 {(
@@ -526,14 +526,14 @@ export default function WarRoomPage() {
                 ).map(([label, val]) => (
                   <div key={label} className="flex flex-col gap-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-slate-400">{label}</span>
-                      <span className="text-xs font-mono text-slate-300">
+                      <span className="text-xs text-slate-500 dark:text-slate-400">{label}</span>
+                      <span className="text-xs font-mono text-slate-600 dark:text-slate-300">
                         {scorePercent(val)}%
                       </span>
                     </div>
                     <Progress
                       value={scorePercent(val)}
-                      className={`h-2 bg-slate-700 ${scoreColorClass(val)}`}
+                      className={`h-2 bg-slate-200 dark:bg-slate-700 ${scoreColorClass(val)}`}
                     />
                   </div>
                 ))}
@@ -559,7 +559,7 @@ export default function WarRoomPage() {
                   <Button
                     variant="outline"
                     onClick={() => router.push(`/proposals/${sessionId}/analytics`)}
-                    className="w-full border-slate-600 text-slate-300 hover:bg-slate-700 hover:text-white"
+                    className="w-full border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white"
                     size="sm"
                   >
                     <BarChart3 className="size-3.5" />
