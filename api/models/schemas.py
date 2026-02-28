@@ -140,7 +140,8 @@ class InterventionRequest(BaseModel):
 
 
 class AskBackResponse(BaseModel):
-    answer: str
+    question_id: str
+    answer: str | dict | None = None
 
 
 class ToggleRequest(BaseModel):
