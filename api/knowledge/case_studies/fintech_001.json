@@ -1,0 +1,32 @@
+{
+  "id": "fintech_001",
+  "title": "PCI-DSS Compliant Digital Banking & Mobile Check Deposit Platform",
+  "domain": "fintech",
+  "summary": "Developed a full-featured digital banking platform with account management, payments, loan applications, mobile check deposit, and real-time fraud detection.",
+  "challenges": [
+    "PCI-DSS Level 1 compliance for payment processing",
+    "Integration with legacy core banking systems",
+    "Real-time fraud detection and prevention",
+    "Mobile check deposit with OCR verification",
+    "24/7 availability with 99.99% uptime SLA"
+  ],
+  "solutions": [
+    "Microservices architecture with isolated payment processing domain",
+    "Custom middleware layer for core banking integration",
+    "ML-based fraud detection pipeline",
+    "React Native app with native camera modules for check scanning",
+    "Multi-region deployment with automated failover"
+  ],
+  "key_features": [
+    "PCI-DSS Level 1 compliant payment processing",
+    "Mobile check deposit with OCR verification",
+    "ML-based real-time fraud detection and prevention",
+    "Core banking system integration middleware",
+    "Multi-region deployment with 99.99% uptime SLA",
+    "Loan application workflow with automated underwriting"
+  ],
+  "tech_stack": ["React Native", "Node.js", "PostgreSQL", "AWS", "Redis", "Stripe", "Plaid"],
+  "timeline_weeks": 32,
+  "budget_range": "250k-350k",
+  "team_size": 10
+}

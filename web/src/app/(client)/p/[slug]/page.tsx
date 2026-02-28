@@ -57,6 +57,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/components/ThemeProvider";
 import { apiFetch } from "@/lib/api";
 import { ShareDialog } from "@/components/ShareDialog";
+import { BudgetScenarios } from "@/components/living-proposal/BudgetScenarios";
 
 // ─── Analytics Tracker ──────────────────────────────────
 
@@ -152,77 +153,12 @@ function useAnalyticsTracker(slug: string, wsSendSectionView?: (section: string)
   return { observeSection };
 }
 
-// ─── Mock Data ──────────────────────────────────────────
-
-const MOCK_DATA: ProposalData = {
-  client_name: "HealthFirst Inc.",
-  slug: "demo",
-  strategy_key: "balanced",
-  strategy: {
-    name: "Balanced",
-    total_cost: 198000,
-    timeline_weeks: 16,
-    team_size: 8,
-  },
-  feature_tree: [
-    {
-      module_id: "MOD-001",
-      module_name: "User Management",
-      features: [
-        { feature_id: "FEAT-001", name: "User Registration", priority: "must", hours_frontend: 24, hours_backend: 32, enabled: true, locked: true, impact_if_removed: "", impact_if_added: "" },
-        { feature_id: "FEAT-002", name: "Social Login (Google/Apple)", priority: "should", hours_frontend: 16, hours_backend: 20, enabled: true, locked: false, impact_if_removed: "Removing social login increases signup friction by ~35%. Users must create new credentials.", impact_if_added: "Social login reduces signup time from 2min to 10sec, improving conversion by 35%." },
-        { feature_id: "FEAT-003", name: "Profile Management", priority: "should", hours_frontend: 20, hours_backend: 16, enabled: true, locked: false, impact_if_removed: "Users cannot update their profile info, leading to higher support tickets.", impact_if_added: "Self-service profile updates reduce support load by 25%." },
-      ],
-    },
-    {
-      module_id: "MOD-002",
-      module_name: "Booking System",
-      features: [
-        { feature_id: "FEAT-004", name: "Service Booking Flow", priority: "must", hours_frontend: 40, hours_backend: 48, enabled: true, locked: true, impact_if_removed: "", impact_if_added: "" },
-        { feature_id: "FEAT-005", name: "Calendar Integration", priority: "should", hours_frontend: 24, hours_backend: 20, enabled: true, locked: false, impact_if_removed: "Without calendar sync, double-bookings increase by 40% and manual scheduling is required.", impact_if_added: "Calendar integration eliminates double-bookings and saves 3hrs/week per provider." },
-        { feature_id: "FEAT-006", name: "Waitlist & Auto-fill", priority: "could", hours_frontend: 16, hours_backend: 24, enabled: false, locked: false, impact_if_removed: "Cancelled slots go unfilled, reducing revenue utilization by ~15%.", impact_if_added: "Auto-fill cancelled slots increases revenue utilization by 15%." },
-      ],
-    },
-    {
-      module_id: "MOD-003",
-      module_name: "Payments",
-      features: [
-        { feature_id: "FEAT-007", name: "Stripe Integration", priority: "must", hours_frontend: 20, hours_backend: 32, enabled: true, locked: true, impact_if_removed: "", impact_if_added: "" },
-        { feature_id: "FEAT-008", name: "BNPL (Buy Now Pay Later)", priority: "could", hours_frontend: 16, hours_backend: 24, enabled: false, locked: false, impact_if_removed: "No installment option may reduce conversion for higher-priced services by 20%.", impact_if_added: "BNPL increases average order value by 20% and broadens customer base." },
-      ],
-    },
-    {
-      module_id: "MOD-004",
-      module_name: "Discovery & Search",
-      features: [
-        { feature_id: "FEAT-009", name: "Search & Filters", priority: "must", hours_frontend: 24, hours_backend: 20, enabled: true, locked: true, impact_if_removed: "", impact_if_added: "" },
-        { feature_id: "FEAT-010", name: "Map View", priority: "should", hours_frontend: 32, hours_backend: 16, enabled: true, locked: false, impact_if_removed: "Removing Map View means users search by name only. 40% prefer location-based discovery.", impact_if_added: "Map View enables location-based discovery, preferred by 40% of users." },
-      ],
-    },
-  ],
-  totals: {
-    total_cost: 198000,
-    timeline_weeks: 16,
-    team_size: 8,
-    dev_hours: 1240,
-    cost_breakdown: { frontend: 52800, backend: 63000, qa: 23160, pm: 20844, buffer: 15980 },
-  },
-  prototype_config: {},
-  prototype_screens: [
-    { id: "splash", template: "splash_screen", feature_id: null },
-    { id: "screen-FEAT-001", template: "login_screen", feature_id: "FEAT-001", enabled: true },
-    { id: "screen-FEAT-004", template: "booking_flow", feature_id: "FEAT-004", enabled: true },
-    { id: "screen-FEAT-007", template: "payment_screen", feature_id: "FEAT-007", enabled: true },
-    { id: "screen-FEAT-009", template: "search_filter_list", feature_id: "FEAT-009", enabled: true },
-  ],
-  confidence_scores: { requirements: 0.85, tech_stack: 0.8, estimates: 0.7, timeline: 0.65, overall: 0.75 },
-  discussions: [],
-};
-
 // ─── Helpers ────────────────────────────────────────────
 
+const DEV_RATE = 20; // $20/hr for both FE and BE
+
 function featureCost(f: Feature): number {
-  return f.hours_frontend * 80 + f.hours_backend * 90;
+  return (f.hours_frontend + f.hours_backend) * DEV_RATE;
 }
 
 function moduleCost(mod: Module): number {
@@ -242,7 +178,7 @@ const PRIORITY_STYLE: Record<string, string> = {
   wont: "bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-200 dark:border-red-500/30",
 };
 
-const BREAKDOWN_COLORS = ["#3b82f6", "#6366f1", "#f59e0b", "#8b5cf6", "#94a3b8"];
+const BREAKDOWN_COLORS = ["#3b82f6", "#6366f1", "#f59e0b", "#8b5cf6", "#10b981", "#f97316", "#94a3b8"];
 
 // ─── Component ──────────────────────────────────────────
 
@@ -252,6 +188,7 @@ export default function LivingProposalPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = use(params);
+
   const {
     proposal,
     loading,
@@ -265,6 +202,9 @@ export default function LivingProposalPage({
     sendMessage,
     discussing,
     sendSectionView,
+    applyScenario,
+    applyingScenario,
+    appliedScenarioIdx,
   } = useLiveProposal(slug);
 
   const [messageInput, setMessageInput] = useState("");
@@ -277,7 +217,7 @@ export default function LivingProposalPage({
     discussionEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [discussions]);
 
-  const data = error ? MOCK_DATA : proposal;
+  const data = proposal;
   const originalCost = data?.strategy?.total_cost ?? 0;
 
   // Compute enabled feature IDs for prototype sync
@@ -315,17 +255,26 @@ export default function LivingProposalPage({
     );
   }
 
-  if (!data) {
+  if (error || !data) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-white dark:bg-[#0f172a]">
-        <p className="text-gray-500 dark:text-slate-400">Proposal not found.</p>
+        <div className="flex flex-col items-center gap-3 text-center px-6">
+          <p className="text-lg font-semibold text-gray-700 dark:text-slate-300">
+            {error ? "Could not load proposal" : "Proposal not found"}
+          </p>
+          <p className="text-sm text-gray-500 dark:text-slate-400 max-w-md">
+            {error
+              ? "The proposal hasn't been generated yet. Complete the War Room analysis, select a strategy, and generate the Living Proposal first."
+              : "This proposal link may be invalid or expired."}
+          </p>
+        </div>
       </div>
     );
   }
 
   const totals = data.totals ?? {
     total_cost: 0, timeline_weeks: 0, team_size: 0, dev_hours: 0,
-    cost_breakdown: { frontend: 0, backend: 0, qa: 0, pm: 0, buffer: 0 },
+    cost_breakdown: { development: 0, qa: 0, ba: 0, tech_lead: 0, deployment: 0, documentation: 0, uat: 0, devops: 0, buffer: 0 },
   };
   const savings = originalCost - totals.total_cost;
 
@@ -341,12 +290,7 @@ export default function LivingProposalPage({
         }}
       />
 
-      {/* Demo mode banner */}
-      {error && (
-        <div className="border-b px-4 py-2 text-center text-sm bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-700 dark:text-amber-400">
-          Using demo data — backend unavailable
-        </div>
-      )}
+      {/* Status banner placeholder */}
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {/* Header */}
@@ -531,6 +475,17 @@ export default function LivingProposalPage({
             </Card>
           </div>
         </div>
+
+        {/* ── Budget Scenarios ─────────────────────── */}
+        {data.budget_scenarios && data.budget_scenarios.length > 0 && (
+          <BudgetScenarios
+            scenarios={data.budget_scenarios}
+            currentCost={totals.total_cost}
+            onApply={applyScenario}
+            applying={applyingScenario}
+            appliedIndex={appliedScenarioIdx}
+          />
+        )}
 
         {/* ── Discussion Thread ──────────────────────── */}
         <div className="mt-8">
@@ -757,17 +712,19 @@ function CostBreakdownChart({
 
   const chartData = useMemo(
     () => [
-      { name: "Frontend", value: totals.cost_breakdown.frontend },
-      { name: "Backend", value: totals.cost_breakdown.backend },
+      { name: "Development", value: totals.cost_breakdown.development },
       { name: "QA", value: totals.cost_breakdown.qa },
-      { name: "PM", value: totals.cost_breakdown.pm },
+      { name: "BA", value: totals.cost_breakdown.ba },
+      { name: "Tech Lead", value: totals.cost_breakdown.tech_lead },
+      { name: "Deployment", value: (totals.cost_breakdown.deployment ?? 0) + (totals.cost_breakdown.documentation ?? 0) + (totals.cost_breakdown.devops ?? 0) },
+      { name: "UAT", value: totals.cost_breakdown.uat },
       { name: "Buffer", value: totals.cost_breakdown.buffer },
     ],
     [totals]
   );
 
   return (
-    <ResponsiveContainer width="100%" height={160}>
+    <ResponsiveContainer width="100%" height={210}>
       <BarChart data={chartData} layout="vertical">
         <XAxis
           type="number"

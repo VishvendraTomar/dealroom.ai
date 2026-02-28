@@ -1,0 +1,32 @@
+{
+  "id": "saas_001",
+  "title": "Offline-First Project Management Platform with Gantt Scheduling",
+  "domain": "saas",
+  "summary": "Developed a specialized project management platform featuring Gantt scheduling with critical path calculation, resource allocation, budget tracking, and offline-first field reporting.",
+  "challenges": [
+    "Complex Gantt chart with drag-and-drop dependencies",
+    "Offline-first mobile app for field workers",
+    "Real-time collaboration with conflict resolution",
+    "Integration with accounting systems (QuickBooks, Sage)",
+    "Multi-tenant architecture with data isolation"
+  ],
+  "solutions": [
+    "Custom Gantt engine with critical path calculation",
+    "PouchDB/CouchDB sync for offline-first architecture",
+    "CRDT-based collaboration for conflict-free editing",
+    "Standardized integration layer with OAuth2 connectors",
+    "Row-level security with tenant isolation in PostgreSQL"
+  ],
+  "key_features": [
+    "Drag-and-drop Gantt chart with critical path calculation",
+    "Offline-first mobile app with background sync",
+    "CRDT-based real-time collaboration (conflict-free)",
+    "QuickBooks and Sage accounting integrations",
+    "Multi-tenant architecture with row-level data isolation",
+    "Field reporting with photo capture and GPS tagging"
+  ],
+  "tech_stack": ["React", "Node.js", "PostgreSQL", "AWS", "CouchDB", "WebSocket"],
+  "timeline_weeks": 28,
+  "budget_range": "180k-220k",
+  "team_size": 7
+}

@@ -19,6 +19,15 @@ import {
   Wifi,
   WifiOff,
   RotateCcw,
+  Skull,
+  Swords,
+  Shield,
+  Trophy,
+  GitBranch,
+  ChevronDown,
+  ChevronRight,
+  MessageSquareWarning,
+  ShieldCheck,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,15 +38,21 @@ import { apiFetch } from "@/lib/api";
 import { createSSEConnection } from "@/lib/sse";
 
 // ─── Types ──────────────────────────────────────────────
-type AgentName = "analyst" | "architect" | "estimator";
+type AgentName = "analyst" | "architect" | "estimator" | "devils_advocate";
 type AgentStatus = "idle" | "thinking" | "speaking" | "done";
 
 interface AgentMessage {
   id: number;
   agent: AgentName;
-  type: "thinking" | "insight" | "flag" | "done";
+  type: "thinking" | "insight" | "flag" | "done" | "challenge" | "rebuttal" | "resolved" | "objection" | "counter_argument";
   text: string;
   severity?: string;
+  from?: string;
+  to?: string;
+  action?: string;
+  area?: string;
+  score?: number;
+  recommendation?: string;
 }
 
 interface ConfidenceScores {
@@ -46,6 +61,18 @@ interface ConfidenceScores {
   estimates: number;
   timeline: number;
   overall: number;
+}
+
+interface WinProbability {
+  score: number;
+  factors: Record<string, number>;
+}
+
+interface EvolutionStep {
+  phase: string;
+  agent: string;
+  key_changes: { field: string; value: string; reason: string; change?: string }[];
+  agents?: string[];
 }
 
 const AGENT_META: Record<
@@ -91,9 +118,19 @@ const AGENT_META: Record<
     glow: "shadow-[0_0_20px_rgba(245,158,11,0.3)]",
     msgBorder: "border-l-amber-500",
   },
+  devils_advocate: {
+    label: "Devil's Advocate",
+    icon: Skull,
+    color: "text-red-400",
+    textColor: "text-red-300",
+    bg: "bg-red-500/10",
+    border: "border-t-red-500",
+    glow: "shadow-[0_0_20px_rgba(239,68,68,0.3)]",
+    msgBorder: "border-l-red-500",
+  },
 };
 
-const AGENTS_ORDER: AgentName[] = ["analyst", "architect", "estimator"];
+const AGENTS_ORDER: AgentName[] = ["analyst", "architect", "estimator", "devils_advocate"];
 
 const INTERVENTIONS = [
   { label: "Optimize MVP", value: "Focus on MVP features only, defer nice-to-haves to Phase 2", icon: Target },
@@ -122,20 +159,25 @@ export default function WarRoomPage() {
     analyst: "idle",
     architect: "idle",
     estimator: "idle",
+    devils_advocate: "idle",
   });
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [confidence, setConfidence] = useState<ConfidenceScores>({
     requirements: 0, tech_stack: 0, estimates: 0, timeline: 0, overall: 0,
   });
+  const [winProbability, setWinProbability] = useState<WinProbability | null>(null);
+  const [evolutionTrail, setEvolutionTrail] = useState<EvolutionStep[]>([]);
+  const [showEvolution, setShowEvolution] = useState(false);
   const [phaseComplete, setPhaseComplete] = useState(false);
   const [started, setStarted] = useState(false);
   const [interventionSent, setInterventionSent] = useState<string | null>(null);
   const [sseStatus, setSseStatus] = useState<"connected" | "reconnecting" | "failed">("connected");
   const sseErrorCount = useRef(0);
   const sseHadSuccess = useRef(false);
+  const isTerminal = useRef(false);
+  const esRef = useRef<EventSource | null>(null);
   const msgCounter = useRef(0);
   const streamEndRef = useRef<HTMLDivElement>(null);
-  // Track ALL seen messages to prevent duplicates (key = "type:agent:text")
   const seenMessages = useRef(new Set<string>());
 
   // Auto-scroll
@@ -157,14 +199,16 @@ export default function WarRoomPage() {
         const eventName = evt.event as string;
         const agent = evt.agent as AgentName | undefined;
 
-        // Mark SSE as healthy on any successful event
+        // Skip processing if we already received a terminal event
+        if (isTerminal.current && (eventName === "phase_complete" || eventName === "error")) {
+          es.close();
+          return;
+        }
+
         sseErrorCount.current = 0;
         sseHadSuccess.current = true;
         setSseStatus("connected");
 
-        console.log(`[WarRoom] ${eventName}`, evt);
-
-        // Helper: only add a message if we haven't seen this exact content before
         const addMessage = (msg: Omit<AgentMessage, "id">) => {
           const key = `${msg.type}:${msg.agent}:${msg.text}`;
           if (seenMessages.current.has(key)) return;
@@ -176,7 +220,6 @@ export default function WarRoomPage() {
           setAgentStatuses((prev) => ({ ...prev, [agent]: "thinking" }));
           addMessage({ agent, type: "thinking", text: evt.status as string });
         } else if (eventName === "agent_stream" && agent) {
-          // Update agent status to speaking, but don't show raw JSON in the UI
           setAgentStatuses((prev) =>
             prev[agent] === "thinking" ? { ...prev, [agent]: "speaking" } : prev
           );
@@ -194,7 +237,6 @@ export default function WarRoomPage() {
           }
         } else if (eventName === "agent_done" && agent) {
           setAgentStatuses((prev) => ({ ...prev, [agent]: "done" }));
-          // Remove the "thinking" placeholder and add a done marker
           const doneKey = `done:${agent}:${evt.status as string}`;
           if (!seenMessages.current.has(doneKey)) {
             seenMessages.current.add(doneKey);
@@ -208,13 +250,68 @@ export default function WarRoomPage() {
               ];
             });
           }
+        // ── Innovation: Debate events ───────────────────
+        } else if (eventName === "agent_challenge") {
+          const from = evt.from as AgentName;
+          const to = evt.to as AgentName;
+          addMessage({
+            agent: from,
+            type: "challenge",
+            text: evt.message as string,
+            from: evt.from as string,
+            to: evt.to as string,
+          });
+        } else if (eventName === "agent_rebuttal") {
+          const from = evt.from as AgentName;
+          addMessage({
+            agent: from,
+            type: "rebuttal",
+            text: evt.message as string,
+            from: evt.from as string,
+            to: evt.to as string,
+            action: evt.action as string,
+          });
+        } else if (eventName === "debate_resolved") {
+          addMessage({
+            agent: "analyst", // neutral
+            type: "resolved",
+            text: `${evt.topic}: ${evt.resolution}`,
+            action: evt.action as string,
+          });
+        // ── Innovation: Devil's Advocate events ─────────
+        } else if (eventName === "objection") {
+          addMessage({
+            agent: "devils_advocate",
+            type: "objection",
+            text: evt.question as string,
+            area: evt.area as string,
+            score: evt.vulnerability_score as number,
+          });
+        } else if (eventName === "counter_argument") {
+          addMessage({
+            agent: "devils_advocate",
+            type: "counter_argument",
+            text: evt.response as string,
+            area: evt.area as string,
+            recommendation: evt.recommendation as string,
+          });
+        // ── Innovation: Win Probability ─────────────────
+        } else if (eventName === "win_probability") {
+          setWinProbability({
+            score: evt.score as number,
+            factors: evt.factors as Record<string, number>,
+          });
+        // ── Innovation: Evolution Trail ─────────────────
+        } else if (eventName === "evolution_trail") {
+          setEvolutionTrail(evt.trail as EvolutionStep[]);
         } else if (eventName === "confidence_update") {
-          const scores = evt.scores as ConfidenceScores;
-          setConfidence(scores);
+          setConfidence(evt.scores as ConfidenceScores);
         } else if (eventName === "phase_complete") {
+          isTerminal.current = true;
           setPhaseComplete(true);
           es.close();
         } else if (eventName === "error") {
+          isTerminal.current = true;
           addMessage({
             agent: "analyst",
             type: "flag",
@@ -225,10 +322,16 @@ export default function WarRoomPage() {
         }
       },
       () => {
+        // If we already received a terminal event, close cleanly — no error
+        if (isTerminal.current) {
+          es.close();
+          return;
+        }
+
         sseErrorCount.current++;
         console.warn(`[WarRoom] SSE error #${sseErrorCount.current}`);
 
-        // If all 3 agents are done, the stream closed because analysis
+        // If all agents are done, the stream closed because analysis
         // finished — treat as phase_complete, not a connection failure.
         setAgentStatuses((prev) => {
           const allDone =
@@ -252,15 +355,17 @@ export default function WarRoomPage() {
           es.close();
         } else {
           setSseStatus("reconnecting");
-          // EventSource auto-reconnects, so we just update the UI
         }
       }
     );
+    esRef.current = es;
 
-    return () => es.close();
+    return () => {
+      es.close();
+      esRef.current = null;
+    };
   }, [sessionId, started]);
 
-  // Auto-start on mount
   useEffect(() => {
     startAnalysis();
   }, [startAnalysis]);
@@ -276,6 +381,223 @@ export default function WarRoomPage() {
     },
     [sessionId]
   );
+
+  // ─── Message renderer ─────────────────────────────────
+  function renderMessage(msg: AgentMessage) {
+    const meta = AGENT_META[msg.agent] || AGENT_META.analyst;
+    const Icon = meta.icon;
+
+    // ── Challenge message (orange) ──
+    if (msg.type === "challenge") {
+      const fromMeta = AGENT_META[(msg.from as AgentName) || msg.agent];
+      const toMeta = AGENT_META[(msg.to as AgentName) || "analyst"];
+      return (
+        <motion.div
+          key={msg.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="rounded-md border border-orange-500/40 bg-orange-500/10 p-3"
+        >
+          <div className="flex items-center gap-2 mb-1.5">
+            <Swords className="size-3.5 text-orange-400" />
+            <Badge className="bg-orange-500/20 text-orange-400 border-orange-500/30 text-[10px] px-1.5 py-0">
+              CHALLENGE
+            </Badge>
+            <span className="text-[10px] text-slate-400">
+              {fromMeta.label} &rarr; {toMeta.label}
+            </span>
+          </div>
+          <p className="text-xs text-orange-200 leading-relaxed pl-5.5">{msg.text}</p>
+        </motion.div>
+      );
+    }
+
+    // ── Rebuttal message (blue/green depending on action) ──
+    if (msg.type === "rebuttal") {
+      const isConcede = msg.action === "concede";
+      const borderColor = isConcede ? "border-emerald-500/40" : "border-blue-500/40";
+      const bgColor = isConcede ? "bg-emerald-500/10" : "bg-blue-500/10";
+      const textColor = isConcede ? "text-emerald-200" : "text-blue-200";
+      const badgeColor = isConcede ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" : "bg-blue-500/20 text-blue-400 border-blue-500/30";
+      const fromMeta = AGENT_META[(msg.from as AgentName) || msg.agent];
+      return (
+        <motion.div
+          key={msg.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className={`rounded-md border ${borderColor} ${bgColor} p-3`}
+        >
+          <div className="flex items-center gap-2 mb-1.5">
+            <Shield className={`size-3.5 ${isConcede ? "text-emerald-400" : "text-blue-400"}`} />
+            <Badge className={`${badgeColor} text-[10px] px-1.5 py-0`}>
+              {isConcede ? "CONCEDE" : "REBUTTAL"}
+            </Badge>
+            <span className="text-[10px] text-slate-400">{fromMeta.label}</span>
+          </div>
+          <p className={`text-xs ${textColor} leading-relaxed pl-5.5`}>{msg.text}</p>
+        </motion.div>
+      );
+    }
+
+    // ── Debate resolved ──
+    if (msg.type === "resolved") {
+      return (
+        <motion.div
+          key={msg.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="size-3.5 text-emerald-400" />
+            <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0">
+              RESOLVED
+            </Badge>
+          </div>
+          <p className="text-xs text-emerald-300 leading-relaxed mt-1.5 pl-5.5">{msg.text}</p>
+        </motion.div>
+      );
+    }
+
+    // ── Devil's Advocate: Objection ──
+    if (msg.type === "objection") {
+      return (
+        <motion.div
+          key={msg.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="rounded-md border border-red-500/40 bg-red-500/10 p-3"
+        >
+          <div className="flex items-center gap-2 mb-1.5">
+            <MessageSquareWarning className="size-3.5 text-red-400" />
+            <Badge className="bg-red-500/20 text-red-400 border-red-500/30 text-[10px] px-1.5 py-0">
+              OBJECTION
+            </Badge>
+            {msg.area && (
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-red-500/30 text-red-300 uppercase">
+                {msg.area}
+              </Badge>
+            )}
+            {msg.score !== undefined && (
+              <span className="text-[10px] text-red-400 ml-auto">
+                Vulnerability: {msg.score}/10
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-red-200 leading-relaxed pl-5.5 italic">&ldquo;{msg.text}&rdquo;</p>
+        </motion.div>
+      );
+    }
+
+    // ── Devil's Advocate: Counter-argument ──
+    if (msg.type === "counter_argument") {
+      return (
+        <motion.div
+          key={msg.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 ml-4"
+        >
+          <div className="flex items-center gap-2 mb-1.5">
+            <ShieldCheck className="size-3.5 text-emerald-400" />
+            <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0">
+              COUNTER-ARGUMENT
+            </Badge>
+          </div>
+          <p className="text-xs text-emerald-200 leading-relaxed pl-5.5">{msg.text}</p>
+          {msg.recommendation && (
+            <p className="text-[10px] text-slate-400 mt-1.5 pl-5.5">
+              Prepare: {msg.recommendation}
+            </p>
+          )}
+        </motion.div>
+      );
+    }
+
+    // ── Risk flag ──
+    if (msg.type === "flag") {
+      return (
+        <motion.div
+          key={msg.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className="rounded-md border border-red-500/40 bg-red-500/10 p-3"
+        >
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-400" />
+            <div className="min-w-0 flex-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-red-400">
+                Risk {msg.severity === "high" ? "— High" : msg.severity === "medium" ? "— Medium" : ""}
+              </span>
+              <p className="text-xs text-red-200 leading-relaxed mt-0.5">{msg.text}</p>
+            </div>
+          </div>
+        </motion.div>
+      );
+    }
+
+    // ── Done marker ──
+    if (msg.type === "done") {
+      return (
+        <motion.div
+          key={msg.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className={`rounded-md border-l-2 ${meta.msgBorder} bg-emerald-500/5 border border-emerald-500/20 p-3`}
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="size-3.5 text-emerald-400" />
+            <span className="text-xs font-medium text-emerald-400">
+              {meta.label} — {msg.text}
+            </span>
+          </div>
+        </motion.div>
+      );
+    }
+
+    // ── Thinking ──
+    if (msg.type === "thinking") {
+      return (
+        <motion.div
+          key={msg.id}
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className={`rounded-md border-l-2 ${meta.msgBorder} bg-[#1e293b] p-3`}
+        >
+          <div className="flex items-center gap-2">
+            <Icon className={`size-3.5 shrink-0 ${meta.color}`} />
+            <span className={`text-[10px] font-semibold uppercase tracking-wider ${meta.textColor}`}>
+              {meta.label}
+            </span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2">
+            <Loader2 className="size-3 animate-spin text-slate-400" />
+            <p className="text-xs text-slate-400 italic">{msg.text}</p>
+          </div>
+        </motion.div>
+      );
+    }
+
+    // ── Insight (default) ──
+    return (
+      <motion.div
+        key={msg.id}
+        initial={{ opacity: 0, x: -10 }}
+        animate={{ opacity: 1, x: 0 }}
+        className={`rounded-md border-l-2 ${meta.msgBorder} bg-[#1e293b] p-3`}
+      >
+        <div className="flex items-center gap-2 mb-1.5">
+          <Icon className={`size-3.5 shrink-0 ${meta.color}`} />
+          <span className={`text-[10px] font-semibold uppercase tracking-wider ${meta.textColor}`}>
+            {meta.label}
+          </span>
+        </div>
+        <p className="whitespace-pre-wrap text-xs text-slate-300 leading-relaxed pl-5.5">
+          {msg.text}
+        </p>
+      </motion.div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
@@ -301,27 +623,31 @@ export default function WarRoomPage() {
               </Badge>
             )}
             {sseStatus === "failed" && (
-              <Badge className="bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-300 dark:border-red-500/20">
-                <WifiOff className="size-3 mr-1" />
-                Connection lost
-              </Badge>
-            )}
-            {sseStatus === "failed" && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-xs text-red-600 dark:text-red-400 hover:text-white hover:bg-red-100 dark:hover:bg-red-500/20"
-                onClick={() => {
-                  sseErrorCount.current = 0;
-                  sseHadSuccess.current = false;
-                  setSseStatus("connected");
-                  setStarted(false);
-                  setTimeout(() => startAnalysis(), 0);
-                }}
-              >
-                <RotateCcw className="size-3 mr-1" />
-                Retry
-              </Button>
+              <>
+                <Badge className="bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-300 dark:border-red-500/20">
+                  <WifiOff className="size-3 mr-1" />
+                  Connection lost
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2 text-xs text-red-600 dark:text-red-400 hover:text-white hover:bg-red-100 dark:hover:bg-red-500/20"
+                  onClick={() => {
+                    sseErrorCount.current = 0;
+                    sseHadSuccess.current = false;
+                    isTerminal.current = false;
+                    if (esRef.current) esRef.current.close();
+                    setSseStatus("connected");
+                    setStarted(false);
+                    seenMessages.current.clear();
+                    setTimeout(() => startAnalysis(), 0);
+                  }}
+                >
+                  <RotateCcw className="size-3 mr-1" />
+                  Retry
+                </Button>
+              </>
+
             )}
             <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400">
               Session {sessionId.slice(0, 8)}...
@@ -329,12 +655,12 @@ export default function WarRoomPage() {
           </div>
         </div>
 
-        {/* Main layout: left (agents + stream) + right (confidence) */}
+        {/* Main layout */}
         <div className="flex flex-1 gap-4 min-h-0">
           {/* ── Left column ──────────────────────────── */}
           <div className="flex flex-1 flex-col gap-4 min-h-0">
-            {/* Agent cards */}
-            <div className="grid grid-cols-3 gap-3">
+            {/* Agent cards — now 4 agents */}
+            <div className="grid grid-cols-4 gap-3">
               {AGENTS_ORDER.map((name, idx) => {
                 const meta = AGENT_META[name];
                 const status = agentStatuses[name];
@@ -393,97 +719,7 @@ export default function WarRoomPage() {
             <ScrollArea className="h-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/50 dark:bg-[#1e293b]/50">
               <div className="flex flex-col gap-2 p-4">
                 <AnimatePresence initial={false}>
-                  {messages.map((msg) => {
-                    const meta = AGENT_META[msg.agent];
-                    const Icon = meta.icon;
-
-                    if (msg.type === "flag") {
-                      return (
-                        <motion.div
-                          key={msg.id}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          className="rounded-md border border-red-400 dark:border-red-500/40 bg-red-100 dark:bg-red-500/10 p-3"
-                        >
-                          <div className="flex items-start gap-2">
-                            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 mb-1">
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-red-600 dark:text-red-400">
-                                  Risk {msg.severity === "high" ? "— High" : msg.severity === "medium" ? "— Medium" : ""}
-                                </span>
-                              </div>
-                              <p className="text-xs text-red-700 dark:text-red-200 leading-relaxed">
-                                {msg.text}
-                              </p>
-                            </div>
-                          </div>
-                        </motion.div>
-                      );
-                    }
-
-                    if (msg.type === "done") {
-                      return (
-                        <motion.div
-                          key={msg.id}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          className={`rounded-md border-l-2 ${meta.msgBorder} bg-emerald-100 dark:bg-emerald-500/5 border border-emerald-300 dark:border-emerald-500/20 p-3`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                              {meta.label} — {msg.text}
-                            </span>
-                          </div>
-                        </motion.div>
-                      );
-                    }
-
-                    if (msg.type === "thinking") {
-                      return (
-                        <motion.div
-                          key={msg.id}
-                          initial={{ opacity: 0, x: -10 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          className={`rounded-md border-l-2 ${meta.msgBorder} bg-white dark:bg-[#1e293b] p-3`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <Icon className={`size-3.5 shrink-0 ${meta.color}`} />
-                            <span className={`text-[10px] font-semibold uppercase tracking-wider ${meta.textColor}`}>
-                              {meta.label}
-                            </span>
-                          </div>
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <Loader2 className="size-3 animate-spin text-slate-500 dark:text-slate-400" />
-                            <p className="text-xs text-slate-500 dark:text-slate-400 italic">
-                              {msg.text}
-                            </p>
-                          </div>
-                        </motion.div>
-                      );
-                    }
-
-                    // insight
-                    return (
-                      <motion.div
-                        key={msg.id}
-                        initial={{ opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        className={`rounded-md border-l-2 ${meta.msgBorder} bg-white dark:bg-[#1e293b] p-3`}
-                      >
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <Icon className={`size-3.5 shrink-0 ${meta.color}`} />
-                          <span className={`text-[10px] font-semibold uppercase tracking-wider ${meta.textColor}`}>
-                            {meta.label}
-                          </span>
-                        </div>
-                        <p className="whitespace-pre-wrap text-xs text-slate-600 dark:text-slate-300 leading-relaxed pl-5.5">
-                          {msg.text}
-                        </p>
-                      </motion.div>
-                    );
-                  })}
+                  {messages.map((msg) => renderMessage(msg))}
                 </AnimatePresence>
                 <div ref={streamEndRef} />
               </div>
@@ -523,8 +759,48 @@ export default function WarRoomPage() {
             </div>
           </div>
 
-          {/* ── Right sidebar: Confidence ─────────────── */}
-          <div className="flex w-64 shrink-0 flex-col gap-4">
+          {/* ── Right sidebar ──────────────────────────── */}
+          <div className="flex w-72 shrink-0 flex-col gap-4">
+            {/* Win Probability */}
+            <AnimatePresence>
+              {winProbability && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                >
+                  <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 overflow-hidden">
+                    <div className="bg-gradient-to-r from-emerald-500/20 to-blue-500/20 px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <Trophy className="size-4 text-amber-400" />
+                        <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Win Probability</span>
+                      </div>
+                      <motion.p
+                        className="text-3xl font-bold text-slate-900 dark:text-white mt-1"
+                        initial={{ scale: 0.5 }}
+                        animate={{ scale: 1 }}
+                        transition={{ type: "spring", stiffness: 200 }}
+                      >
+                        {Math.round(winProbability.score * 100)}%
+                      </motion.p>
+                    </div>
+                    <CardContent className="py-3 px-4">
+                      <div className="flex flex-col gap-1.5">
+                        {Object.entries(winProbability.factors).map(([key, val]) => (
+                          <div key={key} className="flex items-center justify-between">
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 capitalize">{key.replace(/_/g, " ")}</span>
+                            <span className={`text-[10px] font-mono ${val >= 0.7 ? "text-emerald-600 dark:text-emerald-400" : val >= 0.5 ? "text-yellow-600 dark:text-yellow-400" : "text-red-600 dark:text-red-400"}`}>
+                              {Math.round(val * 100)}%
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Confidence Scores */}
             <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700">
               <CardContent className="flex flex-col gap-4 py-4 px-4">
                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -554,6 +830,55 @@ export default function WarRoomPage() {
                 ))}
               </CardContent>
             </Card>
+
+            {/* Evolution Trail */}
+            {evolutionTrail.length > 0 && (
+              <Card className="bg-[#1e293b] border-slate-700">
+                <CardContent className="py-3 px-4">
+                  <button
+                    onClick={() => setShowEvolution(!showEvolution)}
+                    className="flex items-center gap-2 w-full text-left"
+                  >
+                    <GitBranch className="size-4 text-cyan-400" />
+                    <span className="text-sm font-semibold text-slate-200 flex-1">Evolution Trail</span>
+                    {showEvolution ? <ChevronDown className="size-4 text-slate-400" /> : <ChevronRight className="size-4 text-slate-400" />}
+                  </button>
+                  <AnimatePresence>
+                    {showEvolution && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        className="overflow-hidden"
+                      >
+                        <div className="mt-3 flex flex-col gap-0 relative max-h-64 overflow-y-auto pr-1">
+                          <div className="absolute left-[7px] top-2 bottom-2 w-px bg-slate-600" />
+                          {evolutionTrail.map((step, i) => {
+                            const agentName = step.agent as AgentName;
+                            const meta = AGENT_META[agentName] || AGENT_META.analyst;
+                            return (
+                              <div key={i} className="flex gap-3 relative py-2">
+                                <div className={`size-3.5 rounded-full border-2 ${meta.border.replace("border-t-", "border-")} bg-[#0f172a] z-10 mt-0.5 shrink-0`} />
+                                <div className="min-w-0">
+                                  <p className={`text-[10px] font-semibold uppercase tracking-wider ${meta.textColor}`}>
+                                    {step.phase === "debate" ? "Debate" : meta.label || step.phase}
+                                  </p>
+                                  {step.key_changes.map((ch, j) => (
+                                    <p key={j} className="text-[10px] text-slate-400 truncate">
+                                      {ch.field}: {ch.value || ch.change}
+                                    </p>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Phase complete CTA */}
             <AnimatePresence>

@@ -1,0 +1,32 @@
+{
+  "id": "healthcare_001",
+  "title": "HIPAA-Compliant Patient Scheduling & Telehealth Platform",
+  "domain": "healthcare",
+  "summary": "Built a HIPAA-compliant patient portal enabling appointment management, medical records access, and secure provider communication across a multi-facility healthcare network.",
+  "challenges": [
+    "Integration with EHR systems via HL7 FHIR",
+    "Real-time appointment sync across multiple facilities",
+    "HIPAA certification requirements with strict audit logging",
+    "Legacy data migration from paper records and older systems",
+    "Multi-language support for diverse patient populations"
+  ],
+  "solutions": [
+    "HL7 FHIR API integration layer for EHR connectivity",
+    "Event-driven architecture for real-time sync",
+    "Security-first design with end-to-end encryption and comprehensive audit logging",
+    "Phased data migration with validation checkpoints",
+    "React Native app with i18n support for 5 languages"
+  ],
+  "key_features": [
+    "HL7 FHIR-based EHR integration for records and scheduling",
+    "Real-time appointment sync across 10+ facility locations",
+    "HIPAA-compliant messaging with end-to-end encryption",
+    "Automated audit logging and compliance reporting",
+    "Multi-language patient interface (5 languages)",
+    "Phased data migration tooling with validation checkpoints"
+  ],
+  "tech_stack": ["React Native", "Node.js", "PostgreSQL", "AWS", "Redis", "HL7 FHIR"],
+  "timeline_weeks": 24,
+  "budget_range": "150k-200k",
+  "team_size": 8
+}

@@ -57,7 +57,26 @@ class AnalysisState(Base):
     risks = Column(JSON, default=list)
     confidence_scores = Column(JSON, default=dict)
     prototype_config = Column(JSON, default=dict)
+    case_studies = Column(JSON, default=list)
+    feature_estimates = Column(JSON, default=list)
     agent_messages = Column(JSON, default=list)
+
+
+class CaseStudy(Base):
+    __tablename__ = "case_studies"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    domain = Column(String, nullable=False, index=True)
+    title = Column(String, nullable=False)
+    summary = Column(Text, default="")
+    challenges = Column(JSON, default=list)
+    solutions = Column(JSON, default=list)
+    key_features = Column(JSON, default=list)
+    tech_stack = Column(JSON, default=list)
+    timeline_weeks = Column(Integer, nullable=True)
+    budget_range = Column(String, nullable=True)
+    team_size = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=utcnow)
 
 
 class AnalyticsEvent(Base):

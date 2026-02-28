@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 import json
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR
-from services.agents._llm import call_llm_streaming
+from services.agents._llm import call_llm_streaming, extract_json
+from services.knowledge_loader import get_knowledge_summary_for_architect
 
 
 def _load_prompt() -> str:
@@ -17,6 +20,10 @@ async def run_architect(
     """Run The Architect agent. Yields SSE-compatible event dicts."""
 
     system_prompt = _load_prompt()
+
+    # Inject knowledge base context into system prompt
+    knowledge_context = get_knowledge_summary_for_architect()
+    system_prompt += f"\n\n{knowledge_context}"
 
     user_content = (
         f"RFP Summary:\n{analyst_result.get('summary', '')}\n\n"
@@ -58,41 +65,112 @@ def _build_insights(parsed: dict) -> list[str]:
 
     tech = parsed.get("tech_stack", {})
     if tech:
-        parts = []
-        for key in ["frontend", "backend", "database", "infrastructure"]:
-            val = tech.get(key, "")
-            if val and key != "reasoning":
-                parts.append(val)
-        if parts:
-            insights.append(f"Tech stack: {' · '.join(parts)}")
+        fe = tech.get("frontend", "")
+        be = tech.get("backend", "")
+        db = tech.get("database", "")
+        infra = tech.get("infrastructure", "")
+        stack_parts = [p for p in [fe, be, db, infra] if p]
+        if stack_parts:
+            insights.append(f"Tech stack selected: {' · '.join(stack_parts)}")
         reasoning = tech.get("reasoning", "")
         if reasoning:
-            insights.append(f"Rationale: {reasoning[:200]}")
+            insights.append(f"Architecture rationale: {reasoning[:300]}")
 
     modules = parsed.get("modules", [])
     if modules:
         total_features = sum(len(m.get("features", [])) for m in modules)
-        module_names = [m.get("name", "") for m in modules[:6]]
-        insights.append(f"Designed {len(modules)} modules with {total_features} features")
+        locked = sum(
+            sum(1 for f in m.get("features", []) if f.get("locked"))
+            for m in modules
+        )
+        toggleable = total_features - locked
+        insights.append(
+            f"Designed {len(modules)} modules with {total_features} features "
+            f"({locked} core locked, {toggleable} toggleable by client)"
+        )
+        module_names = [m.get("name", "") for m in modules]
         if module_names:
-            insights.append(f"Modules: {', '.join(module_names)}")
+            insights.append(f"Module architecture: {', '.join(module_names)}")
 
     proto = parsed.get("prototype_mapping", [])
     if proto:
         screens = list({p.get("screen_template", "") for p in proto if p.get("screen_template")})
-        insights.append(f"Mapped {len(proto)} prototype screens: {', '.join(s.replace('_', ' ').title() for s in screens[:6])}")
+        insights.append(
+            f"Mapped {len(proto)} prototype screens for interactive preview: "
+            f"{', '.join(s.replace('_', ' ').title() for s in screens[:8])}"
+        )
 
     notes = parsed.get("architecture_notes", "")
     if notes:
-        insights.append(notes[:250])
+        insights.append(notes[:350])
 
     return insights
 
 
+async def challenge_analyst(analyst_result: dict, architect_result: dict) -> dict | None:
+    """Review analyst's risk flags and challenge any that seem over-rated."""
+    from config import PROMPTS_DIR
+    from services.agents._llm import call_llm
+
+    risks = analyst_result.get("risks", [])
+    high_risks = [r for r in risks if r.get("severity") in ("high", "critical")]
+    if not high_risks:
+        return None  # Nothing to challenge
+
+    debate_prompt = (PROMPTS_DIR / "debate.txt").read_text()
+    debate_prompt = debate_prompt.replace("{role}", "The Architect (solution-oriented, optimistic)")
+    debate_prompt = debate_prompt.replace("{challenging_or_responding}", "challenging")
+    debate_prompt = debate_prompt.replace("{other_agent}", "The Analyst")
+
+    user_content = (
+        f"The Analyst flagged these HIGH risks:\n{json.dumps(high_risks, indent=2)}\n\n"
+        f"Your proposed tech stack: {json.dumps(architect_result.get('tech_stack', {}), indent=2)}\n"
+        f"Your modules: {[m.get('name') for m in architect_result.get('modules', [])]}\n\n"
+        f"Challenge the risk you most disagree with. Propose a concrete technical mitigation."
+    )
+
+    try:
+        response = await call_llm(debate_prompt, user_content)
+        result = _extract_json(response)
+        result["from"] = "architect"
+        result["to"] = "analyst"
+        return result
+    except Exception:
+        return None
+
+
+async def respond_to_challenge(challenge: dict, architect_result: dict) -> dict:
+    """Respond to a challenge from the Estimator about scope feasibility."""
+    from config import PROMPTS_DIR
+    from services.agents._llm import call_llm
+
+    debate_prompt = (PROMPTS_DIR / "debate.txt").read_text()
+    debate_prompt = debate_prompt.replace("{role}", "The Architect (solution-oriented)")
+    debate_prompt = debate_prompt.replace("{challenging_or_responding}", "responding to")
+    debate_prompt = debate_prompt.replace("{other_agent}", "The Estimator")
+
+    user_content = (
+        f"Challenge from The Estimator:\n"
+        f"\"{challenge.get('message', '')}\"\n\n"
+        f"Target: {challenge.get('target_point', '')}\n\n"
+        f"Your architecture context:\n"
+        f"Modules: {json.dumps([m.get('name') for m in architect_result.get('modules', [])])}\n"
+        f"Tech stack: {json.dumps(architect_result.get('tech_stack', {}), indent=2)}\n"
+    )
+
+    try:
+        response = await call_llm(debate_prompt, user_content)
+        return _extract_json(response)
+    except Exception:
+        return {
+            "action": "concede",
+            "target_point": challenge.get("target_point", ""),
+            "message": "Valid point. We can phase this module into a later release to fit the budget.",
+            "resolution": "Module moved to Phase 2 to reduce initial scope.",
+            "confidence_delta": -0.03,
+        }
+
+
 def _extract_json(text: str) -> dict:
-    text = text.strip()
-    if text.startswith("```"):
-        lines = text.split("\n")
-        lines = [l for l in lines if not l.strip().startswith("```")]
-        text = "\n".join(lines)
-    return json.loads(text)
+    """Extract JSON from LLM response — delegates to robust extract_json."""
+    return extract_json(text)

@@ -10,7 +10,7 @@
       ],
       "suitable_for_hours": [0, 500],
       "dev_hours_per_day": 24,
-      "blended_rate": 76.5
+      "blended_rate": 20.0
     },
     "medium": {
       "size": 6,
@@ -23,7 +23,7 @@
       ],
       "suitable_for_hours": [500, 1500],
       "dev_hours_per_day": 48,
-      "blended_rate": 80.0
+      "blended_rate": 20.0
     },
     "large": {
       "size": 10,
@@ -38,7 +38,7 @@
       ],
       "suitable_for_hours": [1500, 99999],
       "dev_hours_per_day": 76,
-      "blended_rate": 82.5
+      "blended_rate": 21.05
     }
   },
   "support_hours_per_day": {

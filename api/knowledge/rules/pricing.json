@@ -1,28 +1,53 @@
 {
   "hourly_rates": {
-    "frontend": 80,
-    "backend": 90,
-    "fullstack": 85,
-    "ui_ux": 70,
-    "qa": 60,
-    "ba": 65,
-    "tech_lead": 100,
-    "project_manager": 75
+    "frontend": 20,
+    "backend": 20,
+    "fullstack": 35,
+    "ui_ux": 20,
+    "qa": 20,
+    "ba": 18,
+    "tech_lead": 40,
+    "project_manager": 20
   },
   "blended_rate_by_team_size": {
-    "small": 76.5,
-    "medium": 80.0,
-    "large": 82.5
+    "small": 20.0,
+    "medium": 20.0,
+    "large": 21.05
   },
   "overhead_percentages": {
-    "qa": 0.20,
-    "pm": 0.15,
+    "qa": 0.25,
+    "pm": 0.20,
     "buffer": 0.10
   },
+  "support_roles": {
+    "qa": {
+      "hours_per_day": {"conservative": 4, "balanced": 4, "aggressive": 8},
+      "rate_key": "qa"
+    },
+    "ba": {
+      "hours_per_day": 4,
+      "rate_key": "ba"
+    },
+    "tech_lead": {
+      "hours_per_day": 4,
+      "rate_key": "tech_lead"
+    }
+  },
+  "fixed_efforts": {
+    "deployment_hours": 80,
+    "deployment_hours_complex": 160,
+    "documentation_hours": 40,
+    "uat_duration_days": 10,
+    "uat_team_ratio": 0.5
+  },
+  "devops_fixed_cost": {
+    "web": 80,
+    "mobile": 60
+  },
   "cost_formula_ADDITIVE": {
-    "description": "Overheads are ADDITIVE, not multiplicative",
-    "formula": "overhead_hours = dev_hours * (qa + pm + buffer). total_hours = dev_hours + overhead_hours. total_cost = total_hours * blended_rate",
-    "example": "100 dev hours at medium team: overhead = 100 * 0.45 = 45h. Total = 145h * $80 = $11,600"
+    "description": "Role-based timeline model: support roles work part-time over project duration",
+    "formula": "dev_cost = dev_hours * $20. QA = timeline_days * 4h/day * $20. BA = timeline_days * 4h/day * $18. TL = timeline_days * 4h/day * $40. Deployment = 80h * $20. Docs = 40h * $20. UAT = 50% team * 10d * 8h * $20. DevOps = $80 fixed. Buffer = 10% of subtotal.",
+    "example": "1000 dev hours, medium team (48h/day -> 21d): Dev=$20,000 + QA=$1,680 + BA=$1,512 + TL=$3,360 + Deploy=$1,600 + Docs=$800 + UAT=$4,800 + DevOps=$80 + Buffer=$3,383 = $37,215"
   },
   "currency": "USD"
 }

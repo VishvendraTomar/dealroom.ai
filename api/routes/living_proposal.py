@@ -4,9 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from models.database import AnalyticsEvent, Discussion, Proposal, get_db
-from models.schemas import DiscussionRequest, ToggleRequest, TrackEventRequest
+from models.schemas import ApplyScenarioRequest, DiscussionRequest, ToggleRequest, TrackEventRequest
 from routes.websocket import broadcast_to_team
-from services.dependency_engine import toggle_feature as dep_toggle_feature, calculate_totals
+from services.dependency_engine import toggle_feature as dep_toggle_feature, calculate_totals, build_prototype_screens
 from services.discussion_ai import respond_to_question
 
 router = APIRouter()
@@ -21,7 +21,10 @@ def _resolve_proposal(proposal, require_lpd=True):
 
 
 @router.get("/api/p/{slug}")
-async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
+async def get_proposal(
+    slug: str,
+    db: AsyncSession = Depends(get_db),
+):
     """Get full Living Proposal data."""
     stmt = select(Proposal).where(Proposal.slug == slug)
     row = await db.execute(stmt)
@@ -54,6 +57,7 @@ async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
     await db.commit()
 
     lpd = proposal.living_proposal_data
+
     return {
         "client_name": proposal.client_name or "Client",
         "slug": proposal.slug,
@@ -65,6 +69,9 @@ async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
         "prototype_config": lpd.get("prototype_config", {}),
         "prototype_screens": lpd.get("prototype_screens", []),
         "confidence_scores": lpd.get("confidence_scores", {}),
+        "win_probability": lpd.get("win_probability", {}),
+        "devils_advocate": lpd.get("devils_advocate", {}),
+        "budget_scenarios": lpd.get("budget_scenarios", []),
         "discussions": discussions,
     }
 
@@ -99,6 +106,10 @@ async def toggle_feature(
     new_cost = result["totals"].get("total_cost", 0)
 
     # Find feature name and impact note
+    from services.knowledge_loader import get_pricing
+    pricing_data = get_pricing()
+    dev_rate = pricing_data["hourly_rates"]["backend"]  # $20/hr
+
     impact_note = ""
     feature_name = body.feature_id
     feature_cost = 0
@@ -106,11 +117,9 @@ async def toggle_feature(
         for feat in mod.get("features", []):
             if feat.get("feature_id") == body.feature_id:
                 feature_name = feat.get("name", body.feature_id)
-                hours = feat.get("hours_frontend", 0) + feat.get("hours_backend", 0)
-                feature_cost = int(
-                    feat.get("hours_frontend", 0) * 80
-                    + feat.get("hours_backend", 0) * 90
-                )
+                fe_hours = feat.get("hours_frontend", 0)
+                be_hours = feat.get("hours_backend", 0)
+                feature_cost = int((fe_hours + be_hours) * dev_rate)
                 if body.enabled:
                     impact_note = feat.get("impact_if_added", "")
                 else:
@@ -148,6 +157,60 @@ async def toggle_feature(
         "feature_tree": result["feature_tree"],
         "impact_note": impact_note,
         "prototype_screens": result.get("prototype_screens", []),
+    }
+
+
+@router.post("/api/p/{slug}/apply-scenario")
+async def apply_scenario(
+    slug: str,
+    body: ApplyScenarioRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Apply a budget scenario by disabling the specified features."""
+    stmt = select(Proposal).where(Proposal.slug == slug)
+    row = await db.execute(stmt)
+    proposal = row.scalar_one_or_none()
+    _resolve_proposal(proposal)
+
+    lpd = proposal.living_proposal_data
+    feature_tree = lpd.get("feature_tree", [])
+    disabled_ids = set(body.disabled_feature_ids)
+
+    applied_count = 0
+    for mod in feature_tree:
+        for feat in mod.get("features", []):
+            if feat.get("feature_id") in disabled_ids and not feat.get("locked", False):
+                feat["enabled"] = False
+                applied_count += 1
+
+    # Recalculate totals and prototype screens
+    strategy = lpd.get("strategy", {})
+    totals = calculate_totals(feature_tree, strategy)
+    prototype_screens = build_prototype_screens(feature_tree)
+
+    lpd["feature_tree"] = feature_tree
+    lpd["totals"] = totals
+    lpd["prototype_screens"] = prototype_screens
+    proposal.living_proposal_data = lpd
+    flag_modified(proposal, "living_proposal_data")
+
+    # Log analytics event
+    db.add(AnalyticsEvent(
+        proposal_id=proposal.id,
+        event_type="scenario_applied",
+        event_data={
+            "disabled_feature_ids": body.disabled_feature_ids,
+            "applied_count": applied_count,
+            "new_total": totals.get("total_cost", 0),
+        },
+    ))
+    await db.commit()
+
+    return {
+        "totals": totals,
+        "feature_tree": feature_tree,
+        "prototype_screens": prototype_screens,
+        "applied_count": applied_count,
     }
 
 
@@ -213,7 +276,7 @@ async def track_event(
         raise HTTPException(status_code=404, detail="Proposal not found")
 
     # Whitelist allowed event types from frontend
-    allowed = {"section_view", "page_exit", "prototype_interaction"}
+    allowed = {"section_view", "page_exit", "prototype_interaction", "scenario_applied"}
     if body.event_type not in allowed:
         raise HTTPException(status_code=400, detail=f"Unknown event type: {body.event_type}")
 

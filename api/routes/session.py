@@ -49,8 +49,21 @@ async def stream_analysis(session_id: str, request: Request):
 
     async def event_generator():
         sent = resume_from
-        max_empty_ticks = 600  # 60 seconds timeout
+        max_empty_ticks = 3000  # 300 seconds timeout (5 agents + debates)
         empty_ticks = 0
+
+        # Handle reconnect to an already-finished pipeline
+        if resume_from > 0 and not is_running(session_id):
+            events = get_events(session_id)
+            if resume_from >= len(events):
+                # Re-send the terminal event so the client closes cleanly
+                terminal = {"event": "phase_complete", "phase": "war_room"}
+                for e in reversed(events):
+                    if e.get("event") in ("phase_complete", "error"):
+                        terminal = e
+                        break
+                yield {"id": str(sent), "data": json.dumps(terminal)}
+                return
 
         while True:
             events = get_events(session_id)
@@ -67,7 +80,8 @@ async def stream_analysis(session_id: str, request: Request):
 
             # If pipeline is no longer running and we've sent everything, stop
             if not is_running(session_id) and sent >= len(events) and sent > 0:
-                # Ensure client always gets phase_complete before we close
+                # Ensure client always gets phase_complete before we close.
+                # Only send a synthetic terminal if the last event wasn't already terminal.
                 last_evt = events[-1] if events else {}
                 if last_evt.get("event") not in ("phase_complete", "error"):
                     yield {

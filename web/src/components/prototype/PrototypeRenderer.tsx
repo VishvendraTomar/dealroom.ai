@@ -2,16 +2,22 @@
 
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Home, Search, CalendarDays, User } from "lucide-react";
+import { Home, Search, CalendarDays, User, MapPin, MessageCircle } from "lucide-react";
 
 import { useTheme } from "@/components/ThemeProvider";
 import { PhoneFrame } from "./PhoneFrame";
 import { SplashScreen } from "./templates/SplashScreen";
 import { LoginScreen } from "./templates/LoginScreen";
+import { SignUpForm } from "./templates/SignUpForm";
+import { OnboardingSteps } from "./templates/OnboardingSteps";
 import { HomeDashboard } from "./templates/HomeDashboard";
 import { SearchFilterList } from "./templates/SearchFilterList";
+import { MapViewScreen } from "./templates/MapViewScreen";
+import { DetailProfile } from "./templates/DetailProfile";
 import { BookingFlow } from "./templates/BookingFlow";
 import { PaymentScreen } from "./templates/PaymentScreen";
+import { ChatThread } from "./templates/ChatThread";
+import { ProfileEdit } from "./templates/ProfileEdit";
 
 // ─── Types ──────────────────────────────────────────────
 
@@ -34,10 +40,16 @@ export interface PrototypeConfig {
 const TEMPLATE_MAP: Record<string, React.FC<{ title?: string; primaryColor?: string; items?: any[] }>> = {
   splash_screen: SplashScreen,
   login_screen: LoginScreen,
+  signup_form: SignUpForm,
+  onboarding_steps: OnboardingSteps,
   home_dashboard: HomeDashboard,
   search_filter_list: SearchFilterList,
+  map_view: MapViewScreen,
+  detail_profile: DetailProfile,
   booking_flow: BookingFlow,
   payment_screen: PaymentScreen,
+  chat_thread: ChatThread,
+  profile_edit: ProfileEdit,
 };
 
 // Tab config — maps template names to bottom nav tabs
@@ -47,10 +59,11 @@ const TAB_CONFIG: {
   icon: typeof Home;
   templates: string[];
 }[] = [
-  { key: "home", label: "Home", icon: Home, templates: ["home_dashboard", "splash_screen"] },
-  { key: "search", label: "Search", icon: Search, templates: ["search_filter_list"] },
-  { key: "book", label: "Book", icon: CalendarDays, templates: ["booking_flow"] },
-  { key: "profile", label: "Profile", icon: User, templates: ["payment_screen", "login_screen"] },
+  { key: "home", label: "Home", icon: Home, templates: ["home_dashboard", "splash_screen", "onboarding_steps"] },
+  { key: "search", label: "Search", icon: Search, templates: ["search_filter_list", "map_view"] },
+  { key: "book", label: "Book", icon: CalendarDays, templates: ["booking_flow", "detail_profile"] },
+  { key: "chat", label: "Chat", icon: MessageCircle, templates: ["chat_thread"] },
+  { key: "profile", label: "Profile", icon: User, templates: ["profile_edit", "payment_screen", "login_screen", "signup_form"] },
 ];
 
 // Default screens when no config is provided

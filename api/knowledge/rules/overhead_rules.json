@@ -1,28 +1,30 @@
 {
   "overhead_items": [
-    {"name": "QA", "type": "percentage", "of": "dev_hours", "value": 0.20},
-    {"name": "PM", "type": "percentage", "of": "dev_hours_with_qa", "value": 0.15},
-    {"name": "Buffer", "type": "percentage", "of": "dev_hours_with_qa_pm", "value": 0.10},
-    {"name": "Deployment", "type": "fixed_range", "hours_min": 40, "hours_max": 100},
-    {"name": "Documentation", "type": "fixed_range", "hours_min": 0, "hours_max": 40},
-    {"name": "UAT", "type": "percentage", "of": "dev_hours", "value": 0.05},
+    {"name": "QA", "type": "percentage", "of": "dev_hours", "value": 0.25},
+    {"name": "PM", "type": "percentage", "of": "dev_hours_with_qa", "value": 0.20},
+    {"name": "Buffer", "type": "percentage", "of": "subtotal", "value": 0.10},
+    {"name": "Deployment", "type": "fixed_range", "hours_min": 80, "hours_max": 160},
+    {"name": "Documentation", "type": "fixed_range", "hours_min": 40, "hours_max": 40},
+    {"name": "UAT", "type": "timeline_based", "team_ratio": 0.5, "duration_days": 10},
     {"name": "UX_Lead", "type": "percentage", "of": "design_hours", "value": 0.10},
     {"name": "UX_Review", "type": "percentage", "of": "design_hours", "value": 0.20}
   ],
   "application_order": [
     "1. Calculate raw dev_hours (FE + BE + Integration)",
-    "2. Add QA hours = dev_hours * 0.20",
-    "3. dev_hours_with_qa = dev_hours + qa_hours",
-    "4. Add PM hours = dev_hours_with_qa * 0.15",
-    "5. dev_hours_with_qa_pm = dev_hours_with_qa + pm_hours",
-    "6. Add buffer = dev_hours_with_qa_pm * 0.10",
-    "7. Add deployment hours (40-100 based on complexity)",
-    "8. Add UAT hours = dev_hours * 0.05",
-    "9. Final = billable hours"
+    "2. Determine timeline_days = dev_hours / team_dev_hours_per_day",
+    "3. QA cost = timeline_days * 4h/day * $20/hr (part-time over duration)",
+    "4. BA cost = timeline_days * 4h/day * $18/hr (part-time over duration)",
+    "5. TL cost = timeline_days * 4h/day * $40/hr (part-time oversight)",
+    "6. Deployment = 80h * $20 (fixed)",
+    "7. Documentation = 40h * $20 (fixed)",
+    "8. UAT = 50% dev team * 10 days * 8h * $20",
+    "9. DevOps = $80 fixed (web) / $60 fixed (mobile)",
+    "10. Buffer = 10% of subtotal",
+    "11. Total = sum of all above"
   ],
   "simplified_additive": {
-    "description": "For quick estimates: total_overhead_pct = qa + pm + buffer = 0.45",
-    "formula": "total_hours = dev_hours * 1.45 + deployment + uat",
-    "note": "The detailed application_order gives slightly different results due to compounding within overhead itself, but the additive approach prevents the major error of multiplicative stacking"
+    "description": "For quick estimates: total_overhead_pct = qa + pm + buffer = 0.55",
+    "formula": "total_hours = dev_hours * 1.55 + deployment + uat",
+    "note": "The detailed role-based timeline model gives more accurate results. The simplified additive approach is only for quick sanity checks."
   }
 }

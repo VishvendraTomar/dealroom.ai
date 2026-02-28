@@ -27,3 +27,14 @@ class ProposalState(TypedDict, total=False):
     prototype_config: dict
     current_phase: str
     agent_messages: list[dict]
+    # Innovation: Adversarial debate
+    debate_history: list[dict]
+    # Innovation: Devil's Advocate
+    devils_advocate_objections: list[dict]
+    counter_arguments: list[dict]
+    vulnerability_map: dict
+    # Innovation: Win Probability
+    win_probability: float
+    win_probability_factors: dict
+    # Innovation: Evolution Trail
+    evolution_trail: list[dict]

@@ -36,3 +36,7 @@ class StrategySelectRequest(BaseModel):
 class TrackEventRequest(BaseModel):
     event_type: str
     event_data: dict = {}
+
+
+class ApplyScenarioRequest(BaseModel):
+    disabled_feature_ids: list[str]

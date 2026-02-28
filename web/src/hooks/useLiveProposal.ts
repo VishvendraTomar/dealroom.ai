@@ -25,10 +25,14 @@ export interface Module {
 }
 
 export interface CostBreakdown {
-  frontend: number;
-  backend: number;
+  development: number;
   qa: number;
-  pm: number;
+  ba: number;
+  tech_lead: number;
+  deployment: number;
+  documentation: number;
+  uat: number;
+  devops: number;
   buffer: number;
 }
 
@@ -63,6 +67,21 @@ export interface PrototypeScreen {
   props?: Record<string, unknown>;
 }
 
+export interface WinProbability {
+  score: number;
+  factors: Record<string, number>;
+}
+
+export interface BudgetScenario {
+  budget: number;
+  removed_features: string[];
+  removed_feature_names: string[];
+  savings: number;
+  pros: string[];
+  cons: string[];
+  risk_assessment: string;
+}
+
 export interface ProposalData {
   client_name: string;
   slug: string;
@@ -75,6 +94,9 @@ export interface ProposalData {
   prototype_screens: PrototypeScreen[];
   confidence_scores: Record<string, number>;
   discussions: DiscussionMessage[];
+  win_probability?: WinProbability | null;
+  devils_advocate?: Record<string, unknown> | null;
+  budget_scenarios?: BudgetScenario[];
 }
 
 // ─── Hook ───────────────────────────────────────────────
@@ -89,6 +111,8 @@ export function useLiveProposal(slug: string) {
   const [lastToggleEnabled, setLastToggleEnabled] = useState<boolean>(true);
   const [discussions, setDiscussions] = useState<DiscussionMessage[]>([]);
   const [discussing, setDiscussing] = useState(false);
+  const [applyingScenario, setApplyingScenario] = useState(false);
+  const [appliedScenarioIdx, setAppliedScenarioIdx] = useState<number | null>(null);
   const impactTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wsRef = useRef<{ close: () => void; send: (d: Record<string, unknown>) => void } | null>(null);
 
@@ -208,6 +232,41 @@ export function useLiveProposal(slug: string) {
     [slug]
   );
 
+  // Apply budget scenario
+  const applyScenario = useCallback(
+    async (index: number, disabledFeatureIds: string[]) => {
+      setApplyingScenario(true);
+      try {
+        const result = await apiFetch<{
+          totals: Totals;
+          feature_tree: Module[];
+          prototype_screens: PrototypeScreen[];
+          applied_count: number;
+        }>(`/api/p/${slug}/apply-scenario`, {
+          method: "POST",
+          body: JSON.stringify({ disabled_feature_ids: disabledFeatureIds }),
+        });
+
+        setProposal((prev) =>
+          prev
+            ? {
+                ...prev,
+                feature_tree: result.feature_tree,
+                totals: result.totals,
+                prototype_screens: result.prototype_screens ?? prev.prototype_screens,
+              }
+            : prev
+        );
+        setAppliedScenarioIdx(index);
+      } catch (err) {
+        console.error("Apply scenario failed:", err);
+      } finally {
+        setApplyingScenario(false);
+      }
+    },
+    [slug]
+  );
+
   // Clear impact note
   const clearImpactNote = useCallback(() => {
     setLastImpactNote(null);
@@ -236,5 +295,8 @@ export function useLiveProposal(slug: string) {
     sendMessage,
     discussing,
     sendSectionView,
+    applyScenario,
+    applyingScenario,
+    appliedScenarioIdx,
   };
 }
