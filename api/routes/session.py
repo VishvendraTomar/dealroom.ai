@@ -109,9 +109,9 @@ async def get_state(
     db: AsyncSession = Depends(get_db),
 ):
     """Return the current analysis state."""
-    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
+    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id).limit(1)
     row = await db.execute(stmt)
-    state = row.scalar_one_or_none()
+    state = row.scalars().first()
     if not state:
         return {"status": "no_analysis"}
     return {
@@ -143,9 +143,9 @@ async def get_analysis_summary(
         return {"status": "not_analyzed", "proposal_status": proposal.status}
 
     # Get analysis state
-    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
+    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id).limit(1)
     row = await db.execute(stmt)
-    state = row.scalar_one_or_none()
+    state = row.scalars().first()
     if not state:
         return {"status": "no_analysis_state"}
 
