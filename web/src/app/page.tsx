@@ -2,27 +2,27 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { FileText, Brain, Link2, ArrowRight } from "lucide-react";
+import { Briefcase, Brain, Share2, ArrowRight } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const STEPS = [
   {
-    icon: FileText,
+    icon: Briefcase,
     color: "bg-blue-100 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400",
-    title: "Upload RFP",
-    description: "Drop your PDF, DOCX, or Excel file",
+    title: "Create a Deal",
+    description: "Add your client info and gather all your documents",
   },
   {
     icon: Brain,
     color: "bg-purple-100 dark:bg-purple-500/15 text-purple-600 dark:text-purple-400",
     title: "AI War Room",
-    description: "3 agents analyze & strategize live",
+    description: "Watch 3 agents analyze everything",
   },
   {
-    icon: Link2,
+    icon: Share2,
     color: "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-    title: "Living Proposal",
-    description: "Interactive link your client can explore",
+    title: "Share & Track",
+    description: "Send an interactive proposal, track engagement",
   },
 ];
 

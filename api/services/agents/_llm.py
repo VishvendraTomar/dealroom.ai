@@ -106,6 +106,50 @@ def extract_json(text: str) -> dict:
     raise ValueError(f"Could not extract JSON from LLM response: {snippet}")
 
 
+async def call_llm_vision(
+    prompt: str,
+    image_base64: str,
+    mime_type: str = "image/png",
+    model: str = MODEL_MAIN,
+    max_tokens: int = 4096,
+) -> str:
+    """Call GPT-4o with an image (vision). Returns the full response text."""
+    headers = {
+        "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://dealroom.ai",
+        "X-Title": "dealroom.ai",
+    }
+
+    payload = {
+        "model": model,
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_base64}"}},
+                    {"type": "text", "text": prompt},
+                ],
+            }
+        ],
+        "max_tokens": max_tokens,
+        "temperature": 0.2,
+    }
+
+    logger.info("LLM vision call: model=%s max_tokens=%d prompt_len=%d", model, max_tokens, len(prompt))
+
+    timeout = httpx.Timeout(connect=15, read=120, write=15, pool=15)
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        resp = await client.post(
+            f"{OPENROUTER_BASE_URL}/chat/completions",
+            json=payload,
+            headers=headers,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return data["choices"][0]["message"]["content"]
+
+
 async def call_llm(
     system_prompt: str,
     user_content: str,

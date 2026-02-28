@@ -2,20 +2,20 @@
 
 import { useState } from "react";
 import { CreatorNavbar } from "@/components/CreatorNavbar";
-import { UploadDialog } from "@/components/UploadDialog";
+import { NewDealDialog } from "@/components/NewDealDialog";
 
 export default function CreatorLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [uploadOpen, setUploadOpen] = useState(false);
+  const [newDealOpen, setNewDealOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen flex-col">
-      <CreatorNavbar onNewProposal={() => setUploadOpen(true)} />
+      <CreatorNavbar onNewDeal={() => setNewDealOpen(true)} />
       <div className="flex-1">{children}</div>
-      <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />
+      <NewDealDialog open={newDealOpen} onOpenChange={setNewDealOpen} />
     </div>
   );
 }

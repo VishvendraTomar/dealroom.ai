@@ -151,10 +151,26 @@ export interface PrototypeConfig {
   screens?: ScreenConfig[];
   mapping?: { module_id: string; screen_template: string; props?: Record<string, unknown> }[];
   primaryColor?: string;
+  projectName?: string;
+  clientName?: string;
+  industry?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type TemplateComponent = React.FC<{ title?: string; primaryColor?: string; items?: any[]; variant?: "mobile" | "desktop" }>;
+export type TemplateComponent = React.FC<{
+  title?: string;
+  primaryColor?: string;
+  items?: any[];
+  variant?: "mobile" | "desktop";
+  // Domain-specific context (passed from backend)
+  projectName?: string;
+  clientName?: string;
+  industry?: string;
+  appName?: string;
+  appType?: string;
+  customData?: Record<string, any>;
+  [key: string]: any;
+}>;
 
 // ─── Template registry (all 75) ─────────────────────────
 
@@ -517,9 +533,8 @@ export function PrototypeRenderer({
             >
               {ScreenComponent ? (
                 <ScreenComponent
-                  title={activeScreen?.props?.title as string | undefined}
+                  {...(activeScreen?.props as Record<string, unknown>)}
                   primaryColor={primaryColor}
-                  items={activeScreen?.props?.items as unknown[] | undefined}
                   variant={variant}
                 />
               ) : (

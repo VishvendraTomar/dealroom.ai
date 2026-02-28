@@ -9,14 +9,15 @@ import {
   ToggleRight,
   MessageSquare,
   ArrowUpDown,
+  ArrowRight,
   BarChart3,
+  Briefcase,
   ExternalLink,
   Play,
   Share2,
   Layers,
   Clock,
   Trash2,
-  RotateCcw,
   Plus,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -25,8 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api";
 import { ShareDialog } from "@/components/ShareDialog";
-import { UploadZone } from "@/components/UploadZone";
-import { UploadDialog } from "@/components/UploadDialog";
+import { NewDealDialog } from "@/components/NewDealDialog";
 
 // ─── Types ────────────────────────────────────────────────
 
@@ -40,8 +40,11 @@ interface ProposalSummary {
   id: string;
   slug: string;
   client_name: string;
+  project_name: string;
   rfp_filename: string;
   status: string;
+  deal_stage: string | null;
+  source_count: number;
   selected_strategy: string | null;
   total_cost: number | null;
   timeline_weeks: number | null;
@@ -52,38 +55,53 @@ interface ProposalSummary {
 
 // ─── Status config ────────────────────────────────────────
 
-const STATUS_FILTERS = ["all", "draft", "analyzing", "ready", "shared"] as const;
+const STATUS_FILTERS = ["all", "gathering", "analyzing", "ready", "shared"] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 const STATUS_LABELS: Record<string, string> = {
   all: "All",
   draft: "Draft",
-  parsing: "Parsing",
-  parsed: "Parsed",
+  gathering: "Gathering",
   analyzing: "Analyzing",
-  analyzed: "Analyzed",
   ready: "Ready",
   shared: "Shared",
 };
 
-const STATUS_BADGE: Record<string, string> = {
+// Deal-stage badge styles
+const STAGE_BADGE: Record<string, string> = {
+  gathering: "bg-blue-500/15 text-blue-400 border-blue-500/30",
+  analyzing: "bg-amber-500/15 text-amber-400 border-amber-500/30 animate-pulse",
+  ready: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  shared: "bg-purple-500/15 text-purple-400 border-purple-500/30",
+  // Fallbacks for legacy status values
   draft: "bg-slate-500/15 text-slate-400 border-slate-500/30",
   parsing: "bg-blue-500/15 text-blue-400 border-blue-500/30 animate-pulse",
   parsed: "bg-amber-500/15 text-amber-400 border-amber-500/30",
-  analyzing: "bg-blue-500/15 text-blue-400 border-blue-500/30 animate-pulse",
   analyzed: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-  ready: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-  shared: "bg-purple-500/15 text-purple-400 border-purple-500/30",
 };
 
-const STATUS_BORDER: Record<string, string> = {
+const STAGE_BORDER: Record<string, string> = {
+  gathering: "border-l-blue-500",
+  analyzing: "border-l-amber-500",
+  ready: "border-l-emerald-500",
+  shared: "border-l-purple-500",
+  // Fallbacks
   draft: "border-l-slate-400 dark:border-l-slate-500",
   parsing: "border-l-blue-500",
   parsed: "border-l-amber-500",
-  analyzing: "border-l-blue-500",
   analyzed: "border-l-emerald-500",
-  ready: "border-l-emerald-500",
-  shared: "border-l-purple-500",
+};
+
+const STAGE_LABELS: Record<string, string> = {
+  gathering: "Gathering",
+  analyzing: "Analyzing",
+  ready: "Ready",
+  shared: "Shared",
+  // Fallbacks
+  draft: "Draft",
+  parsing: "Parsing",
+  parsed: "Parsed",
+  analyzed: "Analyzed",
 };
 
 const FEATURES = [
@@ -124,8 +142,19 @@ function formatCost(cost: number | null): string {
   return `$${cost}`;
 }
 
-function displayStatus(status: string): string {
-  return STATUS_LABELS[status] || status;
+/** Resolve the display stage for a deal — prefers deal_stage, falls back to status */
+function resolveStage(p: ProposalSummary): string {
+  if (p.deal_stage) return p.deal_stage;
+  // Map legacy statuses to stages
+  if (p.status === "shared") return "shared";
+  if (p.status === "ready") return "ready";
+  if (p.status === "analyzing" || p.status === "analyzed") return "analyzing";
+  return p.status; // draft, parsing, parsed
+}
+
+function displayStage(p: ProposalSummary): string {
+  const stage = resolveStage(p);
+  return STAGE_LABELS[stage] || stage;
 }
 
 // ─── Skeleton card ────────────────────────────────────────
@@ -166,16 +195,8 @@ export default function DashboardPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [shareTarget, setShareTarget] = useState<ProposalSummary | null>(null);
 
-  // Upload dialog state (for add card)
-  const [uploadOpen, setUploadOpen] = useState(false);
-
-  // Inline upload handler
-  const handleInlineUpload = useCallback(
-    (sessionId: string) => {
-      router.push(`/war-room/${sessionId}`);
-    },
-    [router]
-  );
+  // New Deal dialog state (for add card)
+  const [newDealOpen, setNewDealOpen] = useState(false);
 
   // ── Fetch proposals ─────────────────────────────────────
   useEffect(() => {
@@ -185,7 +206,6 @@ export default function DashboardPage() {
       setLoading(true);
       try {
         const params = new URLSearchParams();
-        if (statusFilter !== "all") params.set("status", statusFilter);
         if (search.trim()) params.set("search", search.trim());
         params.set("sort", sortNewest ? "newest" : "oldest");
 
@@ -193,7 +213,12 @@ export default function DashboardPage() {
           `/api/proposals?${params}`
         );
         if (!cancelled) {
-          setProposals(data.proposals);
+          // Client-side filter by deal stage
+          let filtered = data.proposals;
+          if (statusFilter !== "all") {
+            filtered = filtered.filter((p) => resolveStage(p) === statusFilter);
+          }
+          setProposals(filtered);
         }
       } catch {
         if (!cancelled) {
@@ -230,47 +255,26 @@ export default function DashboardPage() {
   }
 
   function getQuickActions(p: ProposalSummary) {
-    switch (p.status) {
-      case "draft":
-        return (
-          <Button
-            size="sm"
-            variant="outline"
-            className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-white"
-            onClick={() => router.push(`/war-room/${p.id}`)}
-          >
-            <Play className="size-3.5 mr-1" /> Continue Analysis
-          </Button>
-        );
-      case "parsed":
+    const stage = resolveStage(p);
+
+    switch (stage) {
+      case "gathering":
         return (
           <Button
             size="sm"
             variant="outline"
             className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-300"
-            onClick={() => router.push(`/war-room/${p.id}`)}
+            onClick={() => router.push(`/deals/${p.id}`)}
           >
-            <Play className="size-3.5 mr-1" /> Start Analysis
+            <ArrowRight className="size-3.5 mr-1" /> Continue
           </Button>
         );
-      case "parsing":
       case "analyzing":
         return (
           <Button
             size="sm"
             variant="outline"
             className="border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 hover:text-amber-700 dark:hover:text-amber-300"
-            onClick={() => router.push(`/war-room/${p.id}`)}
-          >
-            <RotateCcw className="size-3.5 mr-1" /> Retry
-          </Button>
-        );
-      case "analyzed":
-        return (
-          <Button
-            size="sm"
-            variant="outline"
-            className="border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 hover:text-blue-700 dark:hover:text-blue-300"
             onClick={() => router.push(`/war-room/${p.id}`)}
           >
             <Layers className="size-3.5 mr-1" /> War Room
@@ -326,7 +330,17 @@ export default function DashboardPage() {
           </div>
         );
       default:
-        return null;
+        // Legacy: draft/parsed statuses
+        return (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-white"
+            onClick={() => router.push(`/war-room/${p.id}`)}
+          >
+            <Play className="size-3.5 mr-1" /> Continue
+          </Button>
+        );
     }
   }
 
@@ -386,13 +400,18 @@ export default function DashboardPage() {
             Welcome to DealRoom.ai
           </h1>
           <p className="mt-3 text-base text-slate-500 dark:text-slate-400 text-center max-w-md leading-relaxed">
-            Upload an RFP and watch AI turn it into an interactive proposal in
-            minutes
+            Gather all your deal info — RFPs, emails, screenshots — and let AI
+            turn it into an interactive proposal
           </p>
 
-          <div className="w-full max-w-[600px] mt-8">
-            <UploadZone onFileUploaded={handleInlineUpload} inline />
-          </div>
+          <Button
+            onClick={() => setNewDealOpen(true)}
+            className="mt-8 bg-emerald-600 text-white hover:bg-emerald-500 px-6 h-11 text-base gap-2"
+          >
+            <Briefcase className="size-4" />
+            Start a New Deal
+            <ArrowRight className="size-4" />
+          </Button>
 
           {/* Feature highlights */}
           <div className="flex gap-10 mt-12">
@@ -419,9 +438,9 @@ export default function DashboardPage() {
         >
           {/* Header */}
           <div className="mb-8">
-            <h1 className="text-2xl font-bold tracking-tight">Proposals</h1>
+            <h1 className="text-2xl font-bold tracking-tight">Deals</h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {proposals.length} proposal{proposals.length !== 1 ? "s" : ""}
+              {proposals.length} deal{proposals.length !== 1 ? "s" : ""}
             </p>
           </div>
 
@@ -449,7 +468,7 @@ export default function DashboardPage() {
             <div className="relative w-56">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
               <Input
-                placeholder="Search proposals..."
+                placeholder="Search deals..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-8 h-8 text-xs bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700"
@@ -476,7 +495,7 @@ export default function DashboardPage() {
               className="flex flex-col items-center justify-center py-20"
             >
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                No proposals match the current filters
+                No deals match the current filters
               </p>
               <Button
                 variant="outline"
@@ -509,7 +528,7 @@ export default function DashboardPage() {
                 >
                   <Card
                     className={`group relative flex flex-col w-full p-4 border-l-4 ${
-                      STATUS_BORDER[p.status] || STATUS_BORDER.draft
+                      STAGE_BORDER[resolveStage(p)] || STAGE_BORDER.draft
                     } bg-white dark:bg-[#1e293b] border-y-slate-200 border-r-slate-200 dark:border-y-slate-700/60 dark:border-r-slate-700/60 hover:shadow-lg dark:hover:shadow-slate-900/50 transition-shadow`}
                   >
                     {/* Delete button — visible on hover */}
@@ -521,23 +540,36 @@ export default function DashboardPage() {
                       <Trash2 className="size-3.5" />
                     </button>
 
-                    {/* Row 1: Client name + status badge */}
+                    {/* Row 1: Client name + project + status badge */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <h3 className="font-semibold text-sm truncate text-slate-800 dark:text-white">
                           {p.client_name}
                         </h3>
                         <p className="text-xs text-slate-400 dark:text-slate-500 truncate mt-0.5">
-                          {p.rfp_filename}
+                          {p.project_name ? (
+                            <span>{p.project_name}</span>
+                          ) : p.source_count > 0 ? (
+                            <span>{p.source_count} source{p.source_count !== 1 ? "s" : ""}</span>
+                          ) : p.rfp_filename ? (
+                            <span>{p.rfp_filename}</span>
+                          ) : (
+                            <span>No sources</span>
+                          )}
+                          {p.project_name && p.source_count > 0 && (
+                            <span className="ml-1.5 text-slate-300 dark:text-slate-600">
+                              · {p.source_count} source{p.source_count !== 1 ? "s" : ""}
+                            </span>
+                          )}
                         </p>
                       </div>
                       <Badge
                         variant="outline"
                         className={`shrink-0 text-[10px] ${
-                          STATUS_BADGE[p.status] || STATUS_BADGE.draft
+                          STAGE_BADGE[resolveStage(p)] || STAGE_BADGE.draft
                         }`}
                       >
-                        {displayStatus(p.status)}
+                        {displayStage(p)}
                       </Badge>
                     </div>
 
@@ -604,13 +636,13 @@ export default function DashboardPage() {
             >
               <Card
                 className="flex flex-col items-center justify-center w-full border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-emerald-400 dark:hover:border-emerald-500 cursor-pointer bg-transparent hover:bg-emerald-50/50 dark:hover:bg-emerald-500/5 transition-all"
-                onClick={() => setUploadOpen(true)}
+                onClick={() => setNewDealOpen(true)}
               >
                 <div className="rounded-full bg-slate-100 dark:bg-slate-800 p-3">
                   <Plus className="size-6 text-slate-400 dark:text-slate-500" />
                 </div>
                 <p className="text-sm font-medium text-slate-400 dark:text-slate-500 mt-3">
-                  Upload New RFP
+                  New Deal
                 </p>
               </Card>
             </motion.div>
@@ -630,8 +662,8 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* Upload dialog (for add card) */}
-      <UploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />
+      {/* New Deal dialog */}
+      <NewDealDialog open={newDealOpen} onOpenChange={setNewDealOpen} />
     </div>
   );
 }

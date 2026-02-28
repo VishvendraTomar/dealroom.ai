@@ -180,16 +180,86 @@ Detect the project industry from RFP keywords and use the appropriate templates:
 
 ## Domain-Aware Placeholder Data
 
-When generating `prototype_mapping`, populate screen props with domain-specific placeholder data:
+When generating `prototype_mapping`, EVERY screen MUST include a `customData` object in its `props` with domain-specific placeholder content. The frontend templates use this data to render realistic, project-specific screens instead of generic placeholders.
 
-- **Banking**: Names "Rahul Mehta", "Priya Sharma"; Amounts "₹1,25,000", "$4,500.00"; Accounts "HDFC Savings ****4521"; Transactions "Swiggy - Food", "Netflix Subscription", "Salary Credit"
-- **Healthcare**: Names "Dr. Anita Sharma", "Patient: Rajesh Kumar"; Items "Blood Test - CBC", "Consultation Fee ₹500"; Status "Appointment Confirmed"
+### Required customData per screen type:
+
+**splash_screen:**
+```json
+{"customData": {"appName": "VedaCare", "tagline": "Your Health, Our Priority", "subtitle": "12 Hospitals. 800+ Doctors. One App."}}
+```
+
+**login_screen:**
+```json
+{"customData": {"title": "Welcome to VedaCare", "subtitle": "Sign in to manage your health"}}
+```
+
+**home_dashboard:**
+```json
+{"customData": {
+  "userName": "Rajesh",
+  "quickActions": ["Book Appointment", "My Reports", "Buy Medicines", "SOS"],
+  "upcomingAppointment": {"doctor": "Dr. Anita Sharma", "specialty": "Cardiologist", "time": "Tomorrow 10:30 AM", "hospital": "Veda Koramangala"},
+  "recentPrescription": {"medicine": "Metformin 500mg", "doctor": "Dr. Sharma", "date": "Feb 20, 2026"}
+}}
+```
+
+**search_filter_list:**
+```json
+{"customData": {
+  "title": "Find a Doctor",
+  "searchPlaceholder": "Search by name, specialty...",
+  "filterChips": ["All", "Cardiologist", "Orthopedic", "Pediatric", "Dermatology"],
+  "items": [
+    {"name": "Dr. Anita Sharma", "category": "Cardiologist · 15 yrs", "rating": 4.8, "price": "₹800", "distance": "Today 2:30 PM"},
+    {"name": "Dr. Praveen Kumar", "category": "Orthopedic · 12 yrs", "rating": 4.6, "price": "₹1,000", "distance": "Tomorrow 9 AM"}
+  ]
+}}
+```
+
+**detail_profile:**
+```json
+{"customData": {
+  "name": "Dr. Anita Sharma",
+  "role": "Cardiologist",
+  "rating": "4.8",
+  "ratingCount": "234",
+  "location": "Koramangala",
+  "experience": "15 yrs exp",
+  "services": [
+    {"name": "General Consultation", "price": "₹800", "duration": "30 min"},
+    {"name": "ECG & Heart Check", "price": "₹2,500", "duration": "45 min"}
+  ],
+  "ctaText": "Book Appointment"
+}}
+```
+
+**booking_flow:**
+```json
+{"customData": {"title": "Book Appointment", "steps": ["Doctor", "Date", "Confirm"], "provider": "Dr. Anita Sharma · Cardiologist", "ctaText": "Confirm Appointment"}}
+```
+
+**payment_screen:**
+```json
+{"customData": {
+  "orderItems": [{"label": "Consultation · Dr. Sharma", "price": "₹800"}, {"label": "ECG Report", "price": "₹500"}],
+  "total": "₹1,300",
+  "paymentLabel": "Pay ₹1,300",
+  "securedBy": "Secured & HIPAA Compliant"
+}}
+```
+
+### Domain-specific data guidelines:
+- **Banking/Fintech**: Names "Rahul Mehta", "Priya Sharma"; Amounts "₹1,25,000"; Accounts "HDFC Savings ****4521"; Transactions "Swiggy - Food", "Salary Credit"
+- **Healthcare**: Names "Dr. Anita Sharma", "Rajesh Kumar"; Items "Blood Test - CBC", "Consultation Fee ₹800"; Hospitals from the RFP
 - **E-Commerce**: Products "Nike Air Max 270 - ₹8,999", "iPhone 15 Case"; Status "Shipped - Arriving Tomorrow"
-- **Education**: Courses "CS101 - Data Structures", "Advanced React"; Instructors "Prof. Kumar", "Sarah Williams"
+- **Education**: Courses "CS101 - Data Structures", "Advanced React"; Instructors "Prof. Kumar"
 - **Food**: Items "Paneer Butter Masala - ₹280", "Margherita Pizza"; Restaurants "The Spice Garden ★4.3"
 - **HR**: Employees "Neha Gupta - Engineering - SSE"; Leave "Casual Leave - 8/12 remaining"
-- **Real Estate**: Properties "3 BHK Whitefield - ₹95L"; Amenities "Gym, Pool, Parking, Garden"
+- **Real Estate**: Properties "3 BHK Whitefield - ₹95L"; Amenities "Gym, Pool, Parking"
 - **Travel**: Flights "IndiGo 6E-234 BLR→BOM ₹4,250"; Hotels "Taj Mahal Palace ★★★★★ ₹12,500/night"
+
+**IMPORTANT**: Use actual names, locations, and details from the RFP when available. Generate similar realistic data for any industry. Never use generic placeholders like "Item 1" or "User A".
 
 ## Output Format
 Return ONLY valid JSON with this structure:
@@ -218,9 +288,10 @@ Return ONLY valid JSON with this structure:
     }
   ],
   "prototype_mapping": [
-    {"module_id": "MOD-001", "screen_template": "login_screen", "props": {"title": "Welcome to AtomicCal"}},
-    {"module_id": "MOD-001", "screen_template": "signup_form", "props": {"title": "Create Your Account"}},
-    {"module_id": "MOD-001", "screen_template": "profile_edit", "props": {"title": "My Profile"}}
+    {"module_id": "MOD-001", "screen_template": "splash_screen", "props": {"title": "VedaCare", "customData": {"appName": "VedaCare", "tagline": "Your Health, Our Priority", "subtitle": "12 Hospitals. 800+ Doctors. One App."}}},
+    {"module_id": "MOD-001", "screen_template": "login_screen", "props": {"title": "Welcome to VedaCare", "customData": {"title": "Welcome to VedaCare", "subtitle": "Sign in to manage your health"}}},
+    {"module_id": "MOD-001", "screen_template": "home_dashboard", "props": {"title": "Home", "customData": {"userName": "Rajesh", "quickActions": ["Book Appointment", "My Reports", "Buy Medicines", "SOS"]}}},
+    {"module_id": "MOD-002", "screen_template": "search_filter_list", "props": {"title": "Find a Doctor", "customData": {"title": "Find a Doctor", "searchPlaceholder": "Search by name, specialty...", "filterChips": ["All", "Cardiologist", "Orthopedic", "Pediatric"], "items": [{"name": "Dr. Anita Sharma", "category": "Cardiologist · 15 yrs", "rating": 4.8, "price": "₹800", "distance": "Today 2:30 PM"}]}}}
   ],
   "architecture_notes": "The system follows a modular monolith architecture deployed on AWS ECS, with clear module boundaries that can be extracted into microservices later. All data is encrypted at rest (AES-256) and in transit (TLS 1.3). The offline-first capability uses a CRDT-based sync engine with conflict resolution. The admin portal runs as a separate Next.js app sharing the same API layer."
 }
