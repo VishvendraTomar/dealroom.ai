@@ -110,13 +110,30 @@ async def run_estimator(
         if modules_for_calc:
             try:
                 engine_strategies = generate_three_strategies(modules_for_calc)
-                # Merge engine-calculated costs into the LLM strategies
-                parsed = _merge_engine_results(parsed, engine_strategies)
-                yield {
-                    "event": "agent_insight",
-                    "agent": "estimator",
-                    "text": "Costs validated by deterministic calculation engine (knowledge-base pricing rules applied)",
-                }
+
+                # Check if engine found actual dev hours (feature matching succeeded)
+                has_dev_hours = any(
+                    engine_strategies[k]["summary"]["total_dev_hours"] > 0
+                    for k in ("conservative", "balanced", "aggressive")
+                    if k in engine_strategies
+                )
+
+                if has_dev_hours:
+                    # Engine matched features — use engine numbers
+                    parsed = _merge_engine_results(parsed, engine_strategies)
+                    yield {
+                        "event": "agent_insight",
+                        "agent": "estimator",
+                        "text": "Costs validated by deterministic calculation engine (knowledge-base pricing rules applied)",
+                    }
+                else:
+                    # Engine couldn't match features — use LLM hours + engine cost formula
+                    parsed = _compute_costs_from_llm_hours(parsed)
+                    yield {
+                        "event": "agent_insight",
+                        "agent": "estimator",
+                        "text": "Costs computed using LLM feature hours with knowledge-base pricing rules ($20/hr dev, QA/BA/TL overhead)",
+                    }
             except Exception as calc_err:
                 yield {
                     "event": "agent_insight",
@@ -242,6 +259,70 @@ async def challenge_architect(architect_result: dict, estimator_result: dict) ->
         return result
     except Exception:
         return None
+
+
+def _compute_costs_from_llm_hours(parsed: dict) -> dict:
+    """When engine can't match features, use LLM feature hours + engine cost formula.
+
+    This preserves the knowledge-base pricing rules ($20/hr dev, QA/BA/TL overhead,
+    deployment, documentation, UAT, buffer) while using the LLM's per-feature hours.
+    Strategy differentiation comes from MoSCoW priorities.
+    """
+    from services.calculation_engine import (
+        calculate_module_cost, determine_team_size, calculate_timeline
+    )
+
+    feature_estimates = parsed.get("feature_estimates", [])
+    strategies = parsed.get("strategies", {})
+
+    # Collect all features with hours and priorities
+    all_features = []
+    for mod in feature_estimates:
+        for feat in mod.get("features", []):
+            all_features.append({
+                "id": feat.get("feature_id", ""),
+                "fe": feat.get("hours_frontend", 0),
+                "be": feat.get("hours_backend", 0),
+                "priority": feat.get("priority", "could"),
+            })
+
+    # Strategy → which MoSCoW priorities to include
+    priority_map = {
+        "conservative": {"must"},
+        "balanced": {"must", "should"},
+        "aggressive": {"must", "should", "could", "wont"},
+    }
+
+    for key in ("conservative", "balanced", "aggressive"):
+        if key not in strategies:
+            continue
+
+        allowed = priority_map[key]
+        included = [f for f in all_features if f["priority"] in allowed]
+        dev_hours = sum(f["fe"] + f["be"] for f in included)
+
+        if dev_hours <= 0:
+            continue
+
+        team_size = determine_team_size(dev_hours)
+        cost_result = calculate_module_cost(dev_hours, team_size, key)
+        timeline = calculate_timeline(cost_result["total_hours"], team_size)
+
+        strategies[key]["total_cost"] = cost_result["cost"]
+        strategies[key]["total_hours"] = cost_result["total_hours"]
+        strategies[key]["timeline_weeks"] = timeline["weeks"]
+        strategies[key]["team_size"] = timeline["team"]["size"]
+        strategies[key]["cost_breakdown"] = cost_result["cost_breakdown"]
+        strategies[key]["engine_breakdown"] = {
+            "dev_hours": dev_hours,
+            "fe_hours": sum(f["fe"] for f in included),
+            "be_hours": sum(f["be"] for f in included),
+            "cost_breakdown": cost_result["cost_breakdown"],
+        }
+        strategies[key]["features_included"] = [f["id"] for f in included]
+
+    parsed["strategies"] = strategies
+    return parsed
 
 
 def _extract_modules_for_calc(architect_result: dict) -> list[dict]:

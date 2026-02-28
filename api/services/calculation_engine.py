@@ -22,6 +22,20 @@ from services.knowledge_loader import (
 #  Feature & Module Hour Calculation
 # ──────────────────────────────────────────────
 
+def _fuzzy_feature_match(query: str, library_name: str) -> bool:
+    """Check if feature names are similar enough to match via keyword overlap."""
+    stop = {"and", "the", "a", "an", "with", "for", "in", "on", "&", "/", "+", "-", "based"}
+    q_words = {w for w in query.lower().replace("/", " ").replace("&", " ").split() if w not in stop and len(w) > 2}
+    l_words = {w for w in library_name.lower().replace("/", " ").replace("&", " ").split() if w not in stop and len(w) > 2}
+
+    if not q_words or not l_words:
+        return False
+
+    overlap = q_words & l_words
+    min_len = min(len(q_words), len(l_words))
+    return len(overlap) / min_len >= 0.5 if min_len > 0 else False
+
+
 def calculate_feature_hours(module_name: str, feature_name: str, strategy: str) -> dict | None:
     """Pull hours from feature_library based on strategy.
 
@@ -30,6 +44,7 @@ def calculate_feature_hours(module_name: str, feature_name: str, strategy: str) 
         balanced     = avg hours (optimal middle ground)
         aggressive   = min hours (lean, experienced team, parallel work)
 
+    Uses three-tier matching: exact → fuzzy keyword → None.
     Returns: {"fe_hours": float, "be_hours": float, "integration_hours": float, "total": float}
     """
     module = find_module_by_name(module_name)
@@ -39,8 +54,23 @@ def calculate_feature_hours(module_name: str, feature_name: str, strategy: str) 
     key = _strategy_to_key(strategy)
     feature_lower = feature_name.lower().strip()
 
+    # Tier 1: exact match
     for feature in module.get("common_features", []):
         if feature["feature"].lower() == feature_lower:
+            fe = feature["fe_hours"][key]
+            be = feature["be_hours"][key]
+            integ = feature["integration_hours"][key]
+            return {
+                "fe_hours": fe,
+                "be_hours": be,
+                "integration_hours": integ,
+                "total": fe + be + integ,
+                "complexity": feature.get("complexity", "medium"),
+            }
+
+    # Tier 2: fuzzy keyword overlap
+    for feature in module.get("common_features", []):
+        if _fuzzy_feature_match(feature_lower, feature["feature"].lower()):
             fe = feature["fe_hours"][key]
             be = feature["be_hours"][key]
             integ = feature["integration_hours"][key]
@@ -59,6 +89,7 @@ def calculate_module_hours(module_name: str, strategy: str, features: list[str] 
     """Calculate total hours for a module.
 
     If features is None, uses all common_features from the library.
+    If specific features are provided but NONE match, falls back to all common_features.
     """
     module = find_module_by_name(module_name)
     if not module:
@@ -70,10 +101,17 @@ def calculate_module_hours(module_name: str, strategy: str, features: list[str] 
     total_integ = 0.0
     feature_breakdown = []
 
+    # Build fuzzy match set for provided feature names
+    features_lower = {f.lower() for f in features} if features else set()
+
     for feature in module.get("common_features", []):
-        # If specific features requested, only include those
-        if features and feature["feature"].lower() not in {f.lower() for f in features}:
-            continue
+        lib_name = feature["feature"].lower()
+        # If specific features requested, check exact or fuzzy match
+        if features:
+            exact_match = lib_name in features_lower
+            fuzzy_match = any(_fuzzy_feature_match(f, lib_name) for f in features_lower) if not exact_match else False
+            if not exact_match and not fuzzy_match:
+                continue
 
         fe = feature["fe_hours"][key]
         be = feature["be_hours"][key]
@@ -91,6 +129,25 @@ def calculate_module_hours(module_name: str, strategy: str, features: list[str] 
             "complexity": feature.get("complexity", "medium"),
             "priority": feature.get("default_priority", "should_have"),
         })
+
+    # Fallback: if specific features were requested but none matched, use ALL common_features
+    if features and not feature_breakdown:
+        for feature in module.get("common_features", []):
+            fe = feature["fe_hours"][key]
+            be = feature["be_hours"][key]
+            integ = feature["integration_hours"][key]
+            total_fe += fe
+            total_be += be
+            total_integ += integ
+            feature_breakdown.append({
+                "feature": feature["feature"],
+                "fe_hours": fe,
+                "be_hours": be,
+                "integration_hours": integ,
+                "total": fe + be + integ,
+                "complexity": feature.get("complexity", "medium"),
+                "priority": feature.get("default_priority", "should_have"),
+            })
 
     dev_hours = total_fe + total_be + total_integ
 

@@ -125,16 +125,48 @@ def get_decision_criteria() -> dict:
 # ──────────────────────────────────────────────
 
 def find_module_by_name(name: str) -> dict | None:
-    """Find a module in the feature library by name or alias (case-insensitive)."""
+    """Find a module in the feature library by name or alias (case-insensitive).
+
+    Uses three-tier matching: exact → alias → fuzzy keyword overlap.
+    """
     library = get_feature_library()
     name_lower = name.lower().strip()
+
+    # Tier 1: exact name match
     for module in library.get("modules", []):
         if module["name"].lower() == name_lower:
             return module
+
+    # Tier 2: alias match
+    for module in library.get("modules", []):
         for alias in module.get("aliases", []):
             if alias.lower() == name_lower:
                 return module
-    return None
+
+    # Tier 3: fuzzy keyword overlap (>= 50% of shorter word set)
+    stop = {"and", "the", "a", "an", "with", "for", "in", "on", "&", "/", "+", "-"}
+    name_words = {w for w in name_lower.replace("/", " ").replace("&", " ").split() if w not in stop and len(w) > 2}
+    if not name_words:
+        return None
+
+    best_match = None
+    best_score = 0.0
+    for module in library.get("modules", []):
+        mod_words = {w for w in module["name"].lower().replace("/", " ").split() if w not in stop and len(w) > 2}
+        alias_words: set[str] = set()
+        for a in module.get("aliases", []):
+            alias_words.update(w for w in a.lower().replace("/", " ").split() if w not in stop and len(w) > 2)
+        all_words = mod_words | alias_words
+        if not all_words:
+            continue
+        overlap = name_words & all_words
+        min_len = min(len(name_words), len(all_words))
+        score = len(overlap) / min_len if min_len > 0 else 0
+        if score >= 0.5 and score > best_score:
+            best_match = module
+            best_score = score
+
+    return best_match
 
 
 def get_module_names() -> list[str]:
