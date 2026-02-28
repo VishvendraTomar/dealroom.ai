@@ -1,5 +1,10 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+// Skip ngrok free-tier browser interstitial page
+const NGROK_HEADER: Record<string, string> = API_BASE.includes("ngrok")
+  ? { "ngrok-skip-browser-warning": "1" }
+  : {};
+
 export async function apiFetch<T>(
   path: string,
   options?: RequestInit
@@ -7,6 +12,7 @@ export async function apiFetch<T>(
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       "Content-Type": "application/json",
+      ...NGROK_HEADER,
       ...options?.headers,
     },
     ...options,
@@ -26,6 +32,7 @@ export async function apiUpload<T>(
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     body: formData,
+    headers: { ...NGROK_HEADER },
   });
 
   if (!res.ok) {
