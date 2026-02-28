@@ -34,6 +34,10 @@ export interface CostBreakdown {
   uat: number;
   devops: number;
   buffer: number;
+  frontend?: number;
+  backend?: number;
+  pm?: number;
+  [key: string]: number | undefined;
 }
 
 export interface TeamComposition {

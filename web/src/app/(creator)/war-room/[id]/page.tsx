@@ -175,7 +175,7 @@ export default function WarRoomPage() {
   const sseErrorCount = useRef(0);
   const sseHadSuccess = useRef(false);
   const isTerminal = useRef(false);
-  const esRef = useRef<EventSource | null>(null);
+  const esRef = useRef<{ close: () => void } | null>(null);
   const msgCounter = useRef(0);
   const streamEndRef = useRef<HTMLDivElement>(null);
   const seenMessages = useRef(new Set<string>());

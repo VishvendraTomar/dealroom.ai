@@ -164,6 +164,30 @@ async def generate_living(
     except Exception as e:
         logger.warning("Case study matching failed (non-fatal): %s", e)
 
+    # Build executive summary + section data
+    executive_summary = _build_executive_summary(
+        analyst_result, architect_result, estimator_result, strategy, totals,
+        client_name=proposal.client_name or "the client",
+    )
+
+    project_understanding = {
+        "requirements_count": len(analyst_result.get("requirements", [])),
+        "requirements_summary": analyst_result.get("requirements", [])[:8],
+        "compliance_needs": analyst_result.get("compliance_needs", []),
+        "risks": analyst_result.get("risks", []),
+    }
+
+    technical_approach = {
+        "tech_stack": architect_result.get("tech_stack", {}),
+        "architecture_notes": architect_result.get("architecture_notes", []),
+        "modules_overview": [
+            {"name": m.get("name", ""), "description": m.get("description", "")}
+            for m in modules
+        ],
+    }
+
+    timeline_phases = estimator_result.get("phases", [])
+
     # Save to proposal
     proposal.living_proposal_data = {
         "strategy_key": strategy_key,
@@ -179,6 +203,10 @@ async def generate_living(
         "budget_scenarios": budget_scenarios,
         "key_factors": key_factors,
         "case_studies": case_studies,
+        "executive_summary": executive_summary,
+        "project_understanding": project_understanding,
+        "technical_approach": technical_approach,
+        "timeline_phases": timeline_phases,
     }
     proposal.status = "ready"
     await db.commit()
@@ -187,3 +215,71 @@ async def generate_living(
         "slug": proposal.slug,
         "url": f"/p/{proposal.slug}",
     }
+
+
+def _build_executive_summary(
+    analyst_result: dict,
+    architect_result: dict,
+    estimator_result: dict,
+    strategy: dict,
+    totals: dict,
+    client_name: str = "the client",
+) -> str:
+    """Build a professional executive summary from analysis results (no LLM call)."""
+    parts: list[str] = []
+
+    modules = architect_result.get("modules", [])
+    requirements = analyst_result.get("requirements", [])
+    module_count = len(modules)
+    req_count = len(requirements)
+    strategy_name = strategy.get("name", "Balanced")
+
+    parts.append(
+        f"This proposal outlines a comprehensive development plan for {client_name}, "
+        f"encompassing {module_count} core modules and {req_count} identified requirements. "
+        f"Based on our analysis, we recommend the {strategy_name} strategy, delivering a "
+        f"production-ready solution within {totals.get('timeline_weeks', 0)} weeks "
+        f"at an estimated investment of ${totals.get('total_cost', 0):,}."
+    )
+
+    tech = architect_result.get("tech_stack", {})
+    frontend = tech.get("frontend", "")
+    backend = tech.get("backend", "")
+    team_size = totals.get("team_size", 0)
+    dev_hours = totals.get("dev_hours", 0)
+
+    tech_parts = [t for t in [frontend, backend] if t]
+    tech_str = " and ".join(tech_parts) if tech_parts else "modern technologies"
+
+    parts.append(
+        f"The solution leverages {tech_str}, supported by a dedicated team of "
+        f"{team_size} specialists contributing approximately {dev_hours:,} development hours. "
+        f"Our phased delivery approach ensures early validation of core functionality "
+        f"while maintaining flexibility for scope adjustments."
+    )
+
+    compliance = analyst_result.get("compliance_needs", [])
+    risks = analyst_result.get("risks", [])
+    high_risks = [r for r in risks if r.get("severity") == "high"]
+
+    if compliance:
+        standards = [c.get("standard", "") for c in compliance[:3] if c.get("standard")]
+        if standards:
+            parts.append(
+                f"Key compliance considerations include {', '.join(standards)}. "
+            )
+
+    if high_risks:
+        risk_descs = [r.get("description", "")[:80] for r in high_risks[:2]]
+        risk_text = "; ".join(risk_descs)
+        parts[-1] = parts[-1] + (
+            f"We have identified {len(high_risks)} high-priority risk(s) — {risk_text} — "
+            f"and incorporated mitigation strategies into our approach."
+        )
+    elif not compliance:
+        parts.append(
+            "Our analysis indicates a manageable risk profile, with mitigation "
+            "strategies incorporated for all identified concerns."
+        )
+
+    return "\n\n".join(parts)
