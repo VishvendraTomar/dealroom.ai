@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR
 from services.agents._llm import call_llm_streaming, extract_json
 from services.knowledge_loader import get_knowledge_summary_for_analyst
+
+logger = logging.getLogger(__name__)
 
 
 def _load_prompt() -> str:
@@ -42,6 +45,33 @@ async def run_analyst(rfp_text: str, interventions: list[dict] | None = None) ->
     try:
         parsed = _extract_json(full_response)
 
+        # ── Backward compatibility: new analyst outputs "modules" (structured) ──
+        # Downstream code reads analyst_result.get("requirements", []).
+        # Synthesize a flat requirements list from modules if needed.
+        if "modules" in parsed and "requirements" not in parsed:
+            requirements = []
+            for module in parsed["modules"]:
+                mod_name = module.get("name", "")
+                for feat in module.get("features", []):
+                    priority_raw = feat.get("priority", "should_have")
+                    # Normalize: "must_have" → "must" for legacy compat
+                    priority_short = priority_raw.replace("_have", "")
+                    requirements.append({
+                        "id": feat.get("id", f"REQ-{len(requirements)+1:03d}"),
+                        "description": feat.get("description", feat.get("name", "")),
+                        "type": "functional",
+                        "module": mod_name,
+                        "priority": priority_short,
+                        "priority_hint": priority_short,
+                        "page": None,
+                        "implicit": feat.get("source", "") == "architect_inferred",
+                    })
+            parsed["requirements"] = requirements
+            parsed.setdefault("total_modules", len(parsed["modules"]))
+            parsed.setdefault("total_features", len(requirements))
+            # Also map compliance_needs from the new format
+            parsed.setdefault("compliance_needs", parsed.get("compliance_needs", []))
+
         # Emit clean human-readable insights
         for insight in _build_insights(parsed):
             yield {"event": "agent_insight", "agent": "analyst", "text": insight}
@@ -75,8 +105,21 @@ def _build_insights(parsed: dict) -> list[str]:
     """Extract human-readable insights from parsed analyst output."""
     insights = []
 
+    # Handle new modules format
+    modules = parsed.get("modules", [])
+    if modules:
+        total_features = sum(len(m.get("features", [])) for m in modules)
+        must = sum(1 for m in modules for f in m.get("features", []) if f.get("priority", "").startswith("must"))
+        should = sum(1 for m in modules for f in m.get("features", []) if f.get("priority", "").startswith("should"))
+        could = sum(1 for m in modules for f in m.get("features", []) if f.get("priority", "").startswith("could"))
+        insights.append(
+            f"Extracted {total_features} features across {len(modules)} modules. "
+            f"Priority breakdown: {must} must-have, {should} should-have, {could} could-have."
+        )
+
+    # Handle old requirements format (fallback)
     reqs = parsed.get("requirements", [])
-    if reqs:
+    if reqs and not modules:
         func = sum(1 for r in reqs if r.get("type") == "functional")
         nonfunc = len(reqs) - func
         must = sum(1 for r in reqs if r.get("priority_hint") == "must")

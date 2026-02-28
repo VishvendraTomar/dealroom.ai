@@ -112,9 +112,26 @@ async def generate_living(
             analyst_result = msg.get("result", {})
         elif msg.get("agent") == "architect":
             architect_result = msg.get("result", {})
+            # Handle legacy "raw" results from before the parsing fix
+            if "raw" in architect_result and "modules" not in architect_result:
+                import json as _json
+                try:
+                    architect_result = _json.loads(architect_result["raw"])
+                except Exception:
+                    pass
         elif msg.get("agent") == "estimator":
             estimator_result = msg.get("result", {})
             feature_estimates = estimator_result.get("feature_estimates", [])
+            # New estimator format uses flat "features" list instead of grouped "feature_estimates"
+            if not feature_estimates and estimator_result.get("features"):
+                from collections import defaultdict
+                grouped = defaultdict(list)
+                for f in estimator_result["features"]:
+                    grouped[f.get("module", "Unknown")].append(f)
+                feature_estimates = [
+                    {"module_name": mod, "features": feats}
+                    for mod, feats in grouped.items()
+                ]
 
     # Generate impact notes (LLM call)
     impact_notes = await generate_impact_notes(modules)
@@ -122,6 +139,15 @@ async def generate_living(
     # Build feature tree + totals + prototype screens
     feature_tree = build_feature_tree(modules, strategy, feature_estimates, impact_notes)
     totals = calculate_totals(feature_tree, strategy)
+
+    # Safety fallback: if feature tree totals are $0 but strategy has costs, use strategy costs
+    if totals["total_cost"] == 0 and strategy.get("total_cost", 0) > 0:
+        totals["total_cost"] = strategy["total_cost"]
+        totals["timeline_weeks"] = strategy.get("timeline_weeks", 0)
+        totals["team_size"] = strategy.get("team_size", 0)
+        totals["dev_hours"] = strategy.get("dev_hours", 0)
+        totals["total_hours"] = strategy.get("total_hours", 0)
+
     prototype_screens = build_prototype_screens(feature_tree)
 
     # Extract innovation data
@@ -243,8 +269,14 @@ def _build_executive_summary(
     )
 
     tech = architect_result.get("tech_stack", {})
-    frontend = tech.get("frontend", "")
-    backend = tech.get("backend", "")
+
+    def _tech_label(val):
+        if isinstance(val, dict):
+            return val.get("framework", val.get("primary", val.get("cloud", "")))
+        return str(val) if val else ""
+
+    frontend = _tech_label(tech.get("frontend", ""))
+    backend = _tech_label(tech.get("backend", ""))
     team_size = totals.get("team_size", 0)
     dev_hours = totals.get("dev_hours", 0)
 
@@ -260,10 +292,17 @@ def _build_executive_summary(
 
     compliance = analyst_result.get("compliance_needs", [])
     risks = analyst_result.get("risks", [])
-    high_risks = [r for r in risks if r.get("severity") == "high"]
+    high_risks = [r for r in risks if isinstance(r, dict) and r.get("severity") == "high"]
 
     if compliance:
-        standards = [c.get("standard", "") for c in compliance[:3] if c.get("standard")]
+        standards = []
+        for c in compliance[:3]:
+            if isinstance(c, dict):
+                s = c.get("standard", "")
+                if s:
+                    standards.append(s)
+            elif isinstance(c, str) and c:
+                standards.append(c)
         if standards:
             parts.append(
                 f"Key compliance considerations include {', '.join(standards)}. "

@@ -28,12 +28,22 @@ async def run_architect(
     knowledge_context = get_knowledge_summary_for_architect()
     system_prompt += f"\n\n{knowledge_context}"
 
-    user_content = (
-        f"RFP Summary:\n{analyst_result.get('summary', '')}\n\n"
-        f"Extracted Requirements:\n{json.dumps(analyst_result.get('requirements', []), indent=2)}\n\n"
-        f"Compliance Needs: {analyst_result.get('compliance_needs', [])}\n\n"
-        f"Full RFP Text:\n{rfp_text[:8000]}"
-    )
+    # Prefer structured modules if available (new analyst format), fallback to flat requirements
+    analyst_modules = analyst_result.get("modules", [])
+    if analyst_modules:
+        user_content = (
+            f"RFP Summary:\n{analyst_result.get('summary', '')}\n\n"
+            f"Analyst's Module/Feature Breakdown:\n{json.dumps(analyst_modules, indent=2)}\n\n"
+            f"Compliance Needs: {analyst_result.get('compliance_needs', [])}\n\n"
+            f"Full RFP Text:\n{rfp_text[:8000]}"
+        )
+    else:
+        user_content = (
+            f"RFP Summary:\n{analyst_result.get('summary', '')}\n\n"
+            f"Extracted Requirements:\n{json.dumps(analyst_result.get('requirements', []), indent=2)}\n\n"
+            f"Compliance Needs: {analyst_result.get('compliance_needs', [])}\n\n"
+            f"Full RFP Text:\n{rfp_text[:8000]}"
+        )
     if interventions:
         constraints = "\n".join(f"- {i['value']}" for i in interventions)
         user_content += f"\n\nUser constraints to consider:\n{constraints}"
@@ -49,19 +59,26 @@ async def run_architect(
 
     logger.info("Architect: received %d chars of response", len(full_response))
 
+    # Parse JSON first — separate from insights so a crash in insights doesn't lose parsed data
+    parsed = None
     try:
         parsed = _extract_json(full_response)
-
-        # Emit clean human-readable insights
-        for insight in _build_insights(parsed):
-            yield {"event": "agent_insight", "agent": "architect", "text": insight}
-
-        yield {"event": "agent_done", "agent": "architect", "status": "Architecture complete", "result": parsed}
     except Exception as exc:
         logger.warning(
             "Architect JSON parsing failed: %s | Response length: %d chars | Tail: %s",
             exc, len(full_response), full_response[-300:] if full_response else "(empty)",
         )
+
+    if parsed:
+        # Emit insights (non-critical, catch errors separately)
+        try:
+            for insight in _build_insights(parsed):
+                yield {"event": "agent_insight", "agent": "architect", "text": insight}
+        except Exception as insight_err:
+            logger.warning("Architect insights generation failed: %s", insight_err)
+
+        yield {"event": "agent_done", "agent": "architect", "status": "Architecture complete", "result": parsed}
+    else:
         yield {
             "event": "agent_insight",
             "agent": "architect",
@@ -76,14 +93,26 @@ def _build_insights(parsed: dict) -> list[str]:
 
     tech = parsed.get("tech_stack", {})
     if tech:
-        fe = tech.get("frontend", "")
-        be = tech.get("backend", "")
-        db = tech.get("database", "")
-        infra = tech.get("infrastructure", "")
+        # Handle both nested format (new prompt) and flat format (old prompt)
+        def _tech_label(val):
+            if isinstance(val, dict):
+                return val.get("framework", val.get("primary", val.get("cloud", "")))
+            return str(val) if val else ""
+
+        fe = _tech_label(tech.get("frontend", ""))
+        be = _tech_label(tech.get("backend", ""))
+        db = _tech_label(tech.get("database", ""))
+        infra = _tech_label(tech.get("infrastructure", ""))
         stack_parts = [p for p in [fe, be, db, infra] if p]
         if stack_parts:
             insights.append(f"Tech stack selected: {' · '.join(stack_parts)}")
+        # Reasoning can be top-level or in frontend/backend sub-objects
         reasoning = tech.get("reasoning", "")
+        if not reasoning:
+            for sub in (tech.get("frontend"), tech.get("backend")):
+                if isinstance(sub, dict) and sub.get("reasoning"):
+                    reasoning = sub["reasoning"]
+                    break
         if reasoning:
             insights.append(f"Architecture rationale: {reasoning[:300]}")
 
