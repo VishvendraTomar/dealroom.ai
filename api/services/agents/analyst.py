@@ -27,12 +27,16 @@ async def run_analyst(rfp_text: str, interventions: list[dict] | None = None) ->
         constraints = "\n".join(f"- {i['value']}" for i in interventions)
         user_content += f"\n\nUser constraints to consider:\n{constraints}"
 
+    logger.info("Analyst: RFP text length=%d chars, prompt length=%d chars", len(rfp_text), len(system_prompt))
+
     yield {"event": "agent_start", "agent": "analyst", "status": "Analyzing requirements..."}
 
     full_response = ""
-    async for chunk in call_llm_streaming(system_prompt, user_content):
+    async for chunk in call_llm_streaming(system_prompt, user_content, max_tokens=16384, json_mode=True):
         full_response += chunk
         yield {"event": "agent_stream", "agent": "analyst", "chunk": chunk}
+
+    logger.info("Analyst: received %d chars of response", len(full_response))
 
     # Parse the JSON output
     try:

@@ -72,6 +72,9 @@ def build_feature_tree(
         tree.append({
             "module_id": mod_id,
             "module_name": mod_name,
+            "app_id": mod.get("app_id", "main"),
+            "app_name": mod.get("app_name", "Main App"),
+            "app_type": mod.get("app_type", "mobile"),
             "features": features_out,
         })
 
@@ -121,40 +124,315 @@ def _build_screen_map() -> dict[str, str]:
     try:
         patterns = get_screen_patterns()
         mapping = patterns.get("module_to_template_mapping", {})
-        # Build keyword → template from knowledge base
         kw_map: dict[str, str] = {}
         for module_name, templates in mapping.items():
             if not templates:
                 continue
-            # Use first template as primary for this module
             primary = templates[0]
             for word in module_name.lower().split("/"):
                 word = word.strip()
                 if word:
                     kw_map[word] = primary
-        return kw_map
+        # Merge with static map (static map as base, knowledge base overrides)
+        merged = dict(_FEATURE_SCREEN_MAP)
+        merged.update(kw_map)
+        return merged
     except Exception:
         pass
 
-    # Fallback hardcoded map
-    return {
-        "login": "login_screen",
-        "sign up": "login_screen",
-        "registration": "login_screen",
-        "auth": "login_screen",
-        "home": "home_dashboard",
-        "dashboard": "home_dashboard",
-        "search": "search_filter_list",
-        "filter": "search_filter_list",
-        "booking": "booking_flow",
-        "appointment": "booking_flow",
-        "schedule": "booking_flow",
-        "payment": "payment_screen",
-        "checkout": "payment_screen",
-        "profile": "profile_edit",
-        "chat": "chat_thread",
-        "message": "chat_thread",
-    }
+    return dict(_FEATURE_SCREEN_MAP)
+
+
+# Feature name keywords → screen template mapping (comprehensive static fallback)
+_FEATURE_SCREEN_MAP = {
+    # Auth
+    "login": "login_screen",
+    "sign in": "login_screen",
+    "sign up": "signup_form",
+    "signup": "signup_form",
+    "registration": "signup_form",
+    "register": "signup_form",
+    "auth": "login_screen",
+    "onboarding": "onboarding_steps",
+    # Home / Dashboard
+    "home": "home_dashboard",
+    "dashboard": "admin_dashboard",
+    "admin": "admin_dashboard",
+    "overview": "home_dashboard",
+    # Discovery
+    "search": "search_filter_list",
+    "filter": "search_filter_list",
+    "discover": "search_filter_list",
+    "browse": "search_filter_list",
+    "map": "map_view",
+    "location": "map_view",
+    "nearby": "map_view",
+    "gps": "map_view",
+    # Detail / Profile
+    "profile": "detail_profile",
+    "detail": "detail_profile",
+    "provider": "detail_profile",
+    "listing": "detail_profile",
+    "product": "product_detail",
+    "item detail": "product_detail",
+    "catalog": "product_detail",
+    # Transactions
+    "booking": "booking_flow",
+    "appointment": "booking_flow",
+    "schedule": "booking_flow",
+    "calendar": "booking_flow",
+    "reservation": "booking_flow",
+    "payment": "payment_screen",
+    "billing": "payment_screen",
+    "stripe": "payment_screen",
+    "cart": "cart_checkout",
+    "checkout": "cart_checkout",
+    "order": "cart_checkout",
+    "shopping": "cart_checkout",
+    # Communication
+    "chat": "chat_thread",
+    "message": "chat_thread",
+    "inbox": "chat_thread",
+    "conversation": "chat_thread",
+    "notification": "notification_center",
+    "alert": "notification_center",
+    "video call": "video_call",
+    "telehealth": "video_call",
+    "telemedicine": "video_call",
+    "video conference": "video_call",
+    # Forms / Data
+    "form": "form_wizard",
+    "intake": "form_wizard",
+    "questionnaire": "form_wizard",
+    "survey": "form_wizard",
+    "kyc": "form_wizard",
+    "application": "form_wizard",
+    "timeline": "timeline_feed",
+    "history": "timeline_feed",
+    "activity log": "timeline_feed",
+    "audit": "timeline_feed",
+    "analytics": "analytics_chart",
+    "report": "analytics_chart",
+    "statistics": "analytics_chart",
+    "metrics": "analytics_chart",
+    # Auth (Extended)
+    "otp": "otp_screen",
+    "verification": "otp_screen",
+    "verify code": "otp_screen",
+    "forgot password": "forgot_password_screen",
+    "reset password": "forgot_password_screen",
+    "password recovery": "forgot_password_screen",
+    # Scheduling
+    "calendar view": "calendar_screen",
+    "schedule view": "calendar_screen",
+    "month view": "calendar_screen",
+    "appointment list": "appointment_list_screen",
+    "appointments": "appointment_list_screen",
+    "my appointments": "appointment_list_screen",
+    # Order / Tracking
+    "order tracking": "order_tracking_screen",
+    "shipment": "order_tracking_screen",
+    "track order": "order_tracking_screen",
+    "delivery tracking": "order_tracking_screen",
+    # Admin / Data Management
+    "user management": "table_view_screen",
+    "data table": "table_view_screen",
+    "manage users": "table_view_screen",
+    "file upload": "file_upload_screen",
+    "document upload": "file_upload_screen",
+    "upload document": "file_upload_screen",
+    "generate report": "report_screen",
+    "export report": "report_screen",
+    "reports dashboard": "report_screen",
+    # Banking & Fintech
+    "account overview": "account_overview_screen",
+    "account balance": "account_overview_screen",
+    "my account": "account_overview_screen",
+    "bank account": "account_overview_screen",
+    "transaction history": "transaction_history_screen",
+    "transactions": "transaction_history_screen",
+    "statement": "transaction_history_screen",
+    "fund transfer": "fund_transfer_screen",
+    "money transfer": "fund_transfer_screen",
+    "send money": "fund_transfer_screen",
+    "upi transfer": "fund_transfer_screen",
+    "neft": "fund_transfer_screen",
+    "card management": "card_management_screen",
+    "manage card": "card_management_screen",
+    "credit card": "card_management_screen",
+    "debit card": "card_management_screen",
+    "kyc verification": "kyc_verification_screen",
+    "identity verification": "kyc_verification_screen",
+    "document verification": "kyc_verification_screen",
+    "loan application": "loan_application_screen",
+    "apply loan": "loan_application_screen",
+    "emi calculator": "loan_application_screen",
+    "loan": "loan_application_screen",
+    "investment dashboard": "investment_dashboard_screen",
+    "portfolio": "investment_dashboard_screen",
+    "investments": "investment_dashboard_screen",
+    "mutual fund": "investment_dashboard_screen",
+    "sip": "investment_dashboard_screen",
+    "bill payment": "bill_payment_screen",
+    "pay bill": "bill_payment_screen",
+    "utility payment": "bill_payment_screen",
+    "recharge": "bill_payment_screen",
+    # Insurance
+    "policy list": "policy_list_screen",
+    "my policies": "policy_list_screen",
+    "insurance policies": "policy_list_screen",
+    "claim submission": "claim_submission_screen",
+    "file claim": "claim_submission_screen",
+    "submit claim": "claim_submission_screen",
+    "insurance claim": "claim_submission_screen",
+    "policy detail": "policy_detail_screen",
+    "policy details": "policy_detail_screen",
+    "coverage detail": "policy_detail_screen",
+    # E-Commerce (extended)
+    "product grid": "product_grid_screen",
+    "product listing": "product_grid_screen",
+    "shop": "product_grid_screen",
+    "store": "product_grid_screen",
+    "order history": "order_history_screen",
+    "my orders": "order_history_screen",
+    "past orders": "order_history_screen",
+    "seller dashboard": "seller_dashboard_screen",
+    "vendor dashboard": "seller_dashboard_screen",
+    "merchant dashboard": "seller_dashboard_screen",
+    "review": "review_screen",
+    "write review": "review_screen",
+    "rating": "review_screen",
+    "feedback": "review_screen",
+    # Logistics & Delivery
+    "track delivery": "delivery_tracking_screen",
+    "live tracking": "delivery_tracking_screen",
+    "driver dashboard": "driver_dashboard_screen",
+    "driver home": "driver_dashboard_screen",
+    "rider dashboard": "driver_dashboard_screen",
+    "warehouse": "warehouse_screen",
+    "inventory management": "warehouse_screen",
+    "stock management": "warehouse_screen",
+    "inventory": "warehouse_screen",
+    # Education & EdTech
+    "course list": "course_list_screen",
+    "my courses": "course_list_screen",
+    "browse courses": "course_list_screen",
+    "course catalog": "course_list_screen",
+    "lesson player": "lesson_player_screen",
+    "video lesson": "lesson_player_screen",
+    "watch lesson": "lesson_player_screen",
+    "course content": "lesson_player_screen",
+    "quiz": "quiz_screen",
+    "assessment": "quiz_screen",
+    "test": "quiz_screen",
+    "examination": "quiz_screen",
+    "student dashboard": "student_dashboard_screen",
+    "learner dashboard": "student_dashboard_screen",
+    "my learning": "student_dashboard_screen",
+    "classroom": "classroom_screen",
+    "live class": "classroom_screen",
+    "virtual classroom": "classroom_screen",
+    "live session": "classroom_screen",
+    # Real Estate & Property
+    "property list": "property_list_screen",
+    "property listing": "property_list_screen",
+    "properties": "property_list_screen",
+    "find property": "property_list_screen",
+    "property detail": "property_detail_screen",
+    "property details": "property_detail_screen",
+    "house detail": "property_detail_screen",
+    "virtual tour": "virtual_tour_screen",
+    "360 view": "virtual_tour_screen",
+    "property tour": "virtual_tour_screen",
+    # Food & Restaurant
+    "menu": "menu_screen",
+    "food menu": "menu_screen",
+    "restaurant menu": "menu_screen",
+    "order food": "menu_screen",
+    "order status": "order_status_screen",
+    "food tracking": "order_status_screen",
+    "delivery status": "order_status_screen",
+    "restaurant list": "restaurant_list_screen",
+    "find restaurant": "restaurant_list_screen",
+    "nearby restaurant": "restaurant_list_screen",
+    "food delivery": "restaurant_list_screen",
+    "table reservation": "table_reservation_screen",
+    "book table": "table_reservation_screen",
+    "reserve table": "table_reservation_screen",
+    "restaurant booking": "table_reservation_screen",
+    # Travel & Hospitality
+    "flight search": "flight_search_screen",
+    "search flights": "flight_search_screen",
+    "book flight": "flight_search_screen",
+    "flight booking": "flight_search_screen",
+    "hotel list": "hotel_list_screen",
+    "find hotel": "hotel_list_screen",
+    "hotel search": "hotel_list_screen",
+    "hotel booking": "hotel_list_screen",
+    "booking summary": "booking_summary_screen",
+    "trip summary": "booking_summary_screen",
+    "booking confirmation": "booking_summary_screen",
+    "itinerary": "itinerary_screen",
+    "trip planner": "itinerary_screen",
+    "travel plan": "itinerary_screen",
+    "trip details": "itinerary_screen",
+    # HR & Workforce
+    "employee directory": "employee_directory_screen",
+    "staff directory": "employee_directory_screen",
+    "team directory": "employee_directory_screen",
+    "people": "employee_directory_screen",
+    "leave request": "leave_request_screen",
+    "apply leave": "leave_request_screen",
+    "time off": "leave_request_screen",
+    "leave management": "leave_request_screen",
+    "timesheet": "timesheet_screen",
+    "time tracking": "timesheet_screen",
+    "log hours": "timesheet_screen",
+    "work hours": "timesheet_screen",
+    "payslip": "payslip_screen",
+    "salary slip": "payslip_screen",
+    "pay stub": "payslip_screen",
+    "compensation": "payslip_screen",
+    # Social & Community
+    "feed": "feed_screen",
+    "news feed": "feed_screen",
+    "social feed": "feed_screen",
+    "posts": "feed_screen",
+    "story": "story_view_screen",
+    "stories": "story_view_screen",
+    "status update": "story_view_screen",
+    "group list": "group_list_screen",
+    "communities": "group_list_screen",
+    "groups": "group_list_screen",
+    "community": "group_list_screen",
+    "event": "event_screen",
+    "events": "event_screen",
+    "meetup": "event_screen",
+    "event details": "event_screen",
+    # IoT & Smart Home
+    "device grid": "device_grid_screen",
+    "my devices": "device_grid_screen",
+    "smart home": "device_grid_screen",
+    "connected devices": "device_grid_screen",
+    "device control": "device_control_screen",
+    "thermostat": "device_control_screen",
+    "device settings": "device_control_screen",
+    "smart control": "device_control_screen",
+    "alerts": "alerts_screen",
+    "device alerts": "alerts_screen",
+    "sensor alerts": "alerts_screen",
+    "home alerts": "alerts_screen",
+    # Media / Settings
+    "gallery": "media_gallery",
+    "media": "media_gallery",
+    "photo": "media_gallery",
+    "upload": "media_gallery",
+    "setting": "settings_screen",
+    "preference": "settings_screen",
+    "configuration": "settings_screen",
+    "edit profile": "profile_edit",
+    "account": "profile_edit",
+}
 
 
 def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
@@ -162,15 +440,33 @@ def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
 
     Maps enabled features to screen templates using knowledge base patterns.
     Each screen includes the feature_id so the frontend can show/hide screens on toggle.
+    Deduplicates by (app_id, template) so the same template can appear
+    in different apps.
     """
     screen_map = _build_screen_map()
     screens: list[dict] = []
-    seen_templates: set[str] = set()
+    # Deduplicate by (app_id, template) — allows same template in different apps
+    seen: set[tuple[str, str]] = set()
 
-    # Always include splash
-    screens.append({"id": "splash", "template": "splash_screen", "feature_id": None})
+    # Collect unique app_ids to add splash per app
+    app_ids_seen: set[str] = set()
 
     for mod in feature_tree:
+        app_id = mod.get("app_id", "main")
+
+        # Add splash screen once per app
+        if app_id not in app_ids_seen:
+            app_ids_seen.add(app_id)
+            key = (app_id, "splash_screen")
+            if key not in seen:
+                seen.add(key)
+                screens.append({
+                    "id": f"splash-{app_id}",
+                    "template": "splash_screen",
+                    "feature_id": None,
+                    "app_id": app_id,
+                })
+
         # Try module-level mapping from knowledge base
         mod_name = mod.get("module_name", "").lower()
         try:
@@ -179,9 +475,9 @@ def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
             for kb_mod, templates in module_templates.items():
                 if kb_mod.lower() == mod_name and templates:
                     for tmpl in templates:
-                        if tmpl not in seen_templates:
-                            seen_templates.add(tmpl)
-                            # Find first enabled feature in this module for the feature_id
+                        key = (app_id, tmpl)
+                        if key not in seen:
+                            seen.add(key)
                             first_feat = next(
                                 (f for f in mod.get("features", []) if f.get("enabled")),
                                 mod.get("features", [{}])[0] if mod.get("features") else {},
@@ -191,6 +487,7 @@ def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
                                 "template": tmpl,
                                 "feature_id": first_feat.get("feature_id"),
                                 "enabled": first_feat.get("enabled", True),
+                                "app_id": app_id,
                             })
         except Exception:
             pass
@@ -204,14 +501,17 @@ def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
                     template = tmpl
                     break
 
-            if template and template not in seen_templates:
-                seen_templates.add(template)
-                screens.append({
-                    "id": f"screen-{feat.get('feature_id', '')}",
-                    "template": template,
-                    "feature_id": feat.get("feature_id"),
-                    "enabled": feat.get("enabled", True),
-                })
+            if template:
+                key = (app_id, template)
+                if key not in seen:
+                    seen.add(key)
+                    screens.append({
+                        "id": f"screen-{feat.get('feature_id', '')}",
+                        "template": template,
+                        "feature_id": feat.get("feature_id"),
+                        "enabled": feat.get("enabled", True),
+                        "app_id": app_id,
+                    })
 
     return screens
 

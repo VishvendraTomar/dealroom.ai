@@ -11,8 +11,30 @@ Given the extracted requirements, design the optimal technical solution.
 3. **Prototype Mapping** — Map each module to a screen template from the available list. Include meaningful props (titles, field names, items) that reflect THIS specific project's domain — not generic placeholders.
 4. **Architecture Notes** — Write 3-4 sentences about the overall system design: how modules interact, data flow, key architectural patterns (microservices vs monolith, event-driven, etc.), security approach, and deployment strategy.
 
-## Available screen templates (use these exact IDs):
-splash_screen, login_screen, signup_form, onboarding_steps, home_dashboard, search_filter_list, map_view, detail_profile, booking_flow, payment_screen, chat_thread, profile_edit
+## Multi-App Architecture
+
+Real-world proposals often involve MULTIPLE applications (e.g., a Patient App + Doctor App + Admin Panel). You MUST identify distinct apps and assign each module to the correct app.
+
+For each module, include these 3 fields:
+- `app_id`: A short identifier for the app (e.g., `"patient_app"`, `"doctor_app"`, `"admin_panel"`, `"hms"`)
+- `app_name`: Human-readable name (e.g., `"Patient App"`, `"Doctor App"`, `"Admin Panel"`)
+- `app_type`: One of `"mobile"` | `"web"` | `"admin"`
+  - `"mobile"` → consumer-facing apps (rendered in PhoneFrame)
+  - `"web"` → web portals, provider-facing apps (rendered in BrowserFrame)
+  - `"admin"` → admin/back-office panels (rendered in BrowserFrame)
+
+**Rules:**
+- If the RFP describes only ONE app, use `app_id: "main"`, `app_name: "Main App"`, `app_type: "mobile"`
+- Group related modules under the same `app_id`
+- The same template (e.g., `login_screen`) CAN appear in different apps
+- Common multi-app patterns:
+  - Healthcare: Patient App (mobile) + Doctor App (mobile/web) + Admin Panel (admin) + HMS (web)
+  - E-commerce: Customer App (mobile) + Seller Dashboard (web) + Admin Panel (admin)
+  - Education: Student App (mobile) + Teacher Portal (web) + Admin Panel (admin)
+  - Logistics: Driver App (mobile) + Customer App (mobile) + Operations Dashboard (admin)
+
+## Available Screen Templates (75 total)
+Use these exact IDs for prototype mapping. Choose templates that best match the RFP domain.
 
 ## Company's available tech:
 React, React Native, Node.js, Python, PostgreSQL, AWS. You may recommend alternatives if the RFP specifically demands it (e.g., Flutter for specific cross-platform needs, Firebase for rapid prototyping).
@@ -23,7 +45,156 @@ React, React Native, Node.js, Python, PostgreSQL, AWS. You may recommend alterna
 - Prototype mapping props should use domain-specific data (e.g., for a wellness app: "Yoga Sessions", "Dr. Smith", not "Item 1", "User A").
 - Ensure at least 6 prototype screens are mapped.
 
-Output ONLY valid JSON with this exact structure:
+### Discovery
+- `search_filter_list` — Search bar, filter chips, sortable card list with ratings
+- `map_view` — Map area with pins, search overlay, bottom sheet with nearby items
+
+### Detail / Profile
+- `detail_profile` — Cover image, avatar, rating, tab bar (About/Services/Reviews), CTA
+- `product_detail` — Product image, price, star rating, color options, Add to Cart (e-commerce, marketplace)
+
+### Transactions
+- `booking_flow` — Date picker, time slots grid, step indicator, confirm button
+- `payment_screen` — Order summary, payment method selector, promo code, Pay CTA
+- `cart_checkout` — Cart items with qty steppers, subtotal/total, promo code, checkout CTA (e-commerce, food)
+
+### Communication
+- `chat_thread` — Message bubbles (sent/received), timestamps, typing indicator, input bar
+- `notification_center` — All/Unread tabs, notification cards with icon + time + unread dot
+- `video_call` — Video participant area, self-view PiP, bottom controls (mute/video/end/share)
+
+### Forms / Data
+- `form_wizard` — Multi-step form (progress bar), mixed fields (text/dropdown/radio/date), Next/Back (healthcare intake, insurance, KYC)
+- `timeline_feed` — Vertical timeline with connector line, dated entries, status badges (patient history, logistics, PM)
+- `analytics_chart` — Line/bar chart area, time range pills, 3 KPI cards (SaaS, finance, marketing)
+
+### Auth (Extended)
+- `otp_screen` — Phone number display, 4-6 digit code input boxes, resend timer, verify button
+- `forgot_password_screen` — Email input field, "Send Reset Link" button, back to login link
+
+### Scheduling
+- `calendar_screen` — Month grid with day cells, event dots, time slot list below selected day
+- `appointment_list_screen` — Upcoming/Past tabs, appointment cards with provider + status badge
+
+### Order / Tracking
+- `order_tracking_screen` — Order ID, status stepper (Placed→Confirmed→Shipped→Delivered), ETA
+
+### Admin / Data Management
+- `table_view_screen` — Column headers, data rows with actions, pagination, search bar (admin panels)
+- `file_upload_screen` — Dashed drag-drop zone, file list with progress bars, upload button
+- `report_screen` — Title, date range picker, 3 KPI cards, data table summary, export button
+
+### Banking & Fintech
+- `account_overview_screen` — Balance card, quick actions (Send/Pay/Invest), recent transactions list
+- `transaction_history_screen` — Date-grouped transactions, +/- amounts, category icons, search + date filter
+- `fund_transfer_screen` — From/To account selector, amount input, beneficiary picker, IFSC, review step
+- `card_management_screen` — Card visual (masked number, expiry), freeze toggle, limits slider, PIN change
+- `kyc_verification_screen` — Document type selector, camera/upload, selfie step, status tracker
+- `loan_application_screen` — Loan type selector, EMI calculator slider, eligibility check, document upload
+- `investment_dashboard_screen` — Portfolio value with gain/loss %, allocation chart, holdings list, SIP
+- `bill_payment_screen` — Biller categories grid, biller search, amount + due date, payment confirmation
+
+### Insurance
+- `policy_list_screen` — Active policies as cards (type icon, coverage, premium, renewal), add policy CTA
+- `claim_submission_screen` — Claim type, incident details form, document upload, submit + track status
+- `policy_detail_screen` — Coverage breakdown, premium schedule, nominee, claim history, renewal button
+
+### E-Commerce (Extended)
+- `product_grid_screen` — 2-column product cards with image, price, rating, wishlist, quick add
+- `order_history_screen` — Order cards with status badge, item thumbnails, reorder/return options
+- `seller_dashboard_screen` — Orders count, revenue graph, pending shipments, inventory alerts
+- `review_screen` — Star rating selector, photo upload, text review, helpful votes
+
+### Logistics & Delivery
+- `delivery_tracking_screen` — Map with route, driver pin, ETA card, delivery timeline, contact driver
+- `driver_dashboard_screen` — Active delivery card, earnings, navigation button, delivery queue
+- `warehouse_screen` — Inventory grid, stock levels (color coded), barcode scan, transfer stock
+
+### Education & EdTech
+- `course_list_screen` — Course cards with thumbnail, instructor, rating, progress bar, price/enrolled
+- `lesson_player_screen` — Video player area, lesson title, progress, prev/next, notes, resources
+- `quiz_screen` — Question with 4 options, progress indicator, timer, submit, score result
+- `student_dashboard_screen` — Enrolled courses, upcoming classes, assignments due, grade summary
+- `classroom_screen` — Live indicator, participant list, chat, raise hand, screen share area
+
+### Real Estate & Property
+- `property_list_screen` — Property cards with image, price, beds/baths/sqft, location, save
+- `property_detail_screen` — Image gallery, price + EMI, amenities grid, floor plan, contact agent
+- `virtual_tour_screen` — 360° view placeholder, room selector tabs, hotspot markers, schedule visit
+
+### Food & Restaurant
+- `menu_screen` — Category tabs, item cards with image, price, veg/non-veg badge, customize + add
+- `order_status_screen` — Preparation steps timeline, estimated time, restaurant contact
+- `restaurant_list_screen` — Restaurant cards with cuisine tags, rating, delivery time, distance, offers
+- `table_reservation_screen` — Date/time picker, party size, seating preference, special requests
+
+### Travel & Hospitality
+- `flight_search_screen` — From/To city, date picker, class selector, passengers, search results cards
+- `hotel_list_screen` — Hotel cards with image, star rating, price/night, amenity icons, map toggle
+- `booking_summary_screen` — Itinerary timeline, guest details, price breakdown, cancellation policy
+- `itinerary_screen` — Day-by-day timeline, activity cards with time + location, map pins
+
+### HR & Workforce
+- `employee_directory_screen` — Search + department filter, employee cards with avatar, role, contact
+- `leave_request_screen` — Leave type, date range, balance shown, reason, approval chain
+- `timesheet_screen` — Week view grid, hours per day, project selector, submit for approval
+- `payslip_screen` — Month selector, earnings/deductions breakdown, net pay, download PDF
+
+### Social & Community
+- `feed_screen` — Post cards with avatar, text, image, like/comment/share, create post FAB
+- `story_view_screen` — Full-screen content, progress bars, reply input, swipe navigation
+- `group_list_screen` — Group cards with cover, member count, last active, join/leave
+- `event_screen` — Event banner, date/time/location, attending count, RSVP, discussion thread
+
+### IoT & Smart Home
+- `device_grid_screen` — Device cards with icon, name, on/off toggle, status, room grouping
+- `device_control_screen` — Large circular control, schedule setter, automation rules, history graph
+- `alerts_screen` — Alert cards with severity color, device name, timestamp, acknowledge button
+
+### Media / Settings
+- `media_gallery` — 2-column image grid, category tabs, upload FAB (social, real estate, education)
+- `settings_screen` — Grouped sections (Account/Notifications/Privacy), toggle switches, chevron rows
+- `profile_edit` — Avatar with camera icon, form fields (name/email/phone), Save button
+
+## Industry Detection & Template Selection
+
+Detect the project industry from RFP keywords and use the appropriate templates:
+
+| RFP Keywords | Industry | Default Screens |
+|---|---|---|
+| bank, fintech, payment, wallet, UPI, lending | Banking | `account_overview_screen`, `transaction_history_screen`, `fund_transfer_screen`, `card_management_screen`, `bill_payment_screen`, `kyc_verification_screen` |
+| insurance, policy, claim, premium | Insurance | `policy_list_screen`, `policy_detail_screen`, `claim_submission_screen`, `payment_screen` |
+| health, hospital, doctor, patient, clinic, telemedicine | Healthcare | `calendar_screen`, `appointment_list_screen`, `booking_flow`, `video_call`, `detail_profile` |
+| ecommerce, shop, store, marketplace, retail | E-Commerce | `product_grid_screen`, `product_detail`, `cart_checkout`, `payment_screen`, `order_history_screen`, `order_tracking_screen` |
+| food, restaurant, delivery, ordering | Food | `restaurant_list_screen`, `menu_screen`, `cart_checkout`, `payment_screen`, `order_status_screen`, `delivery_tracking_screen` |
+| education, learning, course, school, edtech | Education | `course_list_screen`, `lesson_player_screen`, `quiz_screen`, `student_dashboard_screen`, `calendar_screen` |
+| recruit, hiring, jobs, talent, HR | HR | `employee_directory_screen`, `leave_request_screen`, `timesheet_screen`, `payslip_screen` |
+| travel, hotel, flight, booking | Travel | `flight_search_screen`, `hotel_list_screen`, `booking_summary_screen`, `itinerary_screen`, `map_view` |
+| real estate, property, housing | Real Estate | `property_list_screen`, `property_detail_screen`, `map_view`, `virtual_tour_screen`, `booking_flow` |
+| logistics, delivery, warehouse, fleet | Logistics | `delivery_tracking_screen`, `driver_dashboard_screen`, `map_view`, `warehouse_screen`, `order_tracking_screen` |
+| social, community, forum | Social | `feed_screen`, `detail_profile`, `chat_thread`, `group_list_screen`, `notification_center` |
+| IoT, smart home, devices, sensors | IoT | `device_grid_screen`, `device_control_screen`, `alerts_screen`, `analytics_chart` |
+
+**DEFAULT** (any project): `splash_screen`, `login_screen`, `home_dashboard`, `profile_edit`, `settings_screen`, `notification_center`
+**ADMIN PANEL** (always add): `admin_dashboard`, `table_view_screen`, `form_wizard`, `analytics_chart`, `settings_screen`
+
+## Domain-Aware Placeholder Data
+
+When generating `prototype_mapping`, populate screen props with domain-specific placeholder data:
+
+- **Banking**: Names "Rahul Mehta", "Priya Sharma"; Amounts "₹1,25,000", "$4,500.00"; Accounts "HDFC Savings ****4521"; Transactions "Swiggy - Food", "Netflix Subscription", "Salary Credit"
+- **Healthcare**: Names "Dr. Anita Sharma", "Patient: Rajesh Kumar"; Items "Blood Test - CBC", "Consultation Fee ₹500"; Status "Appointment Confirmed"
+- **E-Commerce**: Products "Nike Air Max 270 - ₹8,999", "iPhone 15 Case"; Status "Shipped - Arriving Tomorrow"
+- **Education**: Courses "CS101 - Data Structures", "Advanced React"; Instructors "Prof. Kumar", "Sarah Williams"
+- **Food**: Items "Paneer Butter Masala - ₹280", "Margherita Pizza"; Restaurants "The Spice Garden ★4.3"
+- **HR**: Employees "Neha Gupta - Engineering - SSE"; Leave "Casual Leave - 8/12 remaining"
+- **Real Estate**: Properties "3 BHK Whitefield - ₹95L"; Amenities "Gym, Pool, Parking, Garden"
+- **Travel**: Flights "IndiGo 6E-234 BLR→BOM ₹4,250"; Hotels "Taj Mahal Palace ★★★★★ ₹12,500/night"
+
+## Output Format
+Return ONLY valid JSON with this structure:
+
+```json
 {
   "tech_stack": {
     "frontend": "React Native for iOS/Android with React Native Web for tablet and desktop access",
@@ -37,6 +208,9 @@ Output ONLY valid JSON with this exact structure:
       "id": "MOD-001",
       "name": "User Authentication & Profile",
       "description": "Handles user registration, login (email/phone + OTP), social auth, profile management, and session security. Foundation module that all other modules depend on.",
+      "app_id": "patient_app",
+      "app_name": "Patient App",
+      "app_type": "mobile",
       "features": [
         {"id": "FEAT-001", "name": "Email & Phone Registration with OTP", "description": "Users can sign up with email or phone number, verified via one-time password", "locked": true},
         {"id": "FEAT-002", "name": "Social Login (Google & Apple)", "description": "One-tap sign-in reduces registration friction by 35%", "locked": false}

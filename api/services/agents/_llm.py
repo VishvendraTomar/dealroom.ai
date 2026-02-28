@@ -1,10 +1,13 @@
 import json
+import logging
 import re
 from typing import AsyncGenerator
 
 import httpx
 
 from config import OPENROUTER_BASE_URL, MODEL_MAIN, MODEL_FAST, settings
+
+logger = logging.getLogger(__name__)
 
 
 def _repair_truncated_json(text: str) -> str:
@@ -107,10 +110,12 @@ async def call_llm(
     system_prompt: str,
     user_content: str,
     model: str = MODEL_FAST,
+    max_tokens: int = 4096,
+    json_mode: bool = False,
 ) -> str:
     """Non-streaming LLM call. Returns the full response text."""
     chunks: list[str] = []
-    async for chunk in call_llm_streaming(system_prompt, user_content, model):
+    async for chunk in call_llm_streaming(system_prompt, user_content, model, max_tokens=max_tokens, json_mode=json_mode):
         chunks.append(chunk)
     return "".join(chunks)
 
@@ -119,8 +124,15 @@ async def call_llm_streaming(
     system_prompt: str,
     user_content: str,
     model: str = MODEL_MAIN,
+    max_tokens: int = 4096,
+    json_mode: bool = False,
 ) -> AsyncGenerator[str, None]:
-    """Call OpenRouter with streaming. Yields text chunks."""
+    """Call OpenRouter with streaming. Yields text chunks.
+
+    Args:
+        max_tokens: Maximum output tokens. Use 16384 for large JSON outputs.
+        json_mode: If True, set response_format to json_object (GPT-4o).
+    """
 
     headers = {
         "Authorization": f"Bearer {settings.OPENROUTER_API_KEY}",
@@ -137,7 +149,17 @@ async def call_llm_streaming(
         ],
         "stream": True,
         "temperature": 0.3,
+        "max_tokens": max_tokens,
     }
+
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+
+    logger.info(
+        "LLM call: model=%s max_tokens=%d json_mode=%s prompt_len=%d user_len=%d",
+        model, max_tokens, json_mode, len(system_prompt), len(user_content),
+    )
+
 
     timeout = httpx.Timeout(connect=15, read=120, write=15, pool=15)
     async with httpx.AsyncClient(timeout=timeout) as client:

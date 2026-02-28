@@ -52,7 +52,7 @@ async def upload_rfp(
             )
         ).order_by(Proposal.created_at.desc())
         row = await db.execute(stmt)
-        existing = row.scalar_one_or_none()
+        existing = row.scalars().first()
 
     if existing:
         if existing.status in ("draft", "parsing", "analyzing", "analyzed"):

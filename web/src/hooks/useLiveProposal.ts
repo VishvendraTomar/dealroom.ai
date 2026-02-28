@@ -21,6 +21,9 @@ export interface Feature {
 export interface Module {
   module_id: string;
   module_name: string;
+  app_id?: string;
+  app_name?: string;
+  app_type?: "mobile" | "web" | "admin";
   features: Feature[];
 }
 
@@ -76,6 +79,7 @@ export interface PrototypeScreen {
   template: string;
   feature_id?: string | null;
   enabled?: boolean;
+  app_id?: string;
   props?: Record<string, unknown>;
 }
 

@@ -1,11 +1,15 @@
 "use client";
 
+import { useMemo } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Package,
   Lock,
   CheckCircle2,
   AlertTriangle,
+  Smartphone,
+  Monitor,
+  Shield,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +45,12 @@ const PRIORITY_STYLE: Record<string, string> = {
   wont: "bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-200 dark:border-red-500/30",
 };
 
+const APP_TYPE_ICON: Record<string, typeof Smartphone> = {
+  mobile: Smartphone,
+  web: Monitor,
+  admin: Shield,
+};
+
 function featureCost(f: Feature): number {
   return f.hours_frontend * 80 + f.hours_backend * 90;
 }
@@ -55,6 +65,14 @@ function enabledCount(mod: Module): number {
   return mod.features.filter((f) => f.enabled).length;
 }
 
+interface AppGroup {
+  app_id: string;
+  app_name: string;
+  app_type: string;
+  modules: Module[];
+  totalCost: number;
+}
+
 export function ScopeConfigurator({
   featureTree,
   togglingFeature,
@@ -64,6 +82,32 @@ export function ScopeConfigurator({
   onToggle,
   observeSection,
 }: ScopeConfiguratorProps) {
+  // Group modules by app_id
+  const appGroups = useMemo<AppGroup[]>(() => {
+    const groupMap = new Map<string, AppGroup>();
+
+    for (const mod of featureTree) {
+      const appId = mod.app_id || "main";
+      const existing = groupMap.get(appId);
+      if (existing) {
+        existing.modules.push(mod);
+        existing.totalCost += moduleCost(mod);
+      } else {
+        groupMap.set(appId, {
+          app_id: appId,
+          app_name: mod.app_name || "Main App",
+          app_type: mod.app_type || "mobile",
+          modules: [mod],
+          totalCost: moduleCost(mod),
+        });
+      }
+    }
+
+    return Array.from(groupMap.values());
+  }, [featureTree]);
+
+  const isMultiApp = appGroups.length > 1;
+
   return (
     <div>
       <motion.div
@@ -82,72 +126,139 @@ export function ScopeConfigurator({
 
         <Card className="border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b] shadow-sm">
           <CardContent className="p-5">
-            <Accordion
-              type="multiple"
-              defaultValue={
-                [featureTree[0]?.module_id].filter(Boolean) as string[]
-              }
-              className="space-y-2"
-            >
-              {featureTree.map((mod) => (
-                <AccordionItem
-                  key={mod.module_id}
-                  value={mod.module_id}
-                  className="rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700"
-                  ref={(el: HTMLDivElement | null) =>
-                    observeSection?.(el, mod.module_id, mod.module_name)
-                  }
-                >
-                  <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-gray-50 dark:hover:bg-slate-800">
-                    <div className="flex items-center justify-between w-full pr-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-sm text-gray-900 dark:text-slate-200">
-                          {mod.module_name}
+            {isMultiApp ? (
+              <div className="space-y-5">
+                {appGroups.map((group) => {
+                  const AppIcon = APP_TYPE_ICON[group.app_type] || Smartphone;
+                  return (
+                    <div key={group.app_id}>
+                      {/* App header */}
+                      <div className="flex items-center justify-between mb-2.5">
+                        <div className="flex items-center gap-2">
+                          <AppIcon className="size-4 text-gray-500 dark:text-slate-400" />
+                          <span className="text-sm font-semibold text-gray-900 dark:text-white">
+                            {group.app_name}
+                          </span>
+                        </div>
+                        <span className="text-xs font-mono text-gray-500 dark:text-slate-400">
+                          ${group.totalCost.toLocaleString()}
                         </span>
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] text-gray-500 dark:text-slate-400 border-gray-300 dark:border-slate-600"
-                        >
-                          {enabledCount(mod)}/{mod.features.length}
-                        </Badge>
                       </div>
-                      <span className="text-xs font-mono mr-2 text-gray-500 dark:text-slate-400">
-                        ${moduleCost(mod).toLocaleString()}
-                      </span>
+                      <ModuleAccordion
+                        modules={group.modules}
+                        togglingFeature={togglingFeature}
+                        lastToggledId={lastToggledId}
+                        lastImpactNote={lastImpactNote}
+                        lastToggleEnabled={lastToggleEnabled}
+                        onToggle={onToggle}
+                        observeSection={observeSection}
+                      />
                     </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="px-4 pb-4">
-                    <div className="space-y-3">
-                      {mod.features.map((feat) => (
-                        <FeatureRow
-                          key={feat.feature_id}
-                          feature={feat}
-                          isToggling={togglingFeature === feat.feature_id}
-                          showImpact={lastToggledId === feat.feature_id}
-                          impactNote={
-                            lastToggledId === feat.feature_id
-                              ? lastImpactNote
-                              : null
-                          }
-                          impactIsPositive={
-                            lastToggledId === feat.feature_id
-                              ? lastToggleEnabled
-                              : true
-                          }
-                          onToggle={(enabled) =>
-                            onToggle(feat.feature_id, enabled)
-                          }
-                        />
-                      ))}
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
+                  );
+                })}
+              </div>
+            ) : (
+              <ModuleAccordion
+                modules={featureTree}
+                togglingFeature={togglingFeature}
+                lastToggledId={lastToggledId}
+                lastImpactNote={lastImpactNote}
+                lastToggleEnabled={lastToggleEnabled}
+                onToggle={onToggle}
+                observeSection={observeSection}
+              />
+            )}
           </CardContent>
         </Card>
       </motion.div>
     </div>
+  );
+}
+
+function ModuleAccordion({
+  modules,
+  togglingFeature,
+  lastToggledId,
+  lastImpactNote,
+  lastToggleEnabled,
+  onToggle,
+  observeSection,
+}: {
+  modules: Module[];
+  togglingFeature: string | null;
+  lastToggledId: string | null;
+  lastImpactNote: string | null;
+  lastToggleEnabled: boolean;
+  onToggle: (featureId: string, enabled: boolean) => void;
+  observeSection?: (
+    el: HTMLElement | null,
+    moduleId: string,
+    moduleName: string,
+  ) => void;
+}) {
+  return (
+    <Accordion
+      type="multiple"
+      defaultValue={
+        [modules[0]?.module_id].filter(Boolean) as string[]
+      }
+      className="space-y-2"
+    >
+      {modules.map((mod) => (
+        <AccordionItem
+          key={mod.module_id}
+          value={mod.module_id}
+          className="rounded-lg overflow-hidden border border-gray-200 dark:border-slate-700"
+          ref={(el: HTMLDivElement | null) =>
+            observeSection?.(el, mod.module_id, mod.module_name)
+          }
+        >
+          <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-gray-50 dark:hover:bg-slate-800">
+            <div className="flex items-center justify-between w-full pr-2">
+              <div className="flex items-center gap-2">
+                <span className="font-medium text-sm text-gray-900 dark:text-slate-200">
+                  {mod.module_name}
+                </span>
+                <Badge
+                  variant="outline"
+                  className="text-[10px] text-gray-500 dark:text-slate-400 border-gray-300 dark:border-slate-600"
+                >
+                  {enabledCount(mod)}/{mod.features.length}
+                </Badge>
+              </div>
+              <span className="text-xs font-mono mr-2 text-gray-500 dark:text-slate-400">
+                ${moduleCost(mod).toLocaleString()}
+              </span>
+            </div>
+          </AccordionTrigger>
+          <AccordionContent className="px-4 pb-4">
+            <div className="space-y-3">
+              {mod.features.map((feat) => (
+                <FeatureRow
+                  key={feat.feature_id}
+                  feature={feat}
+                  isToggling={togglingFeature === feat.feature_id}
+                  showImpact={lastToggledId === feat.feature_id}
+                  impactNote={
+                    lastToggledId === feat.feature_id
+                      ? lastImpactNote
+                      : null
+                  }
+                  impactIsPositive={
+                    lastToggledId === feat.feature_id
+                      ? lastToggleEnabled
+                      : true
+                  }
+                  onToggle={(enabled) =>
+                    onToggle(feat.feature_id, enabled)
+                  }
+                />
+              ))}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      ))}
+    </Accordion>
   );
 }
 

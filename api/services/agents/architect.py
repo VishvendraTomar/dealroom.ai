@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR
 from services.agents._llm import call_llm_streaming, extract_json
 from services.knowledge_loader import get_knowledge_summary_for_architect
+
+logger = logging.getLogger(__name__)
 
 
 def _load_prompt() -> str:
@@ -35,12 +38,16 @@ async def run_architect(
         constraints = "\n".join(f"- {i['value']}" for i in interventions)
         user_content += f"\n\nUser constraints to consider:\n{constraints}"
 
+    logger.info("Architect: user_content length=%d chars", len(user_content))
+
     yield {"event": "agent_start", "agent": "architect", "status": "Designing solution..."}
 
     full_response = ""
-    async for chunk in call_llm_streaming(system_prompt, user_content):
+    async for chunk in call_llm_streaming(system_prompt, user_content, max_tokens=16384, json_mode=True):
         full_response += chunk
         yield {"event": "agent_stream", "agent": "architect", "chunk": chunk}
+
+    logger.info("Architect: received %d chars of response", len(full_response))
 
     try:
         parsed = _extract_json(full_response)
@@ -50,7 +57,11 @@ async def run_architect(
             yield {"event": "agent_insight", "agent": "architect", "text": insight}
 
         yield {"event": "agent_done", "agent": "architect", "status": "Architecture complete", "result": parsed}
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "Architect JSON parsing failed: %s | Response length: %d chars | Tail: %s",
+            exc, len(full_response), full_response[-300:] if full_response else "(empty)",
+        )
         yield {
             "event": "agent_insight",
             "agent": "architect",
