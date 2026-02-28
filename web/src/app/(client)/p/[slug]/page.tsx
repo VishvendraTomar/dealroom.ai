@@ -59,7 +59,10 @@ import { ShareDialog } from "@/components/ShareDialog";
 
 // ─── Analytics Tracker ──────────────────────────────────
 
-function useAnalyticsTracker(slug: string, wsSendSectionView?: (section: string) => void) {
+function useAnalyticsTracker(
+  slug: string,
+  wsSendSectionView?: (section: string) => void,
+) {
   const pageLoadTime = useRef(Date.now());
   const sectionTimers = useRef<Map<string, number>>(new Map());
 
@@ -126,20 +129,20 @@ function useAnalyticsTracker(slug: string, wsSendSectionView?: (section: string)
       sectionTimers.current.forEach((start, id) => {
         const duration = Math.round((Date.now() - start) / 1000);
         if (duration >= 2) {
-          const url = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/p/${slug}/track`;
+          const trackUrl = `${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/p/${slug}/track`;
           const body = JSON.stringify({
             event_type: "section_view",
             event_data: { module_id: id, duration_seconds: duration },
           });
           navigator.sendBeacon(
-            url,
+            trackUrl,
             new Blob([body], { type: "application/json" }),
           );
         }
       });
 
       const totalTime = Math.round((Date.now() - pageLoadTime.current) / 1000);
-      const url = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/p/${slug}/track`;
+      const url = `${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/p/${slug}/track`;
       const body = JSON.stringify({
         event_type: "page_exit",
         event_data: { time_on_page_seconds: totalTime },
@@ -153,7 +156,6 @@ function useAnalyticsTracker(slug: string, wsSendSectionView?: (section: string)
 
   return { observeSection };
 }
-
 
 // ─── Helpers ────────────────────────────────────────────
 
@@ -232,9 +234,7 @@ export default function LivingProposalPage({
             <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
               Unable to load proposal
             </h2>
-            <p className="text-sm text-gray-500 dark:text-slate-400">
-              {error}
-            </p>
+            <p className="text-sm text-gray-500 dark:text-slate-400">{error}</p>
             <Button
               onClick={() => window.location.reload()}
               className="bg-blue-600 hover:bg-blue-500"
@@ -315,7 +315,6 @@ export default function LivingProposalPage({
           backgroundSize: "60px 60px",
         }}
       />
-
 
       <div className="relative z-10 mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         {/* Header */}
@@ -520,7 +519,6 @@ export default function LivingProposalPage({
                 </div>
               </CardContent>
             </Card>
-
           </div>
         </div>
 
