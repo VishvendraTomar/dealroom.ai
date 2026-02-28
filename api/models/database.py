@@ -44,6 +44,10 @@ class Proposal(Base):
     deal_stage = Column(String, default="gathering")  # gathering, analyzing, ready, shared
     selected_strategy = Column(String, nullable=True)
     living_proposal_data = Column(JSON, nullable=True)
+    budget_low = Column(Integer, nullable=True)       # USD, user-provided or AI-detected
+    budget_high = Column(Integer, nullable=True)      # USD
+    timeline_weeks_low = Column(Integer, nullable=True)
+    timeline_weeks_high = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=utcnow)
     shared_at = Column(DateTime, nullable=True)
 
@@ -125,6 +129,17 @@ class Discussion(Base):
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+
+        # Migrate: add constraint columns to existing proposals table
+        for col in ("budget_low", "budget_high", "timeline_weeks_low", "timeline_weeks_high"):
+            try:
+                await conn.execute(
+                    __import__("sqlalchemy").text(
+                        f"ALTER TABLE proposals ADD COLUMN {col} INTEGER"
+                    )
+                )
+            except Exception:
+                pass  # Column already exists
 
 
 async def get_db():

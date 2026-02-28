@@ -3,12 +3,15 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 from pathlib import Path
 
 from sqlalchemy import select
 
 from config import API_DIR
 from models.database import AnalysisState, Proposal, async_session
+
+logger = logging.getLogger(__name__)
 from services.agents.analyst import run_analyst, respond_to_challenge as analyst_respond
 from services.agents.architect import run_architect, challenge_analyst, respond_to_challenge as architect_respond
 from services.agents.estimator import run_estimator, challenge_architect
@@ -253,6 +256,22 @@ async def run_analysis(session_id: str):
 
             rfp_text = proposal.rfp_text or ""
 
+            # Load user-provided constraints (from pre-check gate)
+            user_budget = None
+            user_timeline = None
+            if proposal.budget_high:
+                user_budget = {
+                    "detection_type": "explicit",
+                    "amount_low": proposal.budget_low,
+                    "amount_high": proposal.budget_high,
+                }
+            if proposal.timeline_weeks_high:
+                user_timeline = {
+                    "detection_type": "explicit",
+                    "weeks_low": proposal.timeline_weeks_low,
+                    "weeks_high": proposal.timeline_weeks_high,
+                }
+
             if not rfp_text or len(rfp_text.strip()) < 20:
                 events.append({
                     "event": "error",
@@ -292,6 +311,20 @@ async def run_analysis(session_id: str):
             events.append(evt)
             if evt.get("event") == "agent_done":
                 analyst_result = evt.get("result", {})
+
+        # Override analyst budget/timeline signals with user-provided constraints
+        if user_budget:
+            analyst_result["budget_signals"] = {
+                **analyst_result.get("budget_signals", {}),
+                **user_budget,
+                "detected": True,
+            }
+        if user_timeline:
+            analyst_result["timeline_signals"] = {
+                **analyst_result.get("timeline_signals", {}),
+                **user_timeline,
+                "detected": True,
+            }
 
         # Evolution: Analyst phase
         evolution_trail.append({
@@ -405,86 +438,6 @@ async def run_analysis(session_id: str):
                             f"{mvp.must_have_weeks:.1f} weeks ({mvp.team_size} team)"
                         ),
                     })
-
-                # Step A: Handle missing constraints
-                if feasibility_result.missing_constraints:
-                    ask_back_questions = []
-
-                    if "budget" in feasibility_result.missing_constraints:
-                        ask_back_questions.append({
-                            "question_id": "budget_constraint",
-                            "type": "budget",
-                            "question": "No budget was specified in the RFP. What is the client's approximate budget range?",
-                            "context": (
-                                f"Based on scope ({mvp.feature_count} must-have features), "
-                                f"the minimum viable cost is ${mvp.must_have_cost:,.0f}."
-                            ),
-                            "options": [
-                                {"id": "under_mvp", "label": f"Under ${mvp.must_have_cost * 0.5:,.0f}", "value": {"low": 0, "high": mvp.must_have_cost * 0.5}},
-                                {"id": "around_mvp", "label": f"${mvp.must_have_cost * 0.5:,.0f} – ${mvp.must_have_cost:,.0f}", "value": {"low": mvp.must_have_cost * 0.5, "high": mvp.must_have_cost}},
-                                {"id": "comfortable", "label": f"${mvp.must_have_cost:,.0f} – ${mvp.must_have_cost * 1.5:,.0f}", "value": {"low": mvp.must_have_cost, "high": mvp.must_have_cost * 1.5}},
-                                {"id": "flexible", "label": f"Over ${mvp.must_have_cost * 1.5:,.0f}", "value": {"low": mvp.must_have_cost * 1.5, "high": mvp.must_have_cost * 2.5}},
-                                {"id": "no_constraint", "label": "Unknown / Skip", "value": None},
-                            ],
-                        })
-
-                    if "timeline" in feasibility_result.missing_constraints:
-                        ask_back_questions.append({
-                            "question_id": "timeline_constraint",
-                            "type": "timeline",
-                            "question": "No timeline was specified in the RFP. What is the expected delivery timeframe?",
-                            "context": (
-                                f"The minimum viable timeline for must-have features is "
-                                f"{mvp.must_have_weeks:.1f} weeks with a {mvp.team_size} team."
-                            ),
-                            "options": [
-                                {"id": "very_tight", "label": f"Under {max(2, int(mvp.must_have_weeks * 0.5))} weeks", "value": {"weeks_low": 0, "weeks_high": max(2, mvp.must_have_weeks * 0.5)}},
-                                {"id": "tight", "label": f"{int(mvp.must_have_weeks * 0.5)}–{int(mvp.must_have_weeks)} weeks", "value": {"weeks_low": mvp.must_have_weeks * 0.5, "weeks_high": mvp.must_have_weeks}},
-                                {"id": "standard", "label": f"{int(mvp.must_have_weeks)}–{int(mvp.must_have_weeks * 1.5)} weeks", "value": {"weeks_low": mvp.must_have_weeks, "weeks_high": mvp.must_have_weeks * 1.5}},
-                                {"id": "comfortable", "label": f"Over {int(mvp.must_have_weeks * 1.5)} weeks", "value": {"weeks_low": mvp.must_have_weeks * 1.5, "weeks_high": mvp.must_have_weeks * 2.5}},
-                                {"id": "no_constraint", "label": "No deadline / Skip", "value": None},
-                            ],
-                        })
-
-                    if ask_back_questions:
-                        try:
-                            responses = await _wait_for_ask_back(session_id, ask_back_questions, events)
-
-                            # Incorporate budget response
-                            budget_answer = responses.get("budget_constraint")
-                            if budget_answer and isinstance(budget_answer, dict):
-                                feasibility_result.budget_constraint.detection_type = "explicit"
-                                feasibility_result.budget_constraint.amount_low = budget_answer.get("low")
-                                feasibility_result.budget_constraint.amount_high = budget_answer.get("high")
-                                feasibility_result.budget_constraint.confidence = 1.0
-                                high = budget_answer.get("high")
-                                if high is not None and mvp.must_have_cost > 0:
-                                    feasibility_result.budget_feasible = high >= mvp.must_have_cost * 0.6
-                                    feasibility_result.budget_gap = high - mvp.must_have_cost
-
-                            # Incorporate timeline response
-                            timeline_answer = responses.get("timeline_constraint")
-                            if timeline_answer and isinstance(timeline_answer, dict):
-                                feasibility_result.timeline_constraint.detection_type = "explicit"
-                                feasibility_result.timeline_constraint.weeks_low = timeline_answer.get("weeks_low")
-                                feasibility_result.timeline_constraint.weeks_high = timeline_answer.get("weeks_high")
-                                feasibility_result.timeline_constraint.confidence = 1.0
-                                high_w = timeline_answer.get("weeks_high")
-                                if high_w is not None and mvp.must_have_weeks > 0:
-                                    feasibility_result.timeline_feasible = high_w >= mvp.must_have_weeks * 0.5
-                                    feasibility_result.timeline_gap = high_w - mvp.must_have_weeks
-
-                            events.append({
-                                "event": "agent_insight",
-                                "agent": "system",
-                                "text": "Constraints received. Rechecking feasibility…",
-                            })
-                        except asyncio.TimeoutError:
-                            events.append({
-                                "event": "agent_insight",
-                                "agent": "system",
-                                "text": "No response within timeout. Proceeding without budget/timeline constraints.",
-                            })
 
                 # Step B: Handle infeasibility
                 is_infeasible = (
@@ -616,6 +569,7 @@ async def run_analysis(session_id: str):
                 })
 
         except Exception as e:
+            logger.exception("Feasibility gateway error: %s", e)
             events.append({
                 "event": "agent_insight",
                 "agent": "system",

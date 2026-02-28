@@ -11,9 +11,10 @@ from pydantic import BaseModel
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from config import UPLOADS_DIR
+from config import UPLOADS_DIR, MODEL_FAST
 from models.database import DealSource, Proposal, get_db, async_session, generate_uuid
 from services.parser import parse_document
+from services.agents._llm import call_llm, extract_json
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +67,13 @@ class TextSourceRequest(BaseModel):
 class LinkSourceRequest(BaseModel):
     url: str
     display_name: str = ""
+
+
+class DealConstraints(BaseModel):
+    budget_low: Optional[int] = None
+    budget_high: Optional[int] = None
+    timeline_weeks_low: Optional[int] = None
+    timeline_weeks_high: Optional[int] = None
 
 
 # ─── Endpoints ────────────────────────────────────────────────────────────────
@@ -354,6 +362,114 @@ async def source_status(deal_id: str, source_id: str, db: AsyncSession = Depends
         "error_message": source.error_message,
         "char_count": len(source.content_text or ""),
         "preview": (source.content_text or "")[:200],
+    }
+
+
+@router.post("/api/deals/{deal_id}/pre-check")
+async def pre_check_deal(
+    deal_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Quick LLM scan of sources to detect if budget and timeline info exists."""
+    stmt = select(Proposal).where(Proposal.id == deal_id)
+    row = await db.execute(stmt)
+    proposal = row.scalar_one_or_none()
+    if not proposal:
+        raise HTTPException(status_code=404, detail="Deal not found")
+
+    # Gather all ready sources' content_text
+    stmt = (
+        select(DealSource)
+        .where(DealSource.proposal_id == deal_id, DealSource.status == "ready")
+        .order_by(DealSource.sort_order)
+    )
+    rows = await db.execute(stmt)
+    sources = rows.scalars().all()
+
+    if not sources:
+        raise HTTPException(status_code=400, detail="No ready sources to scan.")
+
+    # Combine source text (first 8000 chars — enough for budget/timeline detection)
+    combined = "\n\n".join(
+        f"[{s.display_name}]\n{s.content_text or ''}" for s in sources
+    )[:8000]
+
+    system_prompt = (
+        "You are a presales analyst. Scan the following RFP/project sources and extract budget and timeline information.\n"
+        "Return ONLY valid JSON with these exact keys:\n"
+        "{\n"
+        '  "budget_detected": true/false,\n'
+        '  "budget_amount_low": <number in USD or null>,\n'
+        '  "budget_amount_high": <number in USD or null>,\n'
+        '  "budget_text": "<exact quote from source or null>",\n'
+        '  "timeline_detected": true/false,\n'
+        '  "timeline_weeks_low": <number or null>,\n'
+        '  "timeline_weeks_high": <number or null>,\n'
+        '  "timeline_text": "<exact quote from source or null>"\n'
+        "}\n"
+        "If amounts are in other currencies (INR, EUR, etc.), convert to approximate USD.\n"
+        "If a single number is given (not a range), use it for both low and high."
+    )
+
+    try:
+        raw = await call_llm(system_prompt, combined, model=MODEL_FAST, max_tokens=512, json_mode=True)
+        result = extract_json(raw)
+    except Exception as e:
+        logger.error("Pre-check LLM call failed: %s", e)
+        # Return unknown for both — form will show
+        result = {
+            "budget_detected": False,
+            "budget_amount_low": None,
+            "budget_amount_high": None,
+            "budget_text": None,
+            "timeline_detected": False,
+            "timeline_weeks_low": None,
+            "timeline_weeks_high": None,
+            "timeline_text": None,
+        }
+
+    return {
+        "budget_detected": bool(result.get("budget_detected")),
+        "budget_amount_low": result.get("budget_amount_low"),
+        "budget_amount_high": result.get("budget_amount_high"),
+        "budget_text": result.get("budget_text"),
+        "timeline_detected": bool(result.get("timeline_detected")),
+        "timeline_weeks_low": result.get("timeline_weeks_low"),
+        "timeline_weeks_high": result.get("timeline_weeks_high"),
+        "timeline_text": result.get("timeline_text"),
+    }
+
+
+@router.post("/api/deals/{deal_id}/set-constraints")
+async def set_deal_constraints(
+    deal_id: str,
+    body: DealConstraints,
+    db: AsyncSession = Depends(get_db),
+):
+    """Save user-provided budget/timeline constraints to the Proposal."""
+    stmt = select(Proposal).where(Proposal.id == deal_id)
+    row = await db.execute(stmt)
+    proposal = row.scalar_one_or_none()
+    if not proposal:
+        raise HTTPException(status_code=404, detail="Deal not found")
+
+    if body.budget_low is not None:
+        proposal.budget_low = body.budget_low
+    if body.budget_high is not None:
+        proposal.budget_high = body.budget_high
+    if body.timeline_weeks_low is not None:
+        proposal.timeline_weeks_low = body.timeline_weeks_low
+    if body.timeline_weeks_high is not None:
+        proposal.timeline_weeks_high = body.timeline_weeks_high
+
+    await db.commit()
+
+    return {
+        "status": "saved",
+        "budget_low": proposal.budget_low,
+        "budget_high": proposal.budget_high,
+        "timeline_weeks_low": proposal.timeline_weeks_low,
+        "timeline_weeks_high": proposal.timeline_weeks_high,
     }
 
 
