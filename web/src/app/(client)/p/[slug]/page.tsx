@@ -19,8 +19,6 @@ import {
   TechnicalApproach,
   InvestmentSummary,
   InvestmentMobileSummary,
-  BudgetOptions,
-  KeyFactors,
   TimelinePhases,
   CaseStudies,
   LivePrototype,
@@ -275,19 +273,10 @@ export default function LivingProposalPage({
 
         <TechnicalApproach data={data.technical_approach} />
 
-        <BudgetOptions
-          scenarios={data.budget_scenarios}
-          baseCost={originalCost}
-        />
-
-        <KeyFactors factors={data.key_factors} />
-
         <TimelinePhases
           phases={data.timeline_phases}
           totalWeeks={totals.timeline_weeks}
         />
-
-        <CaseStudies studies={data.case_studies} />
 
         <LivePrototype
           prototypeScreens={data.prototype_screens ?? []}
@@ -295,6 +284,8 @@ export default function LivingProposalPage({
           featureTree={data.feature_tree ?? []}
           clientName={data.client_name}
         />
+
+        <CaseStudies studies={data.case_studies} />
 
         {/* Footer spacing */}
         <div className="h-24" />

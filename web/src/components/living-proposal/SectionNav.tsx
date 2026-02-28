@@ -9,9 +9,6 @@ import {
   Package,
   Cpu,
   DollarSign,
-  PiggyBank,
-  AlertTriangle,
-  CalendarDays,
   BookOpen,
   Smartphone,
 } from "lucide-react";
@@ -24,11 +21,8 @@ const SECTIONS = [
   { id: "scope", label: "Scope & Features", icon: Package },
   { id: "technical", label: "Technical Approach", icon: Cpu },
   { id: "investment", label: "Investment", icon: DollarSign },
-  { id: "budget", label: "Budget Options", icon: PiggyBank },
-  { id: "key-factors", label: "Key Factors", icon: AlertTriangle },
-  { id: "timeline", label: "Timeline", icon: CalendarDays },
-  { id: "case-studies", label: "Case Studies", icon: BookOpen },
   { id: "prototype", label: "Live Prototype", icon: Smartphone },
+  { id: "case-studies", label: "Case Studies", icon: BookOpen },
 ] as const;
 
 export function SectionNav() {
