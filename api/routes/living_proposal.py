@@ -5,6 +5,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from models.database import AnalyticsEvent, Discussion, Proposal, get_db
 from models.schemas import DiscussionRequest, ToggleRequest, TrackEventRequest
+from routes.websocket import broadcast_to_team
 from services.dependency_engine import toggle_feature as dep_toggle_feature, calculate_totals
 from services.discussion_ai import respond_to_question
 
@@ -134,6 +135,17 @@ async def toggle_feature(
     ))
     await db.commit()
 
+    # Broadcast to presales team via WebSocket
+    cost_sign = "+" if body.enabled else "-"
+    await broadcast_to_team(slug, {
+        "event": "toggle",
+        "feature_id": body.feature_id,
+        "feature_name": feature_name,
+        "enabled": body.enabled,
+        "cost_impact": f"{cost_sign}${feature_cost:,}",
+        "new_total": f"${new_cost:,}",
+    })
+
     return {
         "totals": result["totals"],
         "feature_tree": result["feature_tree"],
@@ -179,6 +191,13 @@ async def discuss(
         event_data={"message_preview": body.message[:100]},
     ))
     await db.commit()
+
+    # Broadcast question + AI answer to presales team
+    await broadcast_to_team(slug, {
+        "event": "question",
+        "message": body.message,
+        "ai_response": ai_response,
+    })
 
     return {"sender": "ai", "message": ai_response}
 

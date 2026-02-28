@@ -56,7 +56,7 @@ import { ShareDialog } from "@/components/ShareDialog";
 
 // ─── Analytics Tracker ──────────────────────────────────
 
-function useAnalyticsTracker(slug: string) {
+function useAnalyticsTracker(slug: string, wsSendSectionView?: (section: string) => void) {
   const pageLoadTime = useRef(Date.now());
   const sectionTimers = useRef<Map<string, number>>(new Map());
 
@@ -72,6 +72,8 @@ function useAnalyticsTracker(slug: string) {
 
   // Track section visibility with IntersectionObserver
   const observerRef = useRef<IntersectionObserver | null>(null);
+  const wsSendRef = useRef(wsSendSectionView);
+  wsSendRef.current = wsSendSectionView;
 
   const observeSection = useCallback(
     (el: HTMLElement | null, moduleId: string, moduleName: string) => {
@@ -85,6 +87,8 @@ function useAnalyticsTracker(slug: string) {
               const name = entry.target.getAttribute("data-module-name") || "";
               if (entry.isIntersecting) {
                 sectionTimers.current.set(id, Date.now());
+                // Broadcast section view via WebSocket for real-time team visibility
+                wsSendRef.current?.(name);
               } else {
                 const start = sectionTimers.current.get(id);
                 if (start) {
@@ -201,12 +205,13 @@ export default function LivingProposalPage({
     discussions,
     sendMessage,
     discussing,
+    sendSectionView,
   } = useLiveProposal(slug);
 
   const [messageInput, setMessageInput] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
   const discussionEndRef = useRef<HTMLDivElement>(null);
-  const { observeSection } = useAnalyticsTracker(slug);
+  const { observeSection } = useAnalyticsTracker(slug, sendSectionView);
 
   // Auto-scroll discussion
   useEffect(() => {

@@ -1,10 +1,11 @@
 import asyncio
+import hashlib
 import json
 import os
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, File
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
@@ -24,6 +25,7 @@ ALLOWED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".xls"}
 @router.post("/api/upload")
 async def upload_rfp(
     file: UploadFile = File(...),
+    force_new: str = Form(""),
     db: AsyncSession = Depends(get_db),
 ):
     """Upload an RFP document, save to disk, create proposal, start parsing."""
@@ -35,17 +37,66 @@ async def upload_rfp(
     # Ensure uploads directory exists
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
+    # Read content and compute hash (first 4000 bytes for speed)
+    content = await file.read()
+    content_hash = hashlib.sha256(content[:4000]).hexdigest()[:16]
+
+    # ── Dedup check: filename (case-insensitive) OR content hash ──
+    existing = None
+    if force_new != "true":
+        filename_lower = filename.strip().lower()
+        stmt = select(Proposal).where(
+            or_(
+                Proposal.rfp_filename.ilike(filename_lower),
+                Proposal.content_hash == content_hash,
+            )
+        ).order_by(Proposal.created_at.desc())
+        row = await db.execute(stmt)
+        existing = row.scalar_one_or_none()
+
+    if existing:
+        if existing.status in ("draft", "parsing", "analyzing", "analyzed"):
+            # Stale/in-progress — reuse this proposal, restart parsing
+            existing.status = "parsing"
+            existing.rfp_filename = filename
+            existing.content_hash = content_hash
+            existing.rfp_text = ""
+            existing.rfp_pages = []
+            existing.living_proposal_data = None
+            existing.selected_strategy = None
+            await db.commit()
+
+            session_id = existing.id
+            unique_name = f"{uuid.uuid4().hex}{ext}"
+            dest = UPLOADS_DIR / unique_name
+            dest.write_bytes(content)
+
+            _parse_progress[session_id] = []
+            asyncio.create_task(_run_parsing(session_id, str(dest), filename))
+
+            return {
+                "session_id": session_id,
+                "filename": filename,
+                "status": "reused",
+            }
+        else:
+            # Ready/shared — return duplicate info so frontend can ask user
+            return {
+                "status": "duplicate",
+                "existing_id": existing.id,
+                "existing_slug": existing.slug,
+                "existing_status": existing.status,
+                "existing_name": existing.client_name or filename,
+                "filename": filename,
+            }
+
     # Save file with unique name
     unique_name = f"{uuid.uuid4().hex}{ext}"
     dest = UPLOADS_DIR / unique_name
-    content = await file.read()
     dest.write_bytes(content)
 
     # Create proposal record
-    proposal = Proposal(
-        rfp_filename=filename,
-        status="parsing",
-    )
+    proposal = Proposal(rfp_filename=filename, content_hash=content_hash, status="parsing")
     db.add(proposal)
     await db.commit()
     await db.refresh(proposal)

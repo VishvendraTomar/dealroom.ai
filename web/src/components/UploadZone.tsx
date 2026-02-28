@@ -10,6 +10,8 @@ import {
   Rocket,
   AlertCircle,
   Loader2,
+  ExternalLink,
+  Copy,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -52,18 +54,38 @@ function formatSize(bytes: number) {
 
 // ─── Component ────────────────────────────────────────────
 
+interface DuplicateInfo {
+  existing_id: string;
+  existing_slug: string;
+  existing_status: string;
+  existing_name: string;
+}
+
+interface UploadResponse {
+  session_id?: string;
+  status: string;
+  existing_id?: string;
+  existing_slug?: string;
+  existing_status?: string;
+  existing_name?: string;
+  filename?: string;
+}
+
 interface UploadZoneProps {
   onFileUploaded: (sessionId: string) => void;
+  /** Navigate to an existing proposal */
+  onViewExisting?: (id: string, slug: string) => void;
   /** Inline mode shows a larger drop zone for the dashboard empty state */
   inline?: boolean;
 }
 
-export function UploadZone({ onFileUploaded, inline }: UploadZoneProps) {
+export function UploadZone({ onFileUploaded, onViewExisting, inline }: UploadZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [duplicate, setDuplicate] = useState<DuplicateInfo | null>(null);
 
   const handleFile = useCallback((f: File) => {
     setFile(f);
@@ -99,17 +121,50 @@ export function UploadZone({ onFileUploaded, inline }: UploadZoneProps) {
     if (!file || uploading) return;
     setUploading(true);
     setErrorMsg("");
+    setDuplicate(null);
 
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await apiUpload<{ session_id: string }>("/api/upload", formData);
-      onFileUploaded(res.session_id);
+      const res = await apiUpload<UploadResponse>("/api/upload", formData);
+
+      if (res.status === "duplicate") {
+        // Existing ready/shared proposal found — ask user
+        setDuplicate({
+          existing_id: res.existing_id!,
+          existing_slug: res.existing_slug!,
+          existing_status: res.existing_status!,
+          existing_name: res.existing_name!,
+        });
+        setUploading(false);
+        return;
+      }
+
+      // "parsing" or "reused" — proceed to war room
+      onFileUploaded(res.session_id!);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Upload failed");
       setUploading(false);
     }
   }, [file, uploading, onFileUploaded]);
+
+  const forceNewUpload = useCallback(async () => {
+    if (!file) return;
+    setUploading(true);
+    setDuplicate(null);
+    setErrorMsg("");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("force_new", "true");
+      const res = await apiUpload<UploadResponse>("/api/upload", formData);
+      onFileUploaded(res.session_id!);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Upload failed");
+      setUploading(false);
+    }
+  }, [file, onFileUploaded]);
 
   return (
     <div>
@@ -124,7 +179,7 @@ export function UploadZone({ onFileUploaded, inline }: UploadZoneProps) {
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
       >
-        <CardContent className={`flex flex-col items-center ${inline ? "py-12" : "py-8"}`}>
+        <CardContent className={`flex flex-col items-center ${inline ? "py-6 min-h-[280px] justify-center" : "py-8"}`}>
           <AnimatePresence mode="wait">
             {!file ? (
               <motion.div
@@ -134,9 +189,13 @@ export function UploadZone({ onFileUploaded, inline }: UploadZoneProps) {
                 exit={{ opacity: 0 }}
                 className="flex flex-col items-center gap-3"
               >
-                <div className="rounded-full bg-blue-100 dark:bg-blue-500/10 p-4">
-                  <Upload className={`${inline ? "size-10" : "size-7"} text-blue-600 dark:text-blue-400`} />
-                </div>
+                <motion.div
+                  className={`rounded-full bg-blue-100 dark:bg-blue-500/10 ${inline ? "p-5" : "p-4"}`}
+                  animate={inline ? { y: [0, -8, 0] } : undefined}
+                  transition={inline ? { duration: 3, repeat: Infinity, ease: "easeInOut" } : undefined}
+                >
+                  <Upload className={`${inline ? "size-12" : "size-7"} text-blue-600 dark:text-blue-400`} />
+                </motion.div>
                 <p className={`${inline ? "text-base" : "text-sm"} font-medium text-slate-600 dark:text-slate-300`}>
                   {inline ? "Drop your first RFP here" : "Drag & drop your RFP"}
                 </p>
@@ -198,7 +257,7 @@ export function UploadZone({ onFileUploaded, inline }: UploadZoneProps) {
       />
 
       <AnimatePresence>
-        {file && !uploading && (
+        {file && !uploading && !duplicate && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -233,6 +292,51 @@ export function UploadZone({ onFileUploaded, inline }: UploadZoneProps) {
               <Loader2 className="size-4 animate-spin" />
               Uploading...
             </Button>
+          </motion.div>
+        )}
+        {duplicate && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            className="mt-4"
+          >
+            <div className="rounded-lg border border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-4">
+              <p className="text-sm font-medium text-amber-800 dark:text-amber-300 mb-1">
+                Duplicate RFP detected
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-400 mb-3">
+                A proposal for &ldquo;{duplicate.existing_name}&rdquo; already exists ({duplicate.existing_status}).
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-amber-400 dark:border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20"
+                  onClick={() => {
+                    if (onViewExisting) {
+                      onViewExisting(duplicate.existing_id, duplicate.existing_slug);
+                    } else {
+                      const slug = duplicate.existing_slug;
+                      window.location.href = duplicate.existing_status === "shared"
+                        ? `/p/${slug}`
+                        : `/strategies/${duplicate.existing_id}`;
+                    }
+                  }}
+                >
+                  <ExternalLink className="size-3.5" />
+                  View Existing
+                </Button>
+                <Button
+                  size="sm"
+                  className="bg-blue-600 text-white hover:bg-blue-500"
+                  onClick={forceNewUpload}
+                >
+                  <Copy className="size-3.5" />
+                  Create New Version
+                </Button>
+              </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

@@ -252,6 +252,16 @@ async def _save_to_db(
         row = await db.execute(stmt)
         proposal = row.scalar_one()
         proposal.status = "analyzed"
+
+        # Extract client/project name from analyst result, fall back to filename
+        project_name = analyst_result.get("project_name", "")
+        if project_name:
+            proposal.client_name = project_name
+        elif proposal.rfp_filename and not proposal.client_name:
+            import os
+            stem = os.path.splitext(proposal.rfp_filename)[0]
+            proposal.client_name = stem.replace("_", " ").replace("-", " ")
+
         await db.commit()
 
         # Upsert analysis state

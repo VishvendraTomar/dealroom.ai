@@ -26,6 +26,14 @@ export function UploadDialog({ open, onOpenChange }: UploadDialogProps) {
     [onOpenChange, router]
   );
 
+  const handleViewExisting = useCallback(
+    (id: string, slug: string) => {
+      onOpenChange(false);
+      router.push(`/p/${slug}`);
+    },
+    [onOpenChange, router]
+  );
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
@@ -34,7 +42,7 @@ export function UploadDialog({ open, onOpenChange }: UploadDialogProps) {
             New Proposal
           </DialogTitle>
         </DialogHeader>
-        <UploadZone onFileUploaded={handleUploaded} />
+        <UploadZone onFileUploaded={handleUploaded} onViewExisting={handleViewExisting} />
       </DialogContent>
     </Dialog>
   );
