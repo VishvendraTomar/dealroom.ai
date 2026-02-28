@@ -16,9 +16,9 @@ async def get_strategies(
     db: AsyncSession = Depends(get_db),
 ):
     """Get 3 strategies with confidence scores."""
-    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
+    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id).limit(1)
     row = await db.execute(stmt)
-    state = row.scalar_one_or_none()
+    state = row.scalars().first()
     if not state:
         raise HTTPException(status_code=404, detail="Analysis not found")
 
@@ -66,9 +66,9 @@ async def generate_living(
         raise HTTPException(status_code=400, detail="No strategy selected")
 
     # Load analysis state
-    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
+    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id).limit(1)
     row = await db.execute(stmt)
-    state = row.scalar_one_or_none()
+    state = row.scalars().first()
     if not state:
         raise HTTPException(status_code=404, detail="Analysis not found")
 

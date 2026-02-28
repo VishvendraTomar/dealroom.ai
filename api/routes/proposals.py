@@ -134,8 +134,8 @@ async def list_proposals(
                 "selected_strategy": strategy,
                 "total_cost": total_cost,
                 "timeline_weeks": timeline,
-                "created_at": p.created_at.isoformat() if p.created_at else None,
-                "shared_at": p.shared_at.isoformat() if p.shared_at else None,
+                "created_at": (p.created_at.isoformat() + "Z") if p.created_at else None,
+                "shared_at": (p.shared_at.isoformat() + "Z") if p.shared_at else None,
                 "engagement": {
                     "views": eng["views"],
                     "toggles": eng["toggles"],
@@ -166,7 +166,7 @@ async def share_proposal(
     proposal.shared_at = utcnow()
     await db.commit()
 
-    return {"status": "shared", "shared_at": proposal.shared_at.isoformat()}
+    return {"status": "shared", "shared_at": proposal.shared_at.isoformat() + "Z"}
 
 
 @router.delete("/api/proposals/cleanup")

@@ -54,7 +54,7 @@ async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
     last_view = None
     for e in reversed(events):
         if e.event_type == "page_view" and e.created_at:
-            last_view = e.created_at.isoformat()
+            last_view = e.created_at.isoformat() + "Z"
             break
 
     # ── Per-module engagement ─────────────────────────────
@@ -155,7 +155,7 @@ async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
                         break
 
         toggle_history.append({
-            "timestamp": e.created_at.isoformat() if e.created_at else None,
+            "timestamp": (e.created_at.isoformat() + "Z") if e.created_at else None,
             "feature_id": fid,
             "feature_name": feature_name or fid,
             "enabled": enabled,
@@ -203,7 +203,7 @@ async def get_insights(proposal_id: str, db: AsyncSession = Depends(get_db)):
         {
             "event_type": e.event_type,
             "event_data": e.event_data,
-            "created_at": e.created_at.isoformat() if e.created_at else None,
+            "created_at": (e.created_at.isoformat() + "Z") if e.created_at else None,
         }
         for e in evt_rows.scalars().all()
     ]

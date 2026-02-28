@@ -265,9 +265,9 @@ async def _save_to_db(
         await db.commit()
 
         # Upsert analysis state
-        stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
+        stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id).limit(1)
         row = await db.execute(stmt)
-        state = row.scalar_one_or_none()
+        state = row.scalars().first()
         if not state:
             state = AnalysisState(proposal_id=session_id)
             db.add(state)
