@@ -157,8 +157,17 @@ async def toggle_feature(
     # Snapshot old cost
     old_cost = lpd.get("totals", {}).get("total_cost", 0)
 
-    # Toggle and recalculate
-    result = await dep_toggle_feature(body.feature_id, body.enabled, lpd)
+    # Toggle and recalculate (pass architect mapping + project context for domain-specific screens)
+    arch_mapping = lpd.get("prototype_config", {}).get("mapping", [])
+    proj_ctx = {
+        "projectName": proposal.client_name or "",
+        "clientName": proposal.client_name or "",
+        "industry": getattr(proposal, "industry", "") or "",
+    }
+    result = await dep_toggle_feature(
+        body.feature_id, body.enabled, lpd,
+        prototype_mapping=arch_mapping, project_context=proj_ctx,
+    )
 
     # Update stored data
     lpd["feature_tree"] = result["feature_tree"]
@@ -250,7 +259,15 @@ async def apply_scenario(
     # Recalculate totals and prototype screens
     strategy = lpd.get("strategy", {})
     totals = calculate_totals(feature_tree, strategy)
-    prototype_screens = build_prototype_screens(feature_tree)
+    arch_mapping = lpd.get("prototype_config", {}).get("mapping", [])
+    project_ctx = {
+        "projectName": proposal.client_name or "",
+        "clientName": proposal.client_name or "",
+        "industry": getattr(proposal, "industry", "") or "",
+    }
+    prototype_screens = build_prototype_screens(
+        feature_tree, prototype_mapping=arch_mapping, project_context=project_ctx,
+    )
 
     lpd["feature_tree"] = feature_tree
     lpd["totals"] = totals

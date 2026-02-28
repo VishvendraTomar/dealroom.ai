@@ -10,10 +10,10 @@ import { Button } from "@/components/ui/button";
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 interface CreatorNavbarProps {
-  onNewProposal: () => void;
+  onNewDeal: () => void;
 }
 
-export function CreatorNavbar({ onNewProposal }: CreatorNavbarProps) {
+export function CreatorNavbar({ onNewDeal }: CreatorNavbarProps) {
   const pathname = usePathname();
   const isDashboard = pathname === "/dashboard";
 
@@ -22,14 +22,18 @@ export function CreatorNavbar({ onNewProposal }: CreatorNavbarProps) {
   const sessionId =
     segments.find(
       (_, i) =>
+        segments[i - 1] === "deals" ||
         segments[i - 1] === "war-room" ||
         segments[i - 1] === "strategies" ||
         (segments[i - 2] === "proposals" && segments[i] !== "analytics" && segments[i] !== "edit")
     ) || null;
 
-  // Determine page label for breadcrumb
+  // Page label for breadcrumb — static for most pages, dynamic for deals
+  const [dynamicPageLabel, setDynamicPageLabel] = useState("");
+
   let pageLabel = "";
-  if (pathname.includes("/war-room/")) pageLabel = "War Room";
+  if (pathname.includes("/deals/")) pageLabel = dynamicPageLabel || "Gathering Sources";
+  else if (pathname.includes("/war-room/")) pageLabel = "War Room";
   else if (pathname.includes("/strategies/")) pageLabel = "Strategies";
   else if (pathname.includes("/analytics")) pageLabel = "Analytics";
   else if (pathname.includes("/proposals/") && pathname.includes("/edit"))
@@ -42,10 +46,10 @@ export function CreatorNavbar({ onNewProposal }: CreatorNavbarProps) {
   useEffect(() => {
     if (isDashboard || !idForFetch) return;
 
-    // Try to get proposal name from the API
     const proposalId =
       segments.find(
         (_, i) =>
+          segments[i - 1] === "deals" ||
           segments[i - 1] === "war-room" ||
           segments[i - 1] === "strategies" ||
           segments[i - 1] === "proposals"
@@ -53,12 +57,35 @@ export function CreatorNavbar({ onNewProposal }: CreatorNavbarProps) {
 
     if (!proposalId) return;
 
+    // Try deal sources endpoint first (for deal workspace)
+    if (pathname.includes("/deals/")) {
+      fetch(`${API}/api/deals/${proposalId}/sources`, {
+        headers: { "ngrok-skip-browser-warning": "1" },
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.client_name) setProjectName(data.client_name);
+          // Set dynamic breadcrumb based on deal stage
+          const stageLabels: Record<string, string> = {
+            gathering: "Gathering Sources",
+            analyzing: "Analyzing",
+            ready: "Ready",
+            shared: "Shared",
+          };
+          if (data.deal_stage) {
+            setDynamicPageLabel(stageLabels[data.deal_stage] || "Gathering Sources");
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+
+    // Fallback: get from analysis state
     fetch(`${API}/api/session/${proposalId}/state`, {
       headers: { "ngrok-skip-browser-warning": "1" },
     })
       .then((r) => r.json())
       .then((data) => {
-        // Try agent_messages for analyst project_name
         const msgs = data.agent_messages || [];
         for (const msg of msgs) {
           if (msg.agent === "analyst") {
@@ -119,10 +146,10 @@ export function CreatorNavbar({ onNewProposal }: CreatorNavbarProps) {
           <Button
             size="sm"
             className="h-8 bg-emerald-600 text-white hover:bg-emerald-500 text-sm px-3"
-            onClick={onNewProposal}
+            onClick={onNewDeal}
           >
             <Plus className="size-3.5 mr-1.5" />
-            New Proposal
+            New Deal
           </Button>
         ) : (
           <Link

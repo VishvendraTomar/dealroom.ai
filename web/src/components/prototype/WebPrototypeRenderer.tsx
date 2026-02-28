@@ -348,9 +348,8 @@ export function WebPrototypeRenderer({
             >
               {ScreenComponent ? (
                 <ScreenComponent
-                  title={currentScreen?.props?.title as string | undefined}
+                  {...(currentScreen?.props as Record<string, unknown>)}
                   primaryColor={primaryColor}
-                  items={currentScreen?.props?.items as unknown[] | undefined}
                   variant="desktop"
                 />
               ) : (

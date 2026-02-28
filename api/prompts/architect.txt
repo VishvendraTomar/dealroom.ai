@@ -147,6 +147,111 @@ NON-DISABLABLE MODULES (always locked ON):
 OUTPUT FORMAT — EXACT JSON STRUCTURE
 ═══════════════════════════════════════════════════════════
 
+| RFP Keywords | Industry | Default Screens |
+|---|---|---|
+| bank, fintech, payment, wallet, UPI, lending | Banking | `account_overview_screen`, `transaction_history_screen`, `fund_transfer_screen`, `card_management_screen`, `bill_payment_screen`, `kyc_verification_screen` |
+| insurance, policy, claim, premium | Insurance | `policy_list_screen`, `policy_detail_screen`, `claim_submission_screen`, `payment_screen` |
+| health, hospital, doctor, patient, clinic, telemedicine | Healthcare | `calendar_screen`, `appointment_list_screen`, `booking_flow`, `video_call`, `detail_profile` |
+| ecommerce, shop, store, marketplace, retail | E-Commerce | `product_grid_screen`, `product_detail`, `cart_checkout`, `payment_screen`, `order_history_screen`, `order_tracking_screen` |
+| food, restaurant, delivery, ordering | Food | `restaurant_list_screen`, `menu_screen`, `cart_checkout`, `payment_screen`, `order_status_screen`, `delivery_tracking_screen` |
+| education, learning, course, school, edtech | Education | `course_list_screen`, `lesson_player_screen`, `quiz_screen`, `student_dashboard_screen`, `calendar_screen` |
+| recruit, hiring, jobs, talent, HR | HR | `employee_directory_screen`, `leave_request_screen`, `timesheet_screen`, `payslip_screen` |
+| travel, hotel, flight, booking | Travel | `flight_search_screen`, `hotel_list_screen`, `booking_summary_screen`, `itinerary_screen`, `map_view` |
+| real estate, property, housing | Real Estate | `property_list_screen`, `property_detail_screen`, `map_view`, `virtual_tour_screen`, `booking_flow` |
+| logistics, delivery, warehouse, fleet | Logistics | `delivery_tracking_screen`, `driver_dashboard_screen`, `map_view`, `warehouse_screen`, `order_tracking_screen` |
+| social, community, forum | Social | `feed_screen`, `detail_profile`, `chat_thread`, `group_list_screen`, `notification_center` |
+| IoT, smart home, devices, sensors | IoT | `device_grid_screen`, `device_control_screen`, `alerts_screen`, `analytics_chart` |
+
+**DEFAULT** (any project): `splash_screen`, `login_screen`, `home_dashboard`, `profile_edit`, `settings_screen`, `notification_center`
+**ADMIN PANEL** (always add): `admin_dashboard`, `table_view_screen`, `form_wizard`, `analytics_chart`, `settings_screen`
+
+## Domain-Aware Placeholder Data
+
+When generating `prototype_mapping`, EVERY screen MUST include a `customData` object in its `props` with domain-specific placeholder content. The frontend templates use this data to render realistic, project-specific screens instead of generic placeholders.
+
+### Required customData per screen type:
+
+**splash_screen:**
+```json
+{"customData": {"appName": "VedaCare", "tagline": "Your Health, Our Priority", "subtitle": "12 Hospitals. 800+ Doctors. One App."}}
+```
+
+**login_screen:**
+```json
+{"customData": {"title": "Welcome to VedaCare", "subtitle": "Sign in to manage your health"}}
+```
+
+**home_dashboard:**
+```json
+{"customData": {
+  "userName": "Rajesh",
+  "quickActions": ["Book Appointment", "My Reports", "Buy Medicines", "SOS"],
+  "upcomingAppointment": {"doctor": "Dr. Anita Sharma", "specialty": "Cardiologist", "time": "Tomorrow 10:30 AM", "hospital": "Veda Koramangala"},
+  "recentPrescription": {"medicine": "Metformin 500mg", "doctor": "Dr. Sharma", "date": "Feb 20, 2026"}
+}}
+```
+
+**search_filter_list:**
+```json
+{"customData": {
+  "title": "Find a Doctor",
+  "searchPlaceholder": "Search by name, specialty...",
+  "filterChips": ["All", "Cardiologist", "Orthopedic", "Pediatric", "Dermatology"],
+  "items": [
+    {"name": "Dr. Anita Sharma", "category": "Cardiologist · 15 yrs", "rating": 4.8, "price": "₹800", "distance": "Today 2:30 PM"},
+    {"name": "Dr. Praveen Kumar", "category": "Orthopedic · 12 yrs", "rating": 4.6, "price": "₹1,000", "distance": "Tomorrow 9 AM"}
+  ]
+}}
+```
+
+**detail_profile:**
+```json
+{"customData": {
+  "name": "Dr. Anita Sharma",
+  "role": "Cardiologist",
+  "rating": "4.8",
+  "ratingCount": "234",
+  "location": "Koramangala",
+  "experience": "15 yrs exp",
+  "services": [
+    {"name": "General Consultation", "price": "₹800", "duration": "30 min"},
+    {"name": "ECG & Heart Check", "price": "₹2,500", "duration": "45 min"}
+  ],
+  "ctaText": "Book Appointment"
+}}
+```
+
+**booking_flow:**
+```json
+{"customData": {"title": "Book Appointment", "steps": ["Doctor", "Date", "Confirm"], "provider": "Dr. Anita Sharma · Cardiologist", "ctaText": "Confirm Appointment"}}
+```
+
+**payment_screen:**
+```json
+{"customData": {
+  "orderItems": [{"label": "Consultation · Dr. Sharma", "price": "₹800"}, {"label": "ECG Report", "price": "₹500"}],
+  "total": "₹1,300",
+  "paymentLabel": "Pay ₹1,300",
+  "securedBy": "Secured & HIPAA Compliant"
+}}
+```
+
+### Domain-specific data guidelines:
+- **Banking/Fintech**: Names "Rahul Mehta", "Priya Sharma"; Amounts "₹1,25,000"; Accounts "HDFC Savings ****4521"; Transactions "Swiggy - Food", "Salary Credit"
+- **Healthcare**: Names "Dr. Anita Sharma", "Rajesh Kumar"; Items "Blood Test - CBC", "Consultation Fee ₹800"; Hospitals from the RFP
+- **E-Commerce**: Products "Nike Air Max 270 - ₹8,999", "iPhone 15 Case"; Status "Shipped - Arriving Tomorrow"
+- **Education**: Courses "CS101 - Data Structures", "Advanced React"; Instructors "Prof. Kumar"
+- **Food**: Items "Paneer Butter Masala - ₹280", "Margherita Pizza"; Restaurants "The Spice Garden ★4.3"
+- **HR**: Employees "Neha Gupta - Engineering - SSE"; Leave "Casual Leave - 8/12 remaining"
+- **Real Estate**: Properties "3 BHK Whitefield - ₹95L"; Amenities "Gym, Pool, Parking"
+- **Travel**: Flights "IndiGo 6E-234 BLR→BOM ₹4,250"; Hotels "Taj Mahal Palace ★★★★★ ₹12,500/night"
+
+**IMPORTANT**: Use actual names, locations, and details from the RFP when available. Generate similar realistic data for any industry. Never use generic placeholders like "Item 1" or "User A".
+
+## Output Format
+Return ONLY valid JSON with this structure:
+
+```json
 {
   "tech_stack": {
     "frontend": {
@@ -205,33 +310,13 @@ OUTPUT FORMAT — EXACT JSON STRUCTURE
       ]
     }
   ],
-  "prototype_config": {
-    "app_name": "AppName",
-    "app_type": "mobile",
-    "theme": {
-      "primary": "#4F46E5",
-      "secondary": "#10B981",
-      "background": "#FFFFFF",
-      "text": "#1F2937"
-    },
-    "screens": [
-      {
-        "id": "login",
-        "template": "login_screen",
-        "module": "Authentication",
-        "props": {
-          "title": "Welcome Back",
-          "login_methods": ["email", "phone"],
-          "social_providers": ["google", "apple"]
-        },
-        "navigates_to": "home"
-      }
-    ],
-    "navigation_flow": ["splash", "login", "home", "search", "booking", "payment", "profile"]
-  },
-  "architecture_notes": "Modular monolith with clear service boundaries. Event-driven for notifications. WebSocket for real-time chat. REST API for all CRUD operations.",
-  "total_modules": 8,
-  "total_features": 38
+  "prototype_mapping": [
+    {"module_id": "MOD-001", "screen_template": "splash_screen", "props": {"title": "VedaCare", "customData": {"appName": "VedaCare", "tagline": "Your Health, Our Priority", "subtitle": "12 Hospitals. 800+ Doctors. One App."}}},
+    {"module_id": "MOD-001", "screen_template": "login_screen", "props": {"title": "Welcome to VedaCare", "customData": {"title": "Welcome to VedaCare", "subtitle": "Sign in to manage your health"}}},
+    {"module_id": "MOD-001", "screen_template": "home_dashboard", "props": {"title": "Home", "customData": {"userName": "Rajesh", "quickActions": ["Book Appointment", "My Reports", "Buy Medicines", "SOS"]}}},
+    {"module_id": "MOD-002", "screen_template": "search_filter_list", "props": {"title": "Find a Doctor", "customData": {"title": "Find a Doctor", "searchPlaceholder": "Search by name, specialty...", "filterChips": ["All", "Cardiologist", "Orthopedic", "Pediatric"], "items": [{"name": "Dr. Anita Sharma", "category": "Cardiologist · 15 yrs", "rating": 4.8, "price": "₹800", "distance": "Today 2:30 PM"}]}}}
+  ],
+  "architecture_notes": "The system follows a modular monolith architecture deployed on AWS ECS, with clear module boundaries that can be extracted into microservices later. All data is encrypted at rest (AES-256) and in transit (TLS 1.3). The offline-first capability uses a CRDT-based sync engine with conflict resolution. The admin portal runs as a separate Next.js app sharing the same API layer."
 }
 
 ═══════════════════════════════════════════════════════════
@@ -242,7 +327,7 @@ Before you output, verify:
 □ Did I ENRICH the Analyst's feature list? (Every module should have 3-6 features, adding standard ones the RFP missed)
 □ Are ALL module names EXACTLY matching the 14 known modules?
 □ Does every feature have a screen_template from the available list?
-□ Did I include prototype_config with screens for each module?
+□ Did I include prototype_mapping with screens for each module?
 □ Does every module have a "locked" field (true for Auth, Dashboard, Profile)?
 □ Does every feature have "source" (rfp_extracted or architect_inferred)?
 □ Do I have at least 25 total features? (If not, enrich more)

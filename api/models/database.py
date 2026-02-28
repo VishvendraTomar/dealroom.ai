@@ -36,13 +36,33 @@ class Proposal(Base):
     rfp_text = Column(Text, default="")
     rfp_pages = Column(JSON, default=list)
     client_name = Column(String, default="")
+    project_name = Column(String, default="")
+    industry = Column(String, default="")
     client_intel = Column(JSON, default=dict)
     content_hash = Column(String, default="")
     status = Column(String, default="draft")  # draft, parsing, analyzed, ready, shared
+    deal_stage = Column(String, default="gathering")  # gathering, analyzing, ready, shared
     selected_strategy = Column(String, nullable=True)
     living_proposal_data = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=utcnow)
     shared_at = Column(DateTime, nullable=True)
+
+
+class DealSource(Base):
+    __tablename__ = "deal_sources"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    proposal_id = Column(String, ForeignKey("proposals.id"), nullable=False, index=True)
+    source_type = Column(String, nullable=False)  # "file", "text", "link"
+    file_type = Column(String, nullable=True)  # "pdf", "docx", "xlsx", "image", "unknown"
+    original_name = Column(String, default="")  # filename or "Pasted text" or URL
+    display_name = Column(String, default="")  # user-editable label
+    content_text = Column(Text, default="")  # extracted/parsed text content
+    status = Column(String, default="uploading")  # uploading, processing, ready, error
+    error_message = Column(Text, nullable=True)
+    metadata_ = Column("metadata", JSON, default=dict)
+    sort_order = Column(Integer, default=0)
+    created_at = Column(DateTime, default=utcnow)
 
 
 class AnalysisState(Base):

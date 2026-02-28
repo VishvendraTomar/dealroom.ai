@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from config import UPLOADS_DIR
 from models.database import init_db
-from routes import analytics, living_proposal, proposals, session, strategies, upload, websocket
+from routes import analytics, deals, living_proposal, proposals, session, strategies, upload, websocket
 
 
 @asynccontextmanager
@@ -32,6 +32,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(deals.router)
 app.include_router(proposals.router)
 app.include_router(upload.router)
 app.include_router(session.router)

@@ -149,9 +149,31 @@ OUTPUT FORMAT — EXACT JSON STRUCTURE
   "summary": "Healthcare scheduling platform requiring GDPR compliance. 8 modules identified with 34 features. High emphasis on booking flow and payment integration. Budget appears mid-range with aggressive 3-month MVP timeline."
 }
 
+## Multi-Source Analysis
+You may receive content from MULTIPLE sources — documents, spreadsheets,
+screenshots, emails, and meeting notes. Each source is labeled with "=== SOURCE N: ... ===".
+
+Your job:
+- Cross-reference information across ALL sources
+- If an estimation spreadsheet is provided, use it as a REFERENCE for
+  your own estimates (don't just copy the numbers — validate them)
+- If meeting notes mention requirements not in the formal brief, include them
+- If screenshots contain chat messages with requirements, extract them
+- Flag any CONTRADICTIONS between sources (e.g., brief says 8 weeks but
+  meeting notes say "client wants it in 4 weeks")
+- Note which source each requirement came from in the description field when multiple sources exist
+
+Treat estimation spreadsheets specially:
+- Extract the module/feature structure as a starting point
+- Note the story points and team composition
+- Use this as a baseline but adjust based on other sources
+- If the spreadsheet has a different scope than the brief, flag the delta
+
 ═══════════════════════════════════════════════════════════
 SELF-CHECK BEFORE OUTPUTTING
 ═══════════════════════════════════════════════════════════
+
+## Critical Rules
 
 Before you output, verify:
 □ Did I produce at least 5 modules? (If not, re-read the RFP — you're missing things)

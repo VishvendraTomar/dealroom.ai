@@ -452,18 +452,64 @@ _FEATURE_SCREEN_MAP = {
 }
 
 
-def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
+def build_prototype_screens(
+    feature_tree: list[dict],
+    prototype_mapping: list[dict] | None = None,
+    project_context: dict | None = None,
+) -> list[dict]:
     """Build prototype screen configs from the feature tree.
 
     Maps enabled features to screen templates using knowledge base patterns.
     Each screen includes the feature_id so the frontend can show/hide screens on toggle.
     Deduplicates by (app_id, template) so the same template can appear
     in different apps.
+
+    If ``prototype_mapping`` (from the architect agent) is provided, merges its
+    rich ``props`` (including customData) into matching screens.
+    ``project_context`` adds projectName/clientName/industry to every screen.
     """
     screen_map = _build_screen_map()
     screens: list[dict] = []
     # Deduplicate by (app_id, template) — allows same template in different apps
     seen: set[tuple[str, str]] = set()
+
+    # Build a lookup from architect mapping: (template) -> props
+    arch_props: dict[str, dict] = {}
+    for entry in (prototype_mapping or []):
+        tmpl = entry.get("screen_template", "")
+        if tmpl and entry.get("props"):
+            arch_props[tmpl] = entry["props"]
+
+    # Build app_id -> (app_name, app_type) mapping from feature_tree
+    app_info: dict[str, dict] = {}
+    for mod in feature_tree:
+        aid = mod.get("app_id", "main")
+        if aid not in app_info:
+            app_info[aid] = {
+                "appName": mod.get("app_name", "Main App"),
+                "appType": mod.get("app_type", "mobile"),
+            }
+
+    ctx = project_context or {}
+
+    def _make_props(template: str, app_id: str) -> dict:
+        """Build merged props for a screen: project context + architect props."""
+        props: dict = {}
+        # Project-level context
+        if ctx.get("projectName"):
+            props["projectName"] = ctx["projectName"]
+        if ctx.get("clientName"):
+            props["clientName"] = ctx["clientName"]
+        if ctx.get("industry"):
+            props["industry"] = ctx["industry"]
+        # App-level context
+        info = app_info.get(app_id, {})
+        props["appName"] = info.get("appName", "Main App")
+        props["appType"] = info.get("appType", "mobile")
+        # Merge architect-generated props (title, items, customData, etc.)
+        if template in arch_props:
+            props.update(arch_props[template])
+        return props
 
     # Collect unique app_ids to add splash per app
     app_ids_seen: set[str] = set()
@@ -482,6 +528,7 @@ def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
                     "template": "splash_screen",
                     "feature_id": None,
                     "app_id": app_id,
+                    "props": _make_props("splash_screen", app_id),
                 })
 
         # Try module-level mapping from knowledge base
@@ -505,6 +552,7 @@ def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
                                 "feature_id": first_feat.get("feature_id"),
                                 "enabled": first_feat.get("enabled", True),
                                 "app_id": app_id,
+                                "props": _make_props(tmpl, app_id),
                             })
         except Exception:
             pass
@@ -528,12 +576,19 @@ def build_prototype_screens(feature_tree: list[dict]) -> list[dict]:
                         "feature_id": feat.get("feature_id"),
                         "enabled": feat.get("enabled", True),
                         "app_id": app_id,
+                        "props": _make_props(template, app_id),
                     })
 
     return screens
 
 
-async def toggle_feature(feature_id: str, enabled: bool, current_state: dict) -> dict:
+async def toggle_feature(
+    feature_id: str,
+    enabled: bool,
+    current_state: dict,
+    prototype_mapping: list[dict] | None = None,
+    project_context: dict | None = None,
+) -> dict:
     """Toggle a feature and cascade changes through dependencies.
 
     Uses knowledge-base validation to check toggle rules and cascade impacts.
@@ -561,7 +616,9 @@ async def toggle_feature(feature_id: str, enabled: bool, current_state: dict) ->
             return {
                 "feature_tree": feature_tree,
                 "totals": calculate_totals(feature_tree, strategy),
-                "prototype_screens": build_prototype_screens(feature_tree),
+                "prototype_screens": build_prototype_screens(
+                    feature_tree, prototype_mapping=prototype_mapping, project_context=project_context,
+                ),
                 "error": validation["reason"],
             }
         cascade_disabled = validation.get("cascade_disable", [])
@@ -583,7 +640,9 @@ async def toggle_feature(feature_id: str, enabled: bool, current_state: dict) ->
                     feat["enabled"] = False
 
     totals = calculate_totals(feature_tree, strategy)
-    prototype_screens = build_prototype_screens(feature_tree)
+    prototype_screens = build_prototype_screens(
+        feature_tree, prototype_mapping=prototype_mapping, project_context=project_context,
+    )
 
     result = {
         "feature_tree": feature_tree,

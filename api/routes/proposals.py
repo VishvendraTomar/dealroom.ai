@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from models.database import (
     AnalysisState,
     AnalyticsEvent,
+    DealSource,
     Discussion,
     Proposal,
     get_db,
@@ -101,7 +102,21 @@ async def list_proposals(
     for row in analysis_rows:
         analysis_map[row.proposal_id] = row.strategies or {}
 
-    # ── 5. Merge into response ─────────────────────────────
+    # ── 5. Batch count deal sources ─────────────────────────
+    source_stmt = (
+        select(
+            DealSource.proposal_id,
+            func.count().label("source_count"),
+        )
+        .where(DealSource.proposal_id.in_(ids))
+        .group_by(DealSource.proposal_id)
+    )
+    source_rows = await db.execute(source_stmt)
+    source_map: dict[str, int] = {}
+    for row in source_rows:
+        source_map[row.proposal_id] = row.source_count or 0
+
+    # ── 6. Merge into response ─────────────────────────────
     result = []
     for p in proposals:
         lpd = p.living_proposal_data or {}
@@ -129,8 +144,11 @@ async def list_proposals(
                 "id": p.id,
                 "slug": p.slug,
                 "client_name": p.client_name or "Untitled",
+                "project_name": getattr(p, "project_name", "") or "",
                 "rfp_filename": p.rfp_filename or "",
                 "status": p.status,
+                "deal_stage": getattr(p, "deal_stage", None),
+                "source_count": source_map.get(p.id, 0),
                 "selected_strategy": strategy,
                 "total_cost": total_cost,
                 "timeline_weeks": timeline,
@@ -210,6 +228,7 @@ async def delete_proposal(
         raise HTTPException(status_code=404, detail="Proposal not found")
 
     pid = proposal.id
+    await db.execute(sql_delete(DealSource).where(DealSource.proposal_id == pid))
     await db.execute(sql_delete(AnalyticsEvent).where(AnalyticsEvent.proposal_id == pid))
     await db.execute(sql_delete(Discussion).where(Discussion.proposal_id == pid))
     await db.execute(sql_delete(AnalysisState).where(AnalysisState.proposal_id == pid))

@@ -148,7 +148,18 @@ async def generate_living(
         totals["dev_hours"] = strategy.get("dev_hours", 0)
         totals["total_hours"] = strategy.get("total_hours", 0)
 
-    prototype_screens = build_prototype_screens(feature_tree)
+    # Pass architect's prototype_mapping props + project context for domain-specific screens
+    architect_mapping = (state.prototype_config or {}).get("mapping", [])
+    project_context = {
+        "projectName": proposal.client_name or "",
+        "clientName": proposal.client_name or "",
+        "industry": getattr(proposal, "industry", "") or "",
+    }
+    prototype_screens = build_prototype_screens(
+        feature_tree,
+        prototype_mapping=architect_mapping,
+        project_context=project_context,
+    )
 
     # Extract innovation data
     win_probability = {}
@@ -220,7 +231,12 @@ async def generate_living(
         "strategy": strategy,
         "feature_tree": feature_tree,
         "totals": totals,
-        "prototype_config": state.prototype_config,
+        "prototype_config": {
+            **(state.prototype_config or {}),
+            "projectName": proposal.client_name or "",
+            "clientName": proposal.client_name or "",
+            "industry": getattr(proposal, "industry", "") or "",
+        },
         "prototype_screens": prototype_screens,
         "confidence_scores": state.confidence_scores,
         "win_probability": win_probability,
