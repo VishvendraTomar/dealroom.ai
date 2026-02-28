@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from models.database import AnalyticsEvent, Discussion, Proposal, get_db
+from models.database import AnalysisState, AnalyticsEvent, Discussion, Proposal, get_db
 from models.schemas import DiscussionRequest, ToggleRequest, TrackEventRequest
 from routes.websocket import broadcast_to_team
 from services.dependency_engine import toggle_feature as dep_toggle_feature, calculate_totals
@@ -54,6 +54,65 @@ async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
     await db.commit()
 
     lpd = proposal.living_proposal_data
+
+    # Backfill new section fields for proposals generated before the redesign
+    executive_summary = lpd.get("executive_summary", "")
+    project_understanding = lpd.get("project_understanding", {})
+    technical_approach = lpd.get("technical_approach", {})
+    timeline_phases = lpd.get("timeline_phases", [])
+
+    if not executive_summary or not project_understanding:
+        # Load AnalysisState and extract agent results
+        as_stmt = select(AnalysisState).where(AnalysisState.proposal_id == proposal.id)
+        as_row = await db.execute(as_stmt)
+        analysis = as_row.scalar_one_or_none()
+
+        if analysis:
+            analyst_result: dict = {}
+            architect_result: dict = {}
+            estimator_result: dict = {}
+            for msg in (analysis.agent_messages or []):
+                agent = msg.get("agent")
+                result = msg.get("result", {})
+                if agent == "analyst":
+                    analyst_result = result
+                elif agent == "architect":
+                    architect_result = result
+                elif agent == "estimator":
+                    estimator_result = result
+
+            if not project_understanding and analyst_result:
+                project_understanding = {
+                    "requirements_count": len(analyst_result.get("requirements", [])),
+                    "requirements_summary": analyst_result.get("requirements", [])[:8],
+                    "compliance_needs": analyst_result.get("compliance_needs", []),
+                    "risks": analyst_result.get("risks", []),
+                }
+
+            if not technical_approach and architect_result:
+                modules = architect_result.get("modules", analysis.modules or [])
+                technical_approach = {
+                    "tech_stack": architect_result.get("tech_stack", {}),
+                    "architecture_notes": architect_result.get("architecture_notes", ""),
+                    "modules_overview": [
+                        {"name": m.get("name", ""), "description": m.get("description", "")}
+                        for m in modules
+                    ],
+                }
+
+            if not timeline_phases and estimator_result:
+                timeline_phases = estimator_result.get("phases", [])
+
+            if not executive_summary:
+                from routes.strategies import _build_executive_summary
+                strategy = lpd.get("strategy", {})
+                totals = lpd.get("totals", {})
+                executive_summary = _build_executive_summary(
+                    analyst_result, architect_result, estimator_result,
+                    strategy, totals,
+                    client_name=proposal.client_name or "the client",
+                )
+
     return {
         "client_name": proposal.client_name or "Client",
         "slug": proposal.slug,
@@ -68,6 +127,10 @@ async def get_proposal(slug: str, db: AsyncSession = Depends(get_db)):
         "case_studies": lpd.get("case_studies", []),
         "budget_scenarios": lpd.get("budget_scenarios", []),
         "key_factors": lpd.get("key_factors", []),
+        "executive_summary": executive_summary,
+        "project_understanding": project_understanding,
+        "technical_approach": technical_approach,
+        "timeline_phases": timeline_phases,
         "discussions": discussions,
     }
 
