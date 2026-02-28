@@ -1,10 +1,63 @@
 from datetime import datetime
+from enum import Enum
 
 from pydantic import BaseModel
 
 
 class HealthResponse(BaseModel):
     status: str
+
+
+# ─── Agent Output Schemas (shared across all 3 agents) ──────────────────────
+
+
+class Severity(str, Enum):
+    low = "low"
+    medium = "medium"
+    high = "high"
+    critical = "critical"
+
+
+class Point(BaseModel):
+    """Green/neutral block — agent's findings and reasoning"""
+    text: str
+    page_ref: int | None = None
+
+
+class Risk(BaseModel):
+    """Red block — risks, contradictions, red flags"""
+    id: str
+    severity: Severity
+    text: str
+    page_ref: int | None = None
+
+
+class GoodToKnow(BaseModel):
+    """Amber block — informational pointer, non-interactive"""
+    id: str
+    note: str       # the informational text
+    context: str    # one line: why this is worth knowing
+
+
+class AnalystOutput(BaseModel):
+    points: list[Point]
+    risks: list[Risk]
+    good_to_know: list[GoodToKnow]
+    confidence: float
+
+
+class ArchitectOutput(BaseModel):
+    points: list[Point]
+    risks: list[Risk]
+    good_to_know: list[GoodToKnow]
+    confidence: float
+
+
+class EstimatorOutput(BaseModel):
+    points: list[Point]
+    risks: list[Risk]
+    good_to_know: list[GoodToKnow]
+    confidence: float
 
 
 # ─── Case Study Schemas ───────────────────────────────────────────────────────

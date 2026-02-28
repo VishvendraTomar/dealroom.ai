@@ -37,58 +37,60 @@ async def run_architect(
 
     try:
         parsed = extract_json(full_response)
+        display = parsed.get("display", {})
 
-        # Emit single consolidated insight block
-        insight_text = _build_insights(parsed)
-        yield {"event": "agent_insight", "agent": "architect", "text": insight_text}
+        # Emit display blocks
+        for point in display.get("points", []):
+            yield {
+                "event": "agent_point",
+                "agent": "architect",
+                "data": point,
+            }
 
-        yield {"event": "agent_done", "agent": "architect", "status": "Architecture complete", "result": parsed}
+        for risk in display.get("risks", []):
+            yield {
+                "event": "agent_risk",
+                "agent": "architect",
+                "data": risk,
+            }
+
+        for note in display.get("good_to_know", []):
+            yield {
+                "event": "agent_note",
+                "agent": "architect",
+                "data": note,
+            }
+        # Backward compat for old cached LLM responses
+        if not display.get("good_to_know") and display.get("missing"):
+            for item in display["missing"]:
+                yield {
+                    "event": "agent_note",
+                    "agent": "architect",
+                    "data": {
+                        "id": item.get("id", ""),
+                        "note": item.get("question", ""),
+                        "context": item.get("context", ""),
+                    },
+                }
+
+        confidence = display.get("confidence", 0.75)
+        yield {
+            "event": "agent_done",
+            "agent": "architect",
+            "status": "Architecture complete",
+            "data": {"confidence": confidence},
+            "result": parsed,
+        }
     except Exception:
         yield {
-            "event": "agent_insight",
+            "event": "agent_point",
             "agent": "architect",
-            "text": "Completed architecture design (unstructured output)",
+            "data": {"text": "Completed architecture design (unstructured output)", "page_ref": None},
         }
-        yield {"event": "agent_done", "agent": "architect", "status": "Architecture complete (raw)", "result": {"raw": full_response}}
-
-
-def _build_insights(parsed: dict) -> str:
-    """Build a single formatted insight block from parsed architect output."""
-    bullets = []
-
-    tech = parsed.get("tech_stack", {})
-    if tech:
-        parts = []
-        for key in ["frontend", "backend", "database", "infrastructure"]:
-            val = tech.get(key, "")
-            if val and key != "reasoning":
-                parts.append(val)
-        if parts:
-            bullets.append(f"Tech stack: {' · '.join(parts)}")
-        reasoning = tech.get("reasoning", "")
-        if reasoning:
-            bullets.append(f"Rationale: {reasoning[:200]}")
-
-    modules = parsed.get("modules", [])
-    if modules:
-        total_features = sum(len(m.get("features", [])) for m in modules)
-        module_names = [m.get("name", "") for m in modules[:6]]
-        bullets.append(f"Designed {len(modules)} modules with {total_features} features")
-        if module_names:
-            bullets.append(f"Modules: {', '.join(module_names)}")
-
-    proto = parsed.get("prototype_mapping", [])
-    if proto:
-        screens = list({p.get("screen_template", "") for p in proto if p.get("screen_template")})
-        bullets.append(f"Mapped {len(proto)} prototype screens: {', '.join(s.replace('_', ' ').title() for s in screens[:6])}")
-
-    notes = parsed.get("architecture_notes", "")
-    if notes:
-        bullets.append(notes[:250])
-
-    lines = ["Solution Architecture"]
-    for b in bullets:
-        lines.append(f"- {b}")
-    return "\n".join(lines)
-
-
+        yield {
+            "event": "agent_done",
+            "agent": "architect",
+            "status": "Architecture complete (raw)",
+            "data": {"confidence": 0.5},
+            "result": {"raw": full_response},
+        }

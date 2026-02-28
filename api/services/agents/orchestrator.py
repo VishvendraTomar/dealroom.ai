@@ -70,10 +70,12 @@ async def _replay_cached(session_id: str, cached: dict):
         event_type = evt.get("event", "")
         if event_type in ("agent_start", "agent_done", "confidence_update", "phase_complete"):
             await asyncio.sleep(0.3)
-        elif event_type == "agent_insight":
+        elif event_type in ("agent_point", "agent_insight"):
             await asyncio.sleep(0.15)
-        elif event_type == "agent_flag":
+        elif event_type in ("agent_risk", "agent_flag"):
             await asyncio.sleep(0.1)
+        elif event_type in ("agent_note", "agent_missing"):
+            await asyncio.sleep(0.12)
         # Skip delay for agent_stream (fast replay)
 
     # Ensure phase_complete is always the final event
@@ -199,9 +201,6 @@ async def run_analysis(session_id: str):
             cached_case_studies=case_studies,
             insight_texts=insight_texts,
         )
-
-        # ── Phase complete ────────────────────────────────────
-        events.append({"event": "phase_complete", "phase": "war_room"})
 
         # ── Phase complete ────────────────────────────────────
         events.append({"event": "phase_complete", "phase": "war_room"})

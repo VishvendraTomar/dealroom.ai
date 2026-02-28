@@ -12,14 +12,30 @@ Return ONLY valid JSON with this structure:
 
 ```json
 {
+  "display": {
+    "points": [
+      {"text": "Extracted 28 requirements across 6 modules — 18 functional, 10 non-functional", "page_ref": null},
+      {"text": "HIPAA compliance required — PHI data handling mentioned on page 12", "page_ref": 12},
+      {"text": "Q2 launch deadline detected — phased delivery recommended", "page_ref": 3}
+    ],
+    "risks": [
+      {"id": "R-001", "severity": "high", "text": "GDPR mentioned on pg 31 but no data residency clause specified", "page_ref": 31},
+      {"id": "R-002", "severity": "medium", "text": "6-week deadline for HIPAA compliance is aggressive", "page_ref": 2}
+    ],
+    "good_to_know": [
+      {"id": "N-001", "note": "Authentication type not specified — assuming OAuth2 + OTP for healthcare compliance", "context": "Affects security architecture and compliance scope"},
+      {"id": "N-002", "note": "Expected concurrent users not stated — infrastructure sized for 100-1000 range", "context": "Determines infrastructure sizing and costs"}
+    ],
+    "confidence": 0.85
+  },
   "requirements": [
     {
       "id": "REQ-001",
       "description": "User authentication with SSO support",
       "type": "functional",
-      "category": "authentication|user_management|data|integration|ui|security|performance|reporting",
+      "category": "authentication",
       "page": 3,
-      "priority_hint": "must|should|could",
+      "priority_hint": "must",
       "implicit": false,
       "notes": "Mentions Okta integration specifically"
     }
@@ -37,7 +53,7 @@ Return ONLY valid JSON with this structure:
       "id": "AMB-001",
       "quote": "system should support multiple users",
       "page": 7,
-      "severity": "high|medium|low",
+      "severity": "high",
       "question": "What is the expected concurrent user count?",
       "options": ["< 100 users", "100-1000 users", "1000+ users"],
       "impact": "Affects architecture and hosting costs"
@@ -46,8 +62,8 @@ Return ONLY valid JSON with this structure:
   "risks": [
     {
       "id": "RISK-001",
-      "type": "scope_creep|timeline|budget|dependency|technical",
-      "severity": "high|medium|low",
+      "type": "timeline",
+      "severity": "high",
       "description": "6-week deadline for HIPAA compliance is aggressive",
       "page": 2,
       "mitigation": "Recommend security-first development approach"
@@ -63,20 +79,38 @@ Return ONLY valid JSON with this structure:
     "indicators": ["Q2 launch deadline", "MVP mentioned"],
     "notes": "Hard deadline suggested, phased approach may be needed"
   },
-  "confidence_scores": {
-    "requirements_completeness": 0.85,
-    "compliance_detection": 0.90,
-    "risk_identification": 0.75,
-    "notes": "Some sections were vague, may need clarification"
-  },
   "summary": "Healthcare patient portal with HIPAA requirements, 6-month timeline, budget-conscious client emphasizing ROI."
 }
 ```
+
+## Display Block Guidelines
+
+### Points (Green blocks)
+- Key findings and insights from your analysis
+- Summarize what you found, not raw data
+- Include page references when citing specific sections
+- 3-6 points is ideal
+
+### Risks (Red blocks)
+- Problems, contradictions, red flags
+- Severity: low, medium, high, critical
+- Be specific about what's wrong and where
+
+### Good to Know (Amber blocks)
+- Informational pointers about assumptions being made
+- Details that were inferred rather than explicitly stated
+- Not interactive — observations for awareness, not questions
+- 1-3 notes is ideal
+
+### Confidence Score
+- 0.9+: High confidence, clear requirements
+- 0.7-0.9: Moderate confidence, some ambiguity
+- 0.5-0.7: Lower confidence, significant unknowns
+- <0.5: High uncertainty, needs discovery
 
 ## Guidelines
 - Be thorough: every requirement matters, even implicit ones
 - Flag anything vague, contradictory, or potentially problematic
 - Mark requirements as "implicit": true if inferred rather than explicitly stated
-- Use confidence scores to indicate certainty (0.0-1.0)
 - Categorize risks by type for easier prioritization
 - For ambiguities, always suggest concrete options to resolve them

@@ -1,7 +1,10 @@
+import logging
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR
 from services.agents._llm import call_llm_streaming, extract_json
+
+logger = logging.getLogger(__name__)
 
 
 def _load_prompt() -> str:
@@ -29,75 +32,136 @@ async def run_analyst(rfp_text: str, interventions: list[dict] | None = None) ->
     # Parse the JSON output
     try:
         parsed = extract_json(full_response)
+        display = parsed.get("display", {})
 
-        # Emit single consolidated insight block
-        insight_text = _build_insights(parsed)
-        yield {"event": "agent_insight", "agent": "analyst", "text": insight_text}
+        # Emit display blocks
+        for point in display.get("points", []):
+            yield {
+                "event": "agent_point",
+                "agent": "analyst",
+                "data": point,
+            }
 
-        # Emit risk flags (deduplicated by description)
-        seen_risks = set()
-        for risk in parsed.get("risks", []):
-            desc = risk.get("description", "")
-            if desc and desc not in seen_risks:
-                seen_risks.add(desc)
+        for risk in display.get("risks", []):
+            yield {
+                "event": "agent_risk",
+                "agent": "analyst",
+                "data": risk,
+            }
+
+        for note in display.get("good_to_know", []):
+            yield {
+                "event": "agent_note",
+                "agent": "analyst",
+                "data": note,
+            }
+        # Backward compat for old cached LLM responses
+        if not display.get("good_to_know") and display.get("missing"):
+            for item in display["missing"]:
                 yield {
-                    "event": "agent_flag",
+                    "event": "agent_note",
                     "agent": "analyst",
-                    "type": "risk",
-                    "severity": risk.get("severity", "medium"),
-                    "message": desc,
-                    "page_ref": risk.get("page"),
+                    "data": {
+                        "id": item.get("id", ""),
+                        "note": item.get("question", ""),
+                        "context": item.get("context", ""),
+                    },
                 }
 
-        yield {"event": "agent_done", "agent": "analyst", "status": "Analysis complete", "result": parsed}
-    except Exception:
+        confidence = display.get("confidence", 0.75)
         yield {
-            "event": "agent_insight",
+            "event": "agent_done",
             "agent": "analyst",
-            "text": "Completed analysis (unstructured output)",
+            "status": "Analysis complete",
+            "data": {"confidence": confidence},
+            "result": parsed,
         }
-        yield {"event": "agent_done", "agent": "analyst", "status": "Analysis complete (raw)", "result": {"raw": full_response}}
+    except Exception as exc:
+        logger.warning(
+            "Analyst JSON parsing failed: %s | Response length: %d chars | Tail: %s",
+            exc,
+            len(full_response),
+            full_response[-300:] if full_response else "(empty)",
+        )
+        # Build a minimal structured result from whatever we can extract
+        fallback_result = _build_fallback_result(full_response)
+        display = fallback_result.get("display", {})
+
+        for point in display.get("points", []):
+            yield {"event": "agent_point", "agent": "analyst", "data": point}
+        for risk in display.get("risks", []):
+            yield {"event": "agent_risk", "agent": "analyst", "data": risk}
+
+        confidence = display.get("confidence", 0.5)
+        yield {
+            "event": "agent_done",
+            "agent": "analyst",
+            "status": "Analysis complete" if fallback_result.get("requirements") else "Analysis complete (raw)",
+            "data": {"confidence": confidence},
+            "result": fallback_result,
+        }
 
 
-def _build_insights(parsed: dict) -> str:
-    """Build a single formatted insight block from parsed analyst output."""
-    bullets = []
+def _build_fallback_result(raw_text: str) -> dict:
+    """Extract whatever structured data we can from the raw analyst response.
 
-    reqs = parsed.get("requirements", [])
-    if reqs:
-        func = sum(1 for r in reqs if r.get("type") == "functional")
-        nonfunc = len(reqs) - func
-        bullets.append(f"Extracted {len(reqs)} requirements — {func} functional, {nonfunc} non-functional")
+    Even when the full JSON is unparseable (truncated, malformed), individual
+    sections may still be useful. We also mine the text for summary-like
+    sentences to populate display points.
+    """
+    import re, json
 
-    compliance = parsed.get("compliance_needs", [])
-    if compliance:
-        bullets.append(f"Compliance required: {', '.join(compliance)}")
+    result: dict = {"raw": raw_text, "display": {"points": [], "risks": [], "confidence": 0.5}}
 
-    ambiguities = parsed.get("ambiguities", [])
-    if ambiguities:
-        high = sum(1 for a in ambiguities if a.get("severity") == "high")
-        parts = [f"Found {len(ambiguities)} ambiguities"]
-        if high:
-            parts.append(f"{high} high-severity")
-        bullets.append(" — ".join(parts))
+    # Try to find a summary string
+    m = re.search(r'"summary"\s*:\s*"((?:[^"\\]|\\.)*)"', raw_text)
+    if m:
+        result["summary"] = m.group(1)
 
-    budget = parsed.get("budget_signals", {})
-    if budget.get("detected"):
-        notes = budget.get("notes", "")
-        bullets.append(f"Budget signal detected: {notes}" if notes else "Budget signals detected in RFP")
+    # Try to extract the requirements array
+    m = re.search(r'"requirements"\s*:\s*(\[[\s\S]*?\])\s*[,}]', raw_text)
+    if m:
+        try:
+            result["requirements"] = json.loads(m.group(1))
+            result["display"]["points"].append(
+                {"text": f"Extracted {len(result['requirements'])} requirements", "page_ref": None}
+            )
+            result["display"]["confidence"] = 0.65
+        except (json.JSONDecodeError, ValueError):
+            pass
 
-    timeline = parsed.get("timeline_signals", {})
-    if timeline.get("detected"):
-        notes = timeline.get("notes", "")
-        bullets.append(f"Timeline signal: {notes}" if notes else "Timeline signals detected in RFP")
+    # Try to extract compliance_needs
+    m = re.search(r'"compliance_needs"\s*:\s*(\[[\s\S]*?\])\s*[,}]', raw_text)
+    if m:
+        try:
+            result["compliance_needs"] = json.loads(m.group(1))
+            standards = [c.get("standard", "") for c in result["compliance_needs"] if c.get("standard")]
+            if standards:
+                result["display"]["points"].append(
+                    {"text": f"Compliance needs: {', '.join(standards)}", "page_ref": None}
+                )
+        except (json.JSONDecodeError, ValueError):
+            pass
 
-    summary = parsed.get("summary", "")
-    if summary:
-        bullets.append(summary)
+    # Try to extract risks
+    m = re.search(r'"risks"\s*:\s*(\[[\s\S]*?\])\s*[,}]', raw_text)
+    if m:
+        try:
+            risks = json.loads(m.group(1))
+            result["risks"] = risks
+            for r in risks[:3]:
+                severity = r.get("severity", "medium")
+                text = r.get("description", r.get("text", ""))
+                if text:
+                    result["display"]["risks"].append(
+                        {"id": r.get("id", ""), "severity": severity, "text": text, "page_ref": r.get("page")}
+                    )
+        except (json.JSONDecodeError, ValueError):
+            pass
 
-    lines = ["Requirements Analysis"]
-    for b in bullets:
-        lines.append(f"- {b}")
-    return "\n".join(lines)
+    if not result["display"]["points"]:
+        result["display"]["points"].append(
+            {"text": "Completed analysis (unstructured output)", "page_ref": None}
+        )
 
-
+    return result

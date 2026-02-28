@@ -97,12 +97,6 @@ async def intervene(session_id: str, body: InterventionRequest):
     return {"status": "intervention_received", "value": body.value}
 
 
-@router.post("/api/session/{session_id}/ask-back")
-async def ask_back(session_id: str):
-    """Answer an agent's ambiguity question."""
-    return {"status": "not_implemented"}
-
-
 @router.get("/api/session/{session_id}/intel")
 async def get_intel(session_id: str):
     """Get client intelligence brief."""
@@ -163,11 +157,15 @@ async def get_analysis_summary(
         "architect": "Designing solution...",
         "estimator": "Calculating estimates...",
     }
+    done_labels = {
+        "analyst": "Analysis complete",
+        "architect": "Architecture complete",
+        "estimator": "Estimates complete",
+    }
 
     for agent_data in (state.agent_messages or []):
         agent = agent_data.get("agent", "")
         result = agent_data.get("result", {})
-        insight_text = agent_data.get("insight_text", "")
 
         if agent not in agent_order:
             continue
@@ -179,38 +177,77 @@ async def get_analysis_summary(
             "status": status_labels.get(agent, "Processing..."),
         })
 
-        # Emit stored insight text (single block, same as live stream)
-        if insight_text:
-            events.append({
-                "event": "agent_insight",
-                "agent": agent,
-                "text": insight_text,
-            })
-        else:
-            # Fallback: reconstruct from result for old data without insight_text
-            events.append({
-                "event": "agent_insight",
-                "agent": agent,
-                "text": _fallback_insight(agent, result),
-            })
+        display = result.get("display", {})
 
-        # Emit risk flags separately (analyst only)
-        if agent == "analyst":
-            risks = result.get("risks", [])
-            for risk in risks[:3]:
+        if display:
+            # Emit individual display blocks (matches live stream format)
+            for point in display.get("points", []):
                 events.append({
-                    "event": "agent_flag",
+                    "event": "agent_point",
                     "agent": agent,
-                    "type": "risk",
-                    "severity": risk.get("severity", "medium"),
-                    "message": risk.get("description", str(risk)),
+                    "data": point,
                 })
+
+            for risk in display.get("risks", []):
+                events.append({
+                    "event": "agent_risk",
+                    "agent": agent,
+                    "data": risk,
+                })
+
+            # Good to know (new format)
+            for note in display.get("good_to_know", []):
+                events.append({
+                    "event": "agent_note",
+                    "agent": agent,
+                    "data": note,
+                })
+
+            # Backward compat: old data with "missing" key → emit as agent_note
+            if not display.get("good_to_know") and display.get("missing"):
+                for item in display["missing"]:
+                    events.append({
+                        "event": "agent_note",
+                        "agent": agent,
+                        "data": {
+                            "id": item.get("id", ""),
+                            "note": item.get("question", ""),
+                            "context": item.get("context", ""),
+                        },
+                    })
+
+            confidence = display.get("confidence", 0.75)
+        else:
+            # Fallback for old data without display block
+            fallback_text = _fallback_insight(agent, result)
+            if fallback_text:
+                events.append({
+                    "event": "agent_point",
+                    "agent": agent,
+                    "data": {"text": fallback_text, "page_ref": None},
+                })
+
+            # Emit top-level risks as agent_risk
+            for risk in result.get("risks", [])[:3]:
+                events.append({
+                    "event": "agent_risk",
+                    "agent": agent,
+                    "data": {
+                        "id": risk.get("id", ""),
+                        "severity": risk.get("severity", "medium"),
+                        "text": risk.get("description", str(risk)),
+                        "page_ref": risk.get("page"),
+                    },
+                })
+
+            confidence = 0.5
 
         # Agent done
         events.append({
             "event": "agent_done",
             "agent": agent,
-            "status": "Complete",
+            "status": done_labels.get(agent, "Complete"),
+            "data": {"confidence": confidence},
             "result": result,
         })
 

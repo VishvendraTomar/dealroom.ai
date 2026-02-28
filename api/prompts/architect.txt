@@ -26,6 +26,23 @@ Return ONLY valid JSON with this structure:
 
 ```json
 {
+  "display": {
+    "points": [
+      {"text": "Tech stack: React Native + Node.js + PostgreSQL — single codebase for iOS/Android", "page_ref": null},
+      {"text": "Designed 6 modules with 24 features across MVP and Phase 2", "page_ref": null},
+      {"text": "Auth0 selected for SSO — reduces HIPAA compliance burden", "page_ref": null},
+      {"text": "Mapped 8 prototype screens for client preview", "page_ref": null}
+    ],
+    "risks": [
+      {"id": "R-001", "severity": "medium", "text": "EHR integration requires custom middleware — adds 2-3 weeks", "page_ref": null},
+      {"id": "R-002", "severity": "low", "text": "React Native may need native modules for biometric auth", "page_ref": null}
+    ],
+    "good_to_know": [
+      {"id": "N-001", "note": "Cloud provider not specified — assuming AWS based on team expertise", "context": "Affects infrastructure design and costs"},
+      {"id": "N-002", "note": "No existing payment processor mentioned — designing for new Stripe setup", "context": "Integration vs new setup affects timeline"}
+    ],
+    "confidence": 0.82
+  },
   "tech_stack": {
     "frontend": "React Native",
     "backend": "Node.js with Express",
@@ -84,6 +101,30 @@ Return ONLY valid JSON with this structure:
   "architecture_notes": "Microservices-ready monolith for MVP, with clear service boundaries for future extraction. API-first design enables future web expansion."
 }
 ```
+
+## Display Block Guidelines
+
+### Points (Green blocks)
+- Key architectural decisions and their rationale
+- Summarize tech choices, module structure, integration approach
+- 3-5 points is ideal
+
+### Risks (Red blocks)
+- Technical risks, integration challenges, scalability concerns
+- Severity: low, medium, high, critical
+- Be specific about the technical issue
+
+### Good to Know (Amber blocks)
+- Informational pointers about assumptions being made
+- Details that were inferred rather than explicitly stated
+- Not interactive — observations for awareness, not questions
+- 1-3 notes is ideal
+
+### Confidence Score
+- 0.9+: Clear requirements, well-understood tech
+- 0.7-0.9: Some unknowns but solid approach
+- 0.5-0.7: Significant technical uncertainty
+- <0.5: Needs technical discovery phase
 
 ## Guidelines
 
