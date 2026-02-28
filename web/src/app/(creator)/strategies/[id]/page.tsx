@@ -7,6 +7,7 @@ import {
   Shield,
   Scale,
   Rocket,
+  ArrowLeft,
   ArrowRight,
   Loader2,
   CheckCircle2,
@@ -16,6 +17,7 @@ import {
   Layers,
   BarChart3,
   Share2,
+  AlertCircle,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -142,6 +144,7 @@ export default function StrategiesPage() {
   const [selected, setSelected] = useState<StrategyKey>("balanced");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [generateResult, setGenerateResult] = useState<GenerateResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   // Fetch strategies on mount
   useEffect(() => {
@@ -170,6 +173,7 @@ export default function StrategiesPage() {
 
   const handleGenerate = useCallback(async () => {
     setPageState("generating");
+    setError(null);
     try {
       // Select strategy
       await apiFetch(`/api/session/${sessionId}/select-strategy`, {
@@ -185,10 +189,10 @@ export default function StrategiesPage() {
 
       setGenerateResult(result);
       setPageState("ready");
-
-      // Navigate directly to the living proposal
       router.push(result.url);
-    } catch {
+    } catch (err) {
+      console.error("Failed to generate living proposal:", err);
+      setError("Failed to generate proposal. Please try again.");
       setPageState("ready");
     }
   }, [sessionId, selected, router]);
@@ -225,9 +229,19 @@ export default function StrategiesPage() {
           animate={{ opacity: 1, y: 0 }}
           className="flex items-center justify-between"
         >
-          <h1 className="text-2xl font-bold tracking-tight">
-            Choose Your Strategy
-          </h1>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => router.push(`/war-room/${sessionId}`)}
+              className="flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+            >
+              <ArrowLeft className="size-3.5" />
+              War Room
+            </button>
+            <span className="text-slate-300 dark:text-slate-600">|</span>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Choose Your Strategy
+            </h1>
+          </div>
           <div className="flex items-center gap-2">
             {generateResult && (
               <Button
@@ -415,7 +429,7 @@ export default function StrategiesPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
-          className="flex justify-center pb-10"
+          className="flex flex-col items-center gap-3 pb-10"
         >
           <Button
             onClick={handleGenerate}
@@ -435,6 +449,12 @@ export default function StrategiesPage() {
               </>
             )}
           </Button>
+          {error && (
+            <div className="flex items-center gap-2 text-red-500 dark:text-red-400 text-sm">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
         </motion.div>
 
         {/* Share Dialog */}

@@ -12,6 +12,7 @@ import {
   Wallet,
   Smartphone,
   Zap,
+  ArrowLeft,
   ArrowRight,
   Loader2,
   CheckCircle2,
@@ -170,6 +171,7 @@ export default function WarRoomPage() {
   const [showEvolution, setShowEvolution] = useState(false);
   const [phaseComplete, setPhaseComplete] = useState(false);
   const [started, setStarted] = useState(false);
+  const [isReplay, setIsReplay] = useState(false);
   const [interventionSent, setInterventionSent] = useState<string | null>(null);
   const [sseStatus, setSseStatus] = useState<"connected" | "reconnecting" | "failed">("connected");
   const sseErrorCount = useRef(0);
@@ -614,12 +616,19 @@ export default function WarRoomPage() {
       <div className="relative z-10 mx-auto flex h-screen max-w-7xl flex-col gap-4 p-4">
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">War Room</h1>
-          <div className="flex items-center gap-2">
-            {sseStatus === "reconnecting" && (
-              <Badge className="bg-yellow-100 dark:bg-yellow-500/10 text-yellow-600 dark:text-yellow-400 border-yellow-300 dark:border-yellow-500/20 animate-pulse">
-                <Wifi className="size-3 mr-1" />
-                Reconnecting...
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => router.push("/dashboard")}
+              className="flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+            >
+              <ArrowLeft className="size-3.5" />
+              Dashboard
+            </button>
+            <span className="text-slate-300 dark:text-slate-600">|</span>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">War Room</h1>
+            {isReplay && (
+              <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 text-[10px]">
+                Cached Analysis
               </Badge>
             )}
             {sseStatus === "failed" && (

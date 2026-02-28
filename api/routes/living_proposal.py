@@ -43,7 +43,7 @@ async def get_proposal(
             "sender": d.sender,
             "message": d.message,
             "ai_response": d.ai_response,
-            "created_at": d.created_at.isoformat() if d.created_at else None,
+            "created_at": (d.created_at.isoformat() + "Z") if d.created_at else None,
         }
         for d in disc_rows.scalars().all()
     ]
