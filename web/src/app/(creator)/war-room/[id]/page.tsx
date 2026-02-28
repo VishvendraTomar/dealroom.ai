@@ -12,6 +12,7 @@ import {
   Wallet,
   Smartphone,
   Zap,
+  ArrowLeft,
   ArrowRight,
   Loader2,
   CheckCircle2,
@@ -439,6 +440,14 @@ export default function WarRoomPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => router.push("/dashboard")}
+              className="flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
+            >
+              <ArrowLeft className="size-3.5" />
+              Dashboard
+            </button>
+            <span className="text-slate-300 dark:text-slate-600">|</span>
             <h1 className="text-xl font-bold tracking-tight">War Room</h1>
             {isReplay && (
               <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 text-[10px]">

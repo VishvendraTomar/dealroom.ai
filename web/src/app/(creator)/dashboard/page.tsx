@@ -242,6 +242,17 @@ export default function DashboardPage() {
             <Play className="size-3.5 mr-1" /> Continue Analysis
           </Button>
         );
+      case "parsed":
+        return (
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-300"
+            onClick={() => router.push(`/war-room/${p.id}`)}
+          >
+            <Play className="size-3.5 mr-1" /> Start Analysis
+          </Button>
+        );
       case "parsing":
       case "analyzing":
         return (
@@ -321,7 +332,10 @@ export default function DashboardPage() {
 
   // ── Render ──────────────────────────────────────────────
 
-  const isEmpty = !loading && proposals.length === 0;
+  const isFirstTime =
+    !loading && proposals.length === 0 && statusFilter === "all" && !search.trim();
+  const isFilteredEmpty =
+    !loading && proposals.length === 0 && (statusFilter !== "all" || !!search.trim());
 
   return (
     <div className="relative min-h-[calc(100vh-3rem)] bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white transition-colors">
@@ -360,8 +374,8 @@ export default function DashboardPage() {
             ))}
           </div>
         </div>
-      ) : isEmpty ? (
-        /* ── Empty state — centered welcome ───────────────── */
+      ) : isFirstTime ? (
+        /* ── First-time empty state — centered welcome ────── */
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
@@ -454,7 +468,29 @@ export default function DashboardPage() {
             </Button>
           </div>
 
-          {/* Card grid */}
+          {/* Card grid or filtered-empty */}
+          {isFilteredEmpty ? (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col items-center justify-center py-20"
+            >
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                No proposals match the current filters
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-4 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+                onClick={() => {
+                  setStatusFilter("all");
+                  setSearch("");
+                }}
+              >
+                Clear filters
+              </Button>
+            </motion.div>
+          ) : (
           <div
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
             style={{ gridAutoRows: "1fr" }}
@@ -579,6 +615,7 @@ export default function DashboardPage() {
               </Card>
             </motion.div>
           </div>
+          )}
         </motion.div>
       )}
 
