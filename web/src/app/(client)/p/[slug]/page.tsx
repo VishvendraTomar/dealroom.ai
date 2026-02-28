@@ -127,17 +127,17 @@ function useAnalyticsTracker(slug: string, wsSendSectionView?: (section: string)
       sectionTimers.current.forEach((start, id) => {
         const duration = Math.round((Date.now() - start) / 1000);
         if (duration >= 2) {
-          const url = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/p/${slug}/track`;
+          const trackUrl = `${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/p/${slug}/track`;
           const body = JSON.stringify({
             event_type: "section_view",
             event_data: { module_id: id, duration_seconds: duration },
           });
-          navigator.sendBeacon(url, new Blob([body], { type: "application/json" }));
+          navigator.sendBeacon(trackUrl, new Blob([body], { type: "application/json" }));
         }
       });
 
       const totalTime = Math.round((Date.now() - pageLoadTime.current) / 1000);
-      const url = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/p/${slug}/track`;
+      const url = `${process.env.NEXT_PUBLIC_API_URL ?? ""}/api/p/${slug}/track`;
       const body = JSON.stringify({
         event_type: "page_exit",
         event_data: { time_on_page_seconds: totalTime },
