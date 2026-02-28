@@ -25,8 +25,18 @@
     "SSR-powered SEO optimization for product discovery",
     "PWA with offline catalog browsing"
   ],
-  "tech_stack": ["Next.js", "Node.js", "PostgreSQL", "AWS", "Stripe", "Elasticsearch"],
+  "tech_stack": [
+    "Next.js",
+    "Node.js",
+    "PostgreSQL",
+    "AWS",
+    "Stripe",
+    "Elasticsearch"
+  ],
   "timeline_weeks": 20,
   "budget_range": "120k-160k",
-  "team_size": 6
+  "team_size": 6,
+  "dev_hours": 4800,
+  "formula_cost": 147928,
+  "team_type": "medium"
 }

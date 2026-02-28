@@ -7,7 +7,17 @@
     "RFP mentions GDPR, data privacy, EU market, data residency",
     "Client is based in EU or targets EU customers"
   ],
-  "keywords": ["GDPR", "data privacy", "EU", "data protection", "DPA", "data residency", "right to be forgotten", "data portability", "consent"],
+  "keywords": [
+    "GDPR",
+    "data privacy",
+    "EU",
+    "data protection",
+    "DPA",
+    "data residency",
+    "right to be forgotten",
+    "data portability",
+    "consent"
+  ],
   "requirements": [
     {
       "category": "Consent Management",
@@ -17,8 +27,15 @@
         "Cookie consent banner",
         "Consent withdrawal mechanism"
       ],
-      "impact_hours": {"min": 20, "avg": 35, "max": 55},
-      "affects_modules": ["Authentication", "Profile/Settings"]
+      "impact_hours": {
+        "min": 20,
+        "avg": 35,
+        "max": 55
+      },
+      "affects_modules": [
+        "Authentication",
+        "Profile/Settings"
+      ]
     },
     {
       "category": "Data Subject Rights",
@@ -28,8 +45,15 @@
         "Right to rectification (edit personal data)",
         "Right to data portability (machine-readable export)"
       ],
-      "impact_hours": {"min": 30, "avg": 50, "max": 80},
-      "affects_modules": ["Profile/Settings", "Admin Panel"]
+      "impact_hours": {
+        "min": 30,
+        "avg": 50,
+        "max": 80
+      },
+      "affects_modules": [
+        "Profile/Settings",
+        "Admin Panel"
+      ]
     },
     {
       "category": "Data Protection",
@@ -39,8 +63,14 @@
         "Privacy by design in architecture",
         "Data Processing Agreement with sub-processors"
       ],
-      "impact_hours": {"min": 15, "avg": 25, "max": 40},
-      "affects_modules": ["Authentication"]
+      "impact_hours": {
+        "min": 15,
+        "avg": 25,
+        "max": 40
+      },
+      "affects_modules": [
+        "Authentication"
+      ]
     },
     {
       "category": "Breach Notification",
@@ -49,12 +79,29 @@
         "Incident response logging",
         "User notification system for breaches"
       ],
-      "impact_hours": {"min": 10, "avg": 20, "max": 35},
-      "affects_modules": ["Notifications", "Admin Panel"]
+      "impact_hours": {
+        "min": 10,
+        "avg": 20,
+        "max": 35
+      },
+      "affects_modules": [
+        "Notifications",
+        "Admin Panel"
+      ]
     }
   ],
-  "total_additional_hours": {"min": 75, "avg": 130, "max": 210},
-  "cost_impact_pct": [0.10, 0.20],
-  "timeline_impact_weeks": [2, 3],
+  "total_additional_hours": {
+    "min": 75,
+    "avg": 130,
+    "max": 210
+  },
+  "cost_impact_pct": [
+    0.1,
+    0.2
+  ],
+  "timeline_impact_weeks": [
+    2,
+    3
+  ],
   "confidence_weight": 0.8
 }

@@ -25,8 +25,18 @@
     "Multi-tenant architecture with row-level data isolation",
     "Field reporting with photo capture and GPS tagging"
   ],
-  "tech_stack": ["React", "Node.js", "PostgreSQL", "AWS", "CouchDB", "WebSocket"],
+  "tech_stack": [
+    "React",
+    "Node.js",
+    "PostgreSQL",
+    "AWS",
+    "CouchDB",
+    "WebSocket"
+  ],
   "timeline_weeks": 28,
   "budget_range": "180k-220k",
-  "team_size": 7
+  "team_size": 7,
+  "dev_hours": 6720,
+  "formula_cost": 204776,
+  "team_type": "medium"
 }

@@ -4,101 +4,231 @@
       "id": "splash_screen",
       "name": "Splash Screen",
       "description": "App branding screen with logo, tagline and CTA",
-      "typical_modules": ["Onboarding"],
-      "props": ["title", "tagline", "logo_icon", "cta_text", "theme"]
+      "typical_modules": [
+        "Onboarding"
+      ],
+      "props": [
+        "title",
+        "tagline",
+        "logo_icon",
+        "cta_text",
+        "theme"
+      ]
     },
     {
       "id": "login_screen",
       "name": "Login Screen",
       "description": "Authentication form with social login options",
-      "typical_modules": ["Authentication"],
-      "props": ["title", "login_methods", "social_providers", "theme"]
+      "typical_modules": [
+        "Authentication"
+      ],
+      "props": [
+        "title",
+        "login_methods",
+        "social_providers",
+        "theme"
+      ]
     },
     {
       "id": "signup_form",
       "name": "Sign Up Form",
       "description": "Registration form with fields and social signup",
-      "typical_modules": ["Authentication"],
-      "props": ["title", "fields", "social_providers", "terms_url", "theme"]
+      "typical_modules": [
+        "Authentication"
+      ],
+      "props": [
+        "title",
+        "fields",
+        "social_providers",
+        "terms_url",
+        "theme"
+      ]
     },
     {
       "id": "onboarding_steps",
       "name": "Onboarding Steps",
       "description": "Multi-step wizard with progress indicator",
-      "typical_modules": ["Onboarding"],
-      "props": ["steps", "current_step", "theme"]
+      "typical_modules": [
+        "Onboarding"
+      ],
+      "props": [
+        "steps",
+        "current_step",
+        "theme"
+      ]
     },
     {
       "id": "home_dashboard",
       "name": "Home Dashboard",
       "description": "Main screen with stats, quick actions, and activity feed",
-      "typical_modules": ["Dashboard/Home", "Admin Panel", "Reporting & Analytics"],
-      "props": ["greeting", "stats", "quick_actions", "recent_items", "theme"]
+      "typical_modules": [
+        "Dashboard/Home",
+        "Admin Panel",
+        "Reporting & Analytics"
+      ],
+      "props": [
+        "greeting",
+        "stats",
+        "quick_actions",
+        "recent_items",
+        "theme"
+      ]
     },
     {
       "id": "search_filter_list",
       "name": "Search & Filter List",
       "description": "Searchable list with filter chips and sortable cards",
-      "typical_modules": ["User/Entity Management", "Search & Discovery", "Document Management", "Admin Panel"],
-      "props": ["search_placeholder", "filters", "items", "sort_options", "theme"]
+      "typical_modules": [
+        "User/Entity Management",
+        "Search & Discovery",
+        "Document Management",
+        "Admin Panel"
+      ],
+      "props": [
+        "search_placeholder",
+        "filters",
+        "items",
+        "sort_options",
+        "theme"
+      ]
     },
     {
       "id": "map_view",
       "name": "Map View",
       "description": "Location map with search and bottom sheet results",
-      "typical_modules": ["Search & Discovery"],
-      "props": ["search_placeholder", "markers", "bottom_sheet_items", "theme"]
+      "typical_modules": [
+        "Search & Discovery"
+      ],
+      "props": [
+        "search_placeholder",
+        "markers",
+        "bottom_sheet_items",
+        "theme"
+      ]
     },
     {
       "id": "detail_profile",
       "name": "Detail / Profile View",
       "description": "Entity detail page with cover, avatar, tabs, and actions",
-      "typical_modules": ["User/Entity Management", "Reviews & Ratings"],
-      "props": ["cover_image", "avatar", "name", "subtitle", "tabs", "action_buttons", "theme"]
+      "typical_modules": [
+        "User/Entity Management",
+        "Reviews & Ratings"
+      ],
+      "props": [
+        "cover_image",
+        "avatar",
+        "name",
+        "subtitle",
+        "tabs",
+        "action_buttons",
+        "theme"
+      ]
     },
     {
       "id": "booking_flow",
       "name": "Booking Flow",
       "description": "Multi-step booking with date/time selection and confirmation",
-      "typical_modules": ["Booking/Scheduling"],
-      "props": ["steps", "date_slots", "time_slots", "packages", "summary", "theme"]
+      "typical_modules": [
+        "Booking/Scheduling"
+      ],
+      "props": [
+        "steps",
+        "date_slots",
+        "time_slots",
+        "packages",
+        "summary",
+        "theme"
+      ]
     },
     {
       "id": "payment_screen",
       "name": "Payment Screen",
       "description": "Checkout with order summary, payment methods, and CTA",
-      "typical_modules": ["Payments"],
-      "props": ["order_items", "total", "payment_methods", "promo_code", "theme"]
+      "typical_modules": [
+        "Payments"
+      ],
+      "props": [
+        "order_items",
+        "total",
+        "payment_methods",
+        "promo_code",
+        "theme"
+      ]
     },
     {
       "id": "chat_thread",
       "name": "Chat Thread",
       "description": "Messaging interface with bubbles and input bar",
-      "typical_modules": ["Chat/Messaging"],
-      "props": ["messages", "online_status", "input_placeholder", "theme"]
+      "typical_modules": [
+        "Chat/Messaging"
+      ],
+      "props": [
+        "messages",
+        "online_status",
+        "input_placeholder",
+        "theme"
+      ]
     },
     {
       "id": "profile_edit",
       "name": "Profile Edit",
       "description": "User profile editing form with avatar upload",
-      "typical_modules": ["Profile/Settings"],
-      "props": ["avatar", "fields", "save_label", "theme"]
+      "typical_modules": [
+        "Profile/Settings"
+      ],
+      "props": [
+        "avatar",
+        "fields",
+        "save_label",
+        "theme"
+      ]
     }
   ],
   "module_to_template_mapping": {
-    "Authentication": ["login_screen", "signup_form"],
-    "Dashboard/Home": ["home_dashboard"],
-    "User/Entity Management": ["search_filter_list", "detail_profile"],
-    "Booking/Scheduling": ["booking_flow"],
-    "Payments": ["payment_screen"],
-    "Chat/Messaging": ["chat_thread"],
+    "Authentication": [
+      "login_screen",
+      "signup_form"
+    ],
+    "Dashboard/Home": [
+      "home_dashboard"
+    ],
+    "User/Entity Management": [
+      "search_filter_list",
+      "detail_profile"
+    ],
+    "Booking/Scheduling": [
+      "booking_flow"
+    ],
+    "Payments": [
+      "payment_screen"
+    ],
+    "Chat/Messaging": [
+      "chat_thread"
+    ],
     "Notifications": [],
-    "Search & Discovery": ["search_filter_list", "map_view"],
-    "Admin Panel": ["home_dashboard", "search_filter_list"],
-    "Profile/Settings": ["profile_edit"],
-    "Document Management": ["search_filter_list"],
-    "Onboarding": ["splash_screen", "onboarding_steps"],
-    "Reviews & Ratings": ["detail_profile"],
-    "Reporting & Analytics": ["home_dashboard"]
+    "Search & Discovery": [
+      "search_filter_list",
+      "map_view"
+    ],
+    "Admin Panel": [
+      "home_dashboard",
+      "search_filter_list"
+    ],
+    "Profile/Settings": [
+      "profile_edit"
+    ],
+    "Document Management": [
+      "search_filter_list"
+    ],
+    "Onboarding": [
+      "splash_screen",
+      "onboarding_steps"
+    ],
+    "Reviews & Ratings": [
+      "detail_profile"
+    ],
+    "Reporting & Analytics": [
+      "home_dashboard"
+    ]
   }
 }

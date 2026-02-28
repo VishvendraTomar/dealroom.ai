@@ -24,8 +24,18 @@
     "Real-time insurance eligibility verification",
     "NLP-based crisis detection and escalation workflows"
   ],
-  "tech_stack": ["React", "Node.js", "PostgreSQL", "AWS", "Twilio", "Redis"],
+  "tech_stack": [
+    "React",
+    "Node.js",
+    "PostgreSQL",
+    "AWS",
+    "Twilio",
+    "Redis"
+  ],
   "timeline_weeks": 22,
   "budget_range": "140k-180k",
-  "team_size": 6
+  "team_size": 6,
+  "dev_hours": 5280,
+  "formula_cost": 161920,
+  "team_type": "medium"
 }

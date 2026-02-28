@@ -3,30 +3,84 @@
     "simple": {
       "description": "Standard CRUD, basic forms, static content display",
       "multiplier": 1.0,
-      "examples": ["View/Edit Profile", "Change Password", "Order Summary", "File Upload/Download"],
-      "typical_story_points": [1, 2, 3, 5],
-      "typical_hours_per_feature": {"min": 4, "avg": 10, "max": 20}
+      "examples": [
+        "View/Edit Profile",
+        "Change Password",
+        "Order Summary",
+        "File Upload/Download"
+      ],
+      "typical_story_points": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "typical_hours_per_feature": {
+        "min": 3,
+        "avg": 8,
+        "max": 15
+      }
     },
     "medium": {
       "description": "Interactive UI, search/filter, basic integrations, multi-step forms",
       "multiplier": 1.5,
-      "examples": ["Search + Sort + Filter", "Detail View (tabbed)", "In-App Notifications", "Date/Time Slot Selection"],
-      "typical_story_points": [5, 8, 13],
-      "typical_hours_per_feature": {"min": 10, "avg": 25, "max": 45}
+      "examples": [
+        "Search + Sort + Filter",
+        "Detail View (tabbed)",
+        "In-App Notifications",
+        "Date/Time Slot Selection"
+      ],
+      "typical_story_points": [
+        5,
+        8,
+        13
+      ],
+      "typical_hours_per_feature": {
+        "min": 8,
+        "avg": 18,
+        "max": 35
+      }
     },
     "complex": {
       "description": "Real-time features, third-party APIs, complex state management, multi-role access",
       "multiplier": 2.5,
-      "examples": ["Calendar View", "Payment Gateway", "RBAC", "One-to-One Chat", "Map View"],
-      "typical_story_points": [13, 21, 34],
-      "typical_hours_per_feature": {"min": 25, "avg": 50, "max": 80}
+      "examples": [
+        "Calendar View",
+        "Payment Gateway",
+        "RBAC",
+        "One-to-One Chat",
+        "Map View"
+      ],
+      "typical_story_points": [
+        13,
+        21,
+        34
+      ],
+      "typical_hours_per_feature": {
+        "min": 20,
+        "avg": 40,
+        "max": 65
+      }
     },
     "very_complex": {
       "description": "Custom builders, real-time collaboration, ML/AI integration, complex workflows",
       "multiplier": 4.0,
-      "examples": ["Custom Report Builder", "Subscription/Recurring Billing", "Real-time Collaboration", "AI-powered Search"],
-      "typical_story_points": [34, 55, 89],
-      "typical_hours_per_feature": {"min": 50, "avg": 100, "max": 200}
+      "examples": [
+        "Custom Report Builder",
+        "Subscription/Recurring Billing",
+        "Real-time Collaboration",
+        "AI-powered Search"
+      ],
+      "typical_story_points": [
+        34,
+        55,
+        89
+      ],
+      "typical_hours_per_feature": {
+        "min": 40,
+        "avg": 80,
+        "max": 160
+      }
     }
   },
   "risk_multipliers": {
@@ -40,25 +94,123 @@
   },
   "typical_project_sizes": {
     "small_mvp": {
-      "modules": [3, 5],
-      "total_hours": [200, 500],
-      "timeline_weeks": [6, 12],
-      "budget_usd": [15000, 40000],
+      "modules": [
+        3,
+        5
+      ],
+      "total_hours": [
+        200,
+        500
+      ],
+      "timeline_weeks": [
+        6,
+        12
+      ],
+      "budget_usd": [
+        15000,
+        40000
+      ],
       "team_size": "small"
     },
     "medium_product": {
-      "modules": [5, 8],
-      "total_hours": [500, 1500],
-      "timeline_weeks": [12, 20],
-      "budget_usd": [40000, 120000],
+      "modules": [
+        5,
+        8
+      ],
+      "total_hours": [
+        500,
+        1500
+      ],
+      "timeline_weeks": [
+        12,
+        20
+      ],
+      "budget_usd": [
+        40000,
+        120000
+      ],
       "team_size": "medium"
     },
     "large_platform": {
-      "modules": [8, 15],
-      "total_hours": [1500, 4000],
-      "timeline_weeks": [20, 36],
-      "budget_usd": [120000, 330000],
+      "modules": [
+        8,
+        15
+      ],
+      "total_hours": [
+        1500,
+        4000
+      ],
+      "timeline_weeks": [
+        20,
+        36
+      ],
+      "budget_usd": [
+        120000,
+        330000
+      ],
       "team_size": "large"
+    },
+    "enterprise_platform": {
+      "modules": [
+        15,
+        40
+      ],
+      "total_hours": [
+        4000,
+        10000
+      ],
+      "timeline_weeks": [
+        24,
+        40
+      ],
+      "budget_usd": [
+        330000,
+        800000
+      ],
+      "team_size": "large",
+      "examples": [
+        "Multi-system healthcare platform (Patient + Doctor + Admin + Pharmacy)",
+        "Digital banking suite with compliance",
+        "Enterprise marketplace with seller + admin + delivery apps"
+      ]
+    }
+  },
+  "multi_system_scaling": {
+    "description": "Scaling rules when a project has multiple separate apps/systems",
+    "backend_reuse": {
+      "description": "Backend services are partially shared across systems",
+      "first_system": 1.0,
+      "each_additional": 0.3,
+      "example": "3 systems: backend = 1.0 + 0.3 + 0.3 = 1.6x"
+    },
+    "frontend_per_system": {
+      "description": "Frontend is unique per system (no reuse)",
+      "multiplier": 1.0,
+      "note": "Each app needs full UI/UX implementation"
+    },
+    "setup_overhead_per_system": {
+      "mobile_app": 40,
+      "web_app": 40,
+      "admin_dashboard": 60,
+      "tablet_app": 40
+    },
+    "total_multiplier_examples": {
+      "2_systems": {
+        "multiplier": 1.6,
+        "example": "User App + Admin Panel"
+      },
+      "3_systems": {
+        "multiplier": 2.2,
+        "example": "Patient + Doctor + Admin"
+      },
+      "4_systems": {
+        "multiplier": 2.8,
+        "example": "Patient + Doctor + Admin + Pharmacy"
+      },
+      "5_systems": {
+        "multiplier": 3.2,
+        "example": "Patient + Doctor + Admin + Pharmacy + Receptionist"
+      }
     }
   }
 }

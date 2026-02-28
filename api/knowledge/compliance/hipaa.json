@@ -7,7 +7,18 @@
     "RFP mentions HIPAA, PHI, health data, patient records",
     "Integration with EHR/EMR systems"
   ],
-  "keywords": ["HIPAA", "PHI", "health data", "patient", "medical records", "healthcare", "telemedicine", "EHR", "EMR", "ePHI"],
+  "keywords": [
+    "HIPAA",
+    "PHI",
+    "health data",
+    "patient",
+    "medical records",
+    "healthcare",
+    "telemedicine",
+    "EHR",
+    "EMR",
+    "ePHI"
+  ],
   "requirements": [
     {
       "category": "Access Control",
@@ -17,8 +28,15 @@
         "Automatic logoff after inactivity",
         "Encryption of data in transit and at rest"
       ],
-      "impact_hours": {"min": 40, "avg": 60, "max": 90},
-      "affects_modules": ["Authentication", "Admin Panel"]
+      "impact_hours": {
+        "min": 40,
+        "avg": 60,
+        "max": 90
+      },
+      "affects_modules": [
+        "Authentication",
+        "Admin Panel"
+      ]
     },
     {
       "category": "Audit Controls",
@@ -27,8 +45,15 @@
         "Activity logs with timestamps",
         "Log retention for 6 years minimum"
       ],
-      "impact_hours": {"min": 30, "avg": 50, "max": 80},
-      "affects_modules": ["Admin Panel", "Reporting & Analytics"]
+      "impact_hours": {
+        "min": 30,
+        "avg": 50,
+        "max": 80
+      },
+      "affects_modules": [
+        "Admin Panel",
+        "Reporting & Analytics"
+      ]
     },
     {
       "category": "Data Integrity",
@@ -37,8 +62,15 @@
         "Data backup and recovery procedures",
         "Transmission security (TLS 1.2+)"
       ],
-      "impact_hours": {"min": 20, "avg": 35, "max": 55},
-      "affects_modules": ["Authentication", "Document Management"]
+      "impact_hours": {
+        "min": 20,
+        "avg": 35,
+        "max": 55
+      },
+      "affects_modules": [
+        "Authentication",
+        "Document Management"
+      ]
     },
     {
       "category": "Business Associate Agreements",
@@ -46,12 +78,26 @@
         "BAA with all third-party service providers",
         "Cloud provider must be HIPAA-eligible (AWS/GCP/Azure)"
       ],
-      "impact_hours": {"min": 5, "avg": 10, "max": 20},
+      "impact_hours": {
+        "min": 5,
+        "avg": 10,
+        "max": 20
+      },
       "affects_modules": []
     }
   ],
-  "total_additional_hours": {"min": 95, "avg": 155, "max": 245},
-  "cost_impact_pct": [0.15, 0.25],
-  "timeline_impact_weeks": [2, 4],
+  "total_additional_hours": {
+    "min": 95,
+    "avg": 155,
+    "max": 245
+  },
+  "cost_impact_pct": [
+    0.15,
+    0.25
+  ],
+  "timeline_impact_weeks": [
+    2,
+    4
+  ],
   "confidence_weight": 0.8
 }

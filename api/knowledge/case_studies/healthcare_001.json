@@ -25,8 +25,18 @@
     "Multi-language patient interface (5 languages)",
     "Phased data migration tooling with validation checkpoints"
   ],
-  "tech_stack": ["React Native", "Node.js", "PostgreSQL", "AWS", "Redis", "HL7 FHIR"],
+  "tech_stack": [
+    "React Native",
+    "Node.js",
+    "PostgreSQL",
+    "AWS",
+    "Redis",
+    "HL7 FHIR"
+  ],
   "timeline_weeks": 24,
   "budget_range": "150k-200k",
-  "team_size": 8
+  "team_size": 8,
+  "dev_hours": 5760,
+  "formula_cost": 177672,
+  "team_type": "medium"
 }

@@ -3,40 +3,113 @@
     "small": {
       "size": 4,
       "roles": [
-        {"role": "FE_SE", "count": 1, "hours_per_day": 8},
-        {"role": "BE_SE", "count": 1, "hours_per_day": 8},
-        {"role": "UIUX_DESIGNER", "count": 1, "hours_per_day": 8},
-        {"role": "QA", "count": 1, "hours_per_day": 8}
+        {
+          "role": "FE_SE",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "BE_SE",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "UIUX_DESIGNER",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "QA",
+          "count": 1,
+          "hours_per_day": 8
+        }
       ],
-      "suitable_for_hours": [0, 500],
+      "suitable_for_hours": [
+        0,
+        500
+      ],
       "dev_hours_per_day": 24,
       "blended_rate": 20.0
     },
     "medium": {
       "size": 6,
       "roles": [
-        {"role": "FE_SSE", "count": 1, "hours_per_day": 8},
-        {"role": "FE_SE", "count": 1, "hours_per_day": 8},
-        {"role": "BE_SSE", "count": 1, "hours_per_day": 8},
-        {"role": "BE_SE", "count": 1, "hours_per_day": 8},
-        {"role": "UIUX_DESIGNER", "count": 2, "hours_per_day": 8}
+        {
+          "role": "FE_SSE",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "FE_SE",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "BE_SSE",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "BE_SE",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "UIUX_DESIGNER",
+          "count": 2,
+          "hours_per_day": 8
+        }
       ],
-      "suitable_for_hours": [500, 1500],
+      "suitable_for_hours": [
+        500,
+        1500
+      ],
       "dev_hours_per_day": 48,
       "blended_rate": 20.0
     },
     "large": {
       "size": 10,
       "roles": [
-        {"role": "TECH_LEAD", "count": 1, "hours_per_day": 4},
-        {"role": "FE_SSE", "count": 1, "hours_per_day": 8},
-        {"role": "FE_SE", "count": 2, "hours_per_day": 8},
-        {"role": "BE_SSE", "count": 1, "hours_per_day": 8},
-        {"role": "BE_SE", "count": 2, "hours_per_day": 8},
-        {"role": "UIUX_DESIGNER", "count": 2, "hours_per_day": 8},
-        {"role": "QA", "count": 1, "hours_per_day": 8}
+        {
+          "role": "TECH_LEAD",
+          "count": 1,
+          "hours_per_day": 4
+        },
+        {
+          "role": "FE_SSE",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "FE_SE",
+          "count": 2,
+          "hours_per_day": 8
+        },
+        {
+          "role": "BE_SSE",
+          "count": 1,
+          "hours_per_day": 8
+        },
+        {
+          "role": "BE_SE",
+          "count": 2,
+          "hours_per_day": 8
+        },
+        {
+          "role": "UIUX_DESIGNER",
+          "count": 2,
+          "hours_per_day": 8
+        },
+        {
+          "role": "QA",
+          "count": 1,
+          "hours_per_day": 8
+        }
       ],
-      "suitable_for_hours": [1500, 99999],
+      "suitable_for_hours": [
+        1500,
+        99999
+      ],
       "dev_hours_per_day": 76,
       "blended_rate": 21.05
     }

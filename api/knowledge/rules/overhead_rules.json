@@ -1,14 +1,4 @@
 {
-  "overhead_items": [
-    {"name": "QA", "type": "percentage", "of": "dev_hours", "value": 0.25},
-    {"name": "PM", "type": "percentage", "of": "dev_hours_with_qa", "value": 0.20},
-    {"name": "Buffer", "type": "percentage", "of": "subtotal", "value": 0.10},
-    {"name": "Deployment", "type": "fixed_range", "hours_min": 80, "hours_max": 160},
-    {"name": "Documentation", "type": "fixed_range", "hours_min": 40, "hours_max": 40},
-    {"name": "UAT", "type": "timeline_based", "team_ratio": 0.5, "duration_days": 10},
-    {"name": "UX_Lead", "type": "percentage", "of": "design_hours", "value": 0.10},
-    {"name": "UX_Review", "type": "percentage", "of": "design_hours", "value": 0.20}
-  ],
   "application_order": [
     "1. Calculate raw dev_hours (FE + BE + Integration)",
     "2. Determine timeline_days = dev_hours / team_dev_hours_per_day",
@@ -23,8 +13,8 @@
     "11. Total = sum of all above"
   ],
   "simplified_additive": {
-    "description": "For quick estimates: total_overhead_pct = qa + pm + buffer = 0.55",
-    "formula": "total_hours = dev_hours * 1.55 + deployment + uat",
-    "note": "The detailed role-based timeline model gives more accurate results. The simplified additive approach is only for quick sanity checks."
+    "description": "For quick sanity checks only. Actual calculation uses timeline model.",
+    "formula": "rough_total_cost = dev_hours * $20 * 2.0",
+    "note": "The 2.0x multiplier approximates QA+BA+TL+deploy+docs+UAT+buffer on top of raw dev cost. Historical validation: Atomic Calendar 590h -> $25,206 (2.14x), Caroprese 980h -> $36,575 (1.87x), average ~2.0x. Always use the detailed timeline model for proposals."
   }
 }

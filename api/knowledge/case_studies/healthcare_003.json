@@ -1,0 +1,46 @@
+{
+  "id": "healthcare_003",
+  "title": "Multi-System Hospital Management & Telemedicine Platform",
+  "domain": "healthcare",
+  "summary": "Built a 4-system healthcare platform: Patient App, Doctor App, Admin Dashboard, and Pharmacy Portal with HIPAA compliance, video consultation, digital prescriptions, and real-time bed management across 8 hospital locations.",
+  "challenges": [
+    "4 separate frontend systems with shared backend microservices",
+    "HIPAA compliance with comprehensive audit logging",
+    "Real-time bed and OT management across 8 facilities",
+    "Integration with lab machines (HL7) and pharmacy inventory",
+    "Offline-capable doctor app for areas with poor connectivity",
+    "Data migration from legacy hospital information system"
+  ],
+  "solutions": [
+    "Shared microservices backend with system-specific React Native and Next.js frontends",
+    "HL7 FHIR compliance layer for all clinical data exchange",
+    "100ms SDK for HIPAA-compliant video consultations with recording",
+    "PouchDB-based offline sync for doctor app",
+    "Real-time WebSocket dashboards for bed and OT management",
+    "Phased data migration with parallel running for 6 weeks"
+  ],
+  "key_features": [
+    "4-system platform: Patient App, Doctor App, HMS Admin, Pharmacy Portal",
+    "HIPAA-compliant video consultations with encrypted recording",
+    "Digital prescription builder with drug interaction alerts",
+    "Real-time bed occupancy dashboard across 8 hospitals",
+    "Lab machine integration via HL7 for automated result reporting",
+    "Offline doctor app with background sync"
+  ],
+  "tech_stack": [
+    "React Native",
+    "Next.js",
+    "Node.js",
+    "PostgreSQL",
+    "AWS",
+    "100ms",
+    "Redis",
+    "Elasticsearch"
+  ],
+  "timeline_weeks": 28,
+  "budget_range": "265k-325k",
+  "team_size": 10,
+  "dev_hours": 10640,
+  "formula_cost": 293656,
+  "team_type": "large"
+}

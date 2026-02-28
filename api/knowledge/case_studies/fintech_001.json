@@ -25,8 +25,19 @@
     "Multi-region deployment with 99.99% uptime SLA",
     "Loan application workflow with automated underwriting"
   ],
-  "tech_stack": ["React Native", "Node.js", "PostgreSQL", "AWS", "Redis", "Stripe", "Plaid"],
+  "tech_stack": [
+    "React Native",
+    "Node.js",
+    "PostgreSQL",
+    "AWS",
+    "Redis",
+    "Stripe",
+    "Plaid"
+  ],
   "timeline_weeks": 32,
   "budget_range": "250k-350k",
-  "team_size": 10
+  "team_size": 10,
+  "dev_hours": 12160,
+  "formula_cost": 333960,
+  "team_type": "large"
 }

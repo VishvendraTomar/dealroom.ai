@@ -1,21 +1,85 @@
 {
   "hard_dependencies": [
-    {"parent": "Authentication", "child": "*", "rule": "All modules require authentication"},
-    {"parent": "User/Entity Management", "child": "Admin Panel", "rule": "Admin needs user entities"},
-    {"parent": "User/Entity Management", "child": "Chat/Messaging", "rule": "Chat needs user profiles"},
-    {"parent": "User/Entity Management", "child": "Reviews & Ratings", "rule": "Reviews tied to user identity"},
-    {"parent": "Booking/Scheduling", "child": "Payments", "rule": "Payments need bookable entity"},
-    {"parent": "Dashboard/Home", "child": "Search & Discovery", "rule": "Search accessed from home"},
-    {"parent": "Dashboard/Home", "child": "Reporting & Analytics", "rule": "Reports accessed from dashboard"}
+    {
+      "parent": "Authentication",
+      "child": "*",
+      "rule": "All modules require authentication"
+    },
+    {
+      "parent": "User/Entity Management",
+      "child": "Admin Panel",
+      "rule": "Admin needs user entities"
+    },
+    {
+      "parent": "User/Entity Management",
+      "child": "Chat/Messaging",
+      "rule": "Chat needs user profiles"
+    },
+    {
+      "parent": "User/Entity Management",
+      "child": "Reviews & Ratings",
+      "rule": "Reviews tied to user identity"
+    },
+    {
+      "parent": "Booking/Scheduling",
+      "child": "Payments",
+      "rule": "Payments need bookable entity"
+    },
+    {
+      "parent": "Dashboard/Home",
+      "child": "Search & Discovery",
+      "rule": "Search accessed from home"
+    },
+    {
+      "parent": "Dashboard/Home",
+      "child": "Reporting & Analytics",
+      "rule": "Reports accessed from dashboard"
+    }
   ],
   "toggle_blocks": [
-    {"module": "Authentication", "can_disable": false, "message": "Authentication cannot be disabled"},
-    {"module": "Dashboard/Home", "can_disable": false, "message": "Dashboard is the core navigation hub"},
-    {"module": "Profile/Settings", "can_disable": false, "message": "Users must be able to manage their account"},
-    {"module": "Admin Panel", "blocks_if_disabled": ["User/Entity Management"], "ui": "greyed_out"},
-    {"module": "Chat/Messaging", "blocks_if_disabled": ["User/Entity Management"], "ui": "greyed_out"},
-    {"module": "Payments", "blocks_if_disabled": ["Booking/Scheduling"], "ui": "greyed_out"},
-    {"module": "Reviews & Ratings", "blocks_if_disabled": ["User/Entity Management"], "ui": "greyed_out"}
+    {
+      "module": "Authentication",
+      "can_disable": false,
+      "message": "Authentication cannot be disabled"
+    },
+    {
+      "module": "Dashboard/Home",
+      "can_disable": false,
+      "message": "Dashboard is the core navigation hub"
+    },
+    {
+      "module": "Profile/Settings",
+      "can_disable": false,
+      "message": "Users must be able to manage their account"
+    },
+    {
+      "module": "Admin Panel",
+      "blocks_if_disabled": [
+        "User/Entity Management"
+      ],
+      "ui": "greyed_out"
+    },
+    {
+      "module": "Chat/Messaging",
+      "blocks_if_disabled": [
+        "User/Entity Management"
+      ],
+      "ui": "greyed_out"
+    },
+    {
+      "module": "Payments",
+      "blocks_if_disabled": [
+        "Booking/Scheduling"
+      ],
+      "ui": "greyed_out"
+    },
+    {
+      "module": "Reviews & Ratings",
+      "blocks_if_disabled": [
+        "User/Entity Management"
+      ],
+      "ui": "greyed_out"
+    }
   ],
   "cascade_impacts": [
     {
@@ -46,7 +110,7 @@
       "if_disabled": "Admin Panel",
       "business_impact": "No backend management. All admin operations require direct DB access.",
       "cost_reduction_pct": 12,
-      "win_probability_impact": -0.10
+      "win_probability_impact": -0.1
     },
     {
       "if_disabled": "Document Management",

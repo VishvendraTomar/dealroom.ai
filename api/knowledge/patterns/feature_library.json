@@ -2,661 +2,1627 @@
   "modules": [
     {
       "name": "Authentication",
-      "aliases": ["Auth", "Login", "Sign In", "Sign Up", "Registration", "User Auth"],
+      "aliases": [
+        "Auth",
+        "Login",
+        "Sign In",
+        "Sign Up",
+        "Registration",
+        "User Auth"
+      ],
       "confidence_weight": 0.9,
       "common_features": [
         {
           "feature": "Email/Password Login",
-          "fe_hours": {"min": 5, "avg": 8, "max": 12},
-          "be_hours": {"min": 8, "avg": 13, "max": 18},
-          "integration_hours": {"min": 3, "avg": 5, "max": 8},
+          "fe_hours": {
+            "min": 3,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 10
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 4
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "Phone/OTP Login",
-          "fe_hours": {"min": 3, "avg": 4, "max": 7},
-          "be_hours": {"min": 3, "avg": 5, "max": 8},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 2,
+            "avg": 2,
+            "max": 4
+          },
+          "be_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 4
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 4
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "Social Login (Google/Apple)",
-          "fe_hours": {"min": 3, "avg": 5, "max": 8},
-          "be_hours": {"min": 5, "avg": 8, "max": 13},
-          "integration_hours": {"min": 5, "avg": 8, "max": 11},
+          "fe_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 4
+          },
+          "be_hours": {
+            "min": 3,
+            "avg": 4,
+            "max": 7
+          },
+          "integration_hours": {
+            "min": 3,
+            "avg": 4,
+            "max": 6
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "Forgot Password",
-          "fe_hours": {"min": 3, "avg": 4, "max": 7},
-          "be_hours": {"min": 3, "avg": 5, "max": 7},
-          "integration_hours": {"min": 2, "avg": 3, "max": 5},
+          "fe_hours": {
+            "min": 2,
+            "avg": 2,
+            "max": 4
+          },
+          "be_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 4
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 3
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "SSO/SAML",
-          "fe_hours": {"min": 5, "avg": 8, "max": 13},
-          "be_hours": {"min": 11, "avg": 16, "max": 24},
-          "integration_hours": {"min": 7, "avg": 11, "max": 16},
+          "fe_hours": {
+            "min": 3,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 6,
+            "avg": 9,
+            "max": 13
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 6,
+            "max": 9
+          },
           "complexity": "complex",
           "default_priority": "should_have"
         },
         {
           "feature": "Two-Factor Authentication",
-          "fe_hours": {"min": 4, "avg": 6, "max": 10},
-          "be_hours": {"min": 6, "avg": 10, "max": 16},
-          "integration_hours": {"min": 3, "avg": 5, "max": 8},
+          "fe_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 6
+          },
+          "be_hours": {
+            "min": 3,
+            "avg": 6,
+            "max": 9
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 4
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         }
       ],
-      "typical_total_hours": {"min": 15, "avg": 30, "max": 50},
-      "screen_templates": ["login_screen", "signup_form"],
+      "typical_total_hours": {
+        "min": 15,
+        "avg": 30,
+        "max": 50
+      },
+      "screen_templates": [
+        "login_screen",
+        "signup_form"
+      ],
       "dependencies": [],
       "common_alternatives": [],
       "notes": "Always Must Have. Gate for all other features."
     },
     {
       "name": "Dashboard/Home",
-      "aliases": ["Home", "Main Screen", "Landing Dashboard", "Overview", "Home Page"],
+      "aliases": [
+        "Home",
+        "Main Screen",
+        "Landing Dashboard",
+        "Overview",
+        "Home Page"
+      ],
       "confidence_weight": 0.9,
       "common_features": [
         {
           "feature": "Summary Stats Cards",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 4,
+            "avg": 6,
+            "max": 10
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 6,
+            "max": 10
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 6
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "Quick Actions",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 1, "avg": 2, "max": 4},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 6
+          },
+          "be_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 4
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 4
+          },
           "complexity": "simple",
           "default_priority": "should_have"
         },
         {
           "feature": "Recent Activity Feed",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 4,
+            "avg": 6,
+            "max": 10
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 6,
+            "max": 10
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 6
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "Charts/Analytics Widgets",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 6,
+            "avg": 10,
+            "max": 15
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 6,
+            "max": 10
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 6
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         }
       ],
-      "typical_total_hours": {"min": 15, "avg": 35, "max": 60},
-      "screen_templates": ["home_dashboard"],
-      "dependencies": ["Authentication"],
+      "typical_total_hours": {
+        "min": 15,
+        "avg": 35,
+        "max": 60
+      },
+      "screen_templates": [
+        "home_dashboard"
+      ],
+      "dependencies": [
+        "Authentication"
+      ],
       "common_alternatives": [
-        {"instead_of": "Charts/Analytics Widgets", "use": "Simple Stat Numbers", "savings_pct": 40}
+        {
+          "instead_of": "Charts/Analytics Widgets",
+          "use": "Simple Stat Numbers",
+          "savings_pct": 40
+        }
       ],
       "notes": "Core navigation hub. Cannot be disabled."
     },
     {
       "name": "User/Entity Management",
-      "aliases": ["User Management", "Client Management", "CRUD", "Admin Users", "Entity CRUD", "User Profiles"],
+      "aliases": [
+        "User Management",
+        "Client Management",
+        "CRUD",
+        "Admin Users",
+        "Entity CRUD",
+        "User Profiles"
+      ],
       "confidence_weight": 0.9,
       "common_features": [
         {
           "feature": "List View with Pagination",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 5,
+            "avg": 9,
+            "max": 13
+          },
+          "be_hours": {
+            "min": 5,
+            "avg": 9,
+            "max": 13
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 5,
+            "max": 9
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "Search + Sort + Filter",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 5,
+            "avg": 9,
+            "max": 13
+          },
+          "be_hours": {
+            "min": 5,
+            "avg": 9,
+            "max": 13
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 5,
+            "max": 9
+          },
           "complexity": "medium",
           "default_priority": "must_have"
         },
         {
           "feature": "Detail View (tabbed)",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 9,
+            "avg": 13,
+            "max": 20
+          },
+          "be_hours": {
+            "min": 5,
+            "avg": 9,
+            "max": 13
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 5,
+            "max": 9
+          },
           "complexity": "medium",
           "default_priority": "must_have"
         },
         {
           "feature": "Create/Edit Form",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 9,
+            "avg": 13,
+            "max": 20
+          },
+          "be_hours": {
+            "min": 5,
+            "avg": 9,
+            "max": 13
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 5,
+            "max": 9
+          },
           "complexity": "medium",
           "default_priority": "must_have"
         },
         {
           "feature": "Bulk Actions (delete/export)",
-          "fe_hours": {"min": 3, "avg": 5, "max": 8},
-          "be_hours": {"min": 3, "avg": 5, "max": 8},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 4,
+            "avg": 6,
+            "max": 10
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 6,
+            "max": 10
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 5
+          },
           "complexity": "medium",
           "default_priority": "could_have"
         }
       ],
-      "typical_total_hours": {"min": 25, "avg": 50, "max": 80},
-      "screen_templates": ["search_filter_list", "detail_profile"],
-      "dependencies": ["Authentication", "Dashboard/Home"],
+      "typical_total_hours": {
+        "min": 25,
+        "avg": 50,
+        "max": 80
+      },
+      "screen_templates": [
+        "search_filter_list",
+        "detail_profile"
+      ],
+      "dependencies": [
+        "Authentication",
+        "Dashboard/Home"
+      ],
       "common_alternatives": [
-        {"instead_of": "Detail View (tabbed)", "use": "Expandable Row Detail", "savings_pct": 35}
+        {
+          "instead_of": "Detail View (tabbed)",
+          "use": "Expandable Row Detail",
+          "savings_pct": 35
+        }
       ],
       "notes": "Foundation for data-heavy apps."
     },
     {
       "name": "Booking/Scheduling",
-      "aliases": ["Calendar", "Appointments", "Reservations", "Scheduling", "Time Slots"],
+      "aliases": [
+        "Calendar",
+        "Appointments",
+        "Reservations",
+        "Scheduling",
+        "Time Slots"
+      ],
       "confidence_weight": 0.9,
       "common_features": [
         {
           "feature": "Calendar View",
-          "fe_hours": {"min": 11, "avg": 16, "max": 24},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 22,
+            "avg": 32,
+            "max": 48
+          },
+          "be_hours": {
+            "min": 8,
+            "avg": 14,
+            "max": 22
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 8,
+            "max": 14
+          },
           "complexity": "complex",
           "default_priority": "must_have"
         },
         {
           "feature": "Date/Time Slot Selection",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 8,
+            "avg": 14,
+            "max": 22
+          },
+          "be_hours": {
+            "min": 8,
+            "avg": 14,
+            "max": 22
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 8,
+            "max": 14
+          },
           "complexity": "medium",
           "default_priority": "must_have"
         },
         {
           "feature": "Recurring Events",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 8,
+            "avg": 14,
+            "max": 22
+          },
+          "be_hours": {
+            "min": 14,
+            "avg": 22,
+            "max": 32
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 8,
+            "max": 14
+          },
           "complexity": "complex",
           "default_priority": "should_have"
         },
         {
           "feature": "Third-party Calendar Sync",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 7, "avg": 11, "max": 16},
+          "fe_hours": {
+            "min": 4,
+            "avg": 8,
+            "max": 14
+          },
+          "be_hours": {
+            "min": 14,
+            "avg": 22,
+            "max": 32
+          },
+          "integration_hours": {
+            "min": 14,
+            "avg": 22,
+            "max": 32
+          },
           "complexity": "complex",
           "default_priority": "could_have"
         },
         {
           "feature": "Availability Management",
-          "fe_hours": {"min": 5, "avg": 8, "max": 12},
-          "be_hours": {"min": 5, "avg": 8, "max": 12},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 10,
+            "avg": 16,
+            "max": 24
+          },
+          "be_hours": {
+            "min": 10,
+            "avg": 16,
+            "max": 24
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 8,
+            "max": 14
+          },
           "complexity": "medium",
           "default_priority": "must_have"
         }
       ],
-      "typical_total_hours": {"min": 30, "avg": 55, "max": 85},
-      "screen_templates": ["booking_flow"],
-      "dependencies": ["Authentication", "User/Entity Management"],
+      "typical_total_hours": {
+        "min": 30,
+        "avg": 55,
+        "max": 85
+      },
+      "screen_templates": [
+        "booking_flow"
+      ],
+      "dependencies": [
+        "Authentication",
+        "User/Entity Management"
+      ],
       "common_alternatives": [
-        {"instead_of": "Calendar View", "use": "Simple Date Picker + List", "savings_pct": 50},
-        {"instead_of": "Third-party Calendar Sync", "use": "ICS Export/Import", "savings_pct": 60}
+        {
+          "instead_of": "Calendar View",
+          "use": "Simple Date Picker + List",
+          "savings_pct": 50
+        },
+        {
+          "instead_of": "Third-party Calendar Sync",
+          "use": "ICS Export/Import",
+          "savings_pct": 60
+        }
       ],
       "notes": "High complexity module. Calendar UI is often underestimated."
     },
     {
       "name": "Payments",
-      "aliases": ["Payment", "Checkout", "Billing", "Transactions", "Payment Gateway"],
+      "aliases": [
+        "Payment",
+        "Checkout",
+        "Billing",
+        "Transactions",
+        "Payment Gateway"
+      ],
       "confidence_weight": 0.8,
       "common_features": [
         {
           "feature": "Payment Gateway Integration",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 11, "avg": 16, "max": 24},
-          "integration_hours": {"min": 7, "avg": 11, "max": 16},
+          "fe_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "be_hours": {
+            "min": 11,
+            "avg": 16,
+            "max": 24
+          },
+          "integration_hours": {
+            "min": 7,
+            "avg": 11,
+            "max": 16
+          },
           "complexity": "complex",
           "default_priority": "must_have"
         },
         {
           "feature": "Order Summary",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 2, "avg": 4, "max": 7},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "be_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 4
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "Transaction History",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "Refund Processing",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 7,
+            "avg": 11,
+            "max": 16
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
           "complexity": "complex",
           "default_priority": "should_have"
         },
         {
           "feature": "Subscription/Recurring Billing",
-          "fe_hours": {"min": 5, "avg": 8, "max": 12},
-          "be_hours": {"min": 11, "avg": 16, "max": 24},
-          "integration_hours": {"min": 7, "avg": 11, "max": 16},
+          "fe_hours": {
+            "min": 5,
+            "avg": 8,
+            "max": 12
+          },
+          "be_hours": {
+            "min": 11,
+            "avg": 16,
+            "max": 24
+          },
+          "integration_hours": {
+            "min": 7,
+            "avg": 11,
+            "max": 16
+          },
           "complexity": "very_complex",
           "default_priority": "could_have"
         }
       ],
-      "typical_total_hours": {"min": 25, "avg": 45, "max": 75},
-      "screen_templates": ["payment_screen"],
-      "dependencies": ["Authentication", "Booking/Scheduling"],
+      "typical_total_hours": {
+        "min": 25,
+        "avg": 45,
+        "max": 75
+      },
+      "screen_templates": [
+        "payment_screen"
+      ],
+      "dependencies": [
+        "Authentication",
+        "Booking/Scheduling"
+      ],
       "common_alternatives": [
-        {"instead_of": "Full Payment Gateway", "use": "Payment Link (Stripe Checkout)", "savings_pct": 55},
-        {"instead_of": "Refund Processing", "use": "Manual Refund via Admin", "savings_pct": 70},
-        {"instead_of": "Subscription/Recurring Billing", "use": "Invoice-based Billing", "savings_pct": 50}
+        {
+          "instead_of": "Full Payment Gateway",
+          "use": "Payment Link (Stripe Checkout)",
+          "savings_pct": 55
+        },
+        {
+          "instead_of": "Refund Processing",
+          "use": "Manual Refund via Admin",
+          "savings_pct": 70
+        },
+        {
+          "instead_of": "Subscription/Recurring Billing",
+          "use": "Invoice-based Billing",
+          "savings_pct": 50
+        }
       ],
       "notes": "Requires PCI compliance awareness. Stripe Checkout saves massive time."
     },
     {
       "name": "Chat/Messaging",
-      "aliases": ["Chat", "Messaging", "In-app Communication", "Direct Messages", "Inbox"],
+      "aliases": [
+        "Chat",
+        "Messaging",
+        "In-app Communication",
+        "Direct Messages",
+        "Inbox"
+      ],
       "confidence_weight": 0.7,
       "common_features": [
         {
           "feature": "One-to-One Chat",
-          "fe_hours": {"min": 11, "avg": 16, "max": 24},
-          "be_hours": {"min": 11, "avg": 16, "max": 24},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 11,
+            "avg": 16,
+            "max": 24
+          },
+          "be_hours": {
+            "min": 11,
+            "avg": 16,
+            "max": 24
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
           "complexity": "complex",
           "default_priority": "should_have"
         },
         {
           "feature": "Group Chat",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 11, "avg": 16, "max": 24},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 7,
+            "avg": 11,
+            "max": 16
+          },
+          "be_hours": {
+            "min": 11,
+            "avg": 16,
+            "max": 24
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
           "complexity": "complex",
           "default_priority": "could_have"
         },
         {
           "feature": "Media Sharing",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "be_hours": {
+            "min": 7,
+            "avg": 11,
+            "max": 16
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "Read Receipts & Typing Indicators",
-          "fe_hours": {"min": 3, "avg": 5, "max": 8},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 8
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
           "complexity": "medium",
           "default_priority": "could_have"
         }
       ],
-      "typical_total_hours": {"min": 25, "avg": 45, "max": 70},
-      "screen_templates": ["chat_thread"],
-      "dependencies": ["Authentication", "User/Entity Management"],
+      "typical_total_hours": {
+        "min": 25,
+        "avg": 45,
+        "max": 70
+      },
+      "screen_templates": [
+        "chat_thread"
+      ],
+      "dependencies": [
+        "Authentication",
+        "User/Entity Management"
+      ],
       "common_alternatives": [
-        {"instead_of": "Custom Chat", "use": "Third-party Chat SDK (SendBird/Stream)", "savings_pct": 60},
-        {"instead_of": "Chat/Messaging", "use": "Simple Comment Thread", "savings_pct": 70}
+        {
+          "instead_of": "Custom Chat",
+          "use": "Third-party Chat SDK (SendBird/Stream)",
+          "savings_pct": 60
+        },
+        {
+          "instead_of": "Chat/Messaging",
+          "use": "Simple Comment Thread",
+          "savings_pct": 70
+        }
       ],
       "notes": "Real-time messaging requires WebSocket infrastructure. Third-party SDK strongly recommended for MVP."
     },
     {
       "name": "Notifications",
-      "aliases": ["Alerts", "Push Notifications", "Email Alerts", "Notification Center"],
+      "aliases": [
+        "Alerts",
+        "Push Notifications",
+        "Email Alerts",
+        "Notification Center"
+      ],
       "confidence_weight": 0.8,
       "common_features": [
         {
           "feature": "In-App Notifications",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 5,
+            "avg": 7,
+            "max": 11
+          },
+          "be_hours": {
+            "min": 5,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 7
+          },
           "complexity": "medium",
           "default_priority": "must_have"
         },
         {
           "feature": "Push Notifications",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 1,
+            "avg": 3,
+            "max": 5
+          },
+          "be_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 7
+          },
+          "integration_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 7
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "Email Notifications",
-          "fe_hours": {"min": 1, "avg": 2, "max": 4},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 1,
+            "avg": 1,
+            "max": 3
+          },
+          "be_hours": {
+            "min": 5,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 7
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "Notification Preferences",
-          "fe_hours": {"min": 3, "avg": 5, "max": 8},
-          "be_hours": {"min": 3, "avg": 5, "max": 8},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 5
+          },
+          "be_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 5
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 1,
+            "max": 3
+          },
           "complexity": "simple",
           "default_priority": "should_have"
         }
       ],
-      "typical_total_hours": {"min": 15, "avg": 30, "max": 50},
+      "typical_total_hours": {
+        "min": 15,
+        "avg": 30,
+        "max": 50
+      },
       "screen_templates": [],
-      "dependencies": ["Authentication"],
+      "dependencies": [
+        "Authentication"
+      ],
       "common_alternatives": [
-        {"instead_of": "Push Notifications", "use": "Email-only Notifications", "savings_pct": 40}
+        {
+          "instead_of": "Push Notifications",
+          "use": "Email-only Notifications",
+          "savings_pct": 40
+        }
       ],
       "notes": "Critical for user engagement. In-app is minimum viable."
     },
     {
       "name": "Search & Discovery",
-      "aliases": ["Search", "Explore", "Browse", "Filter", "Discovery"],
+      "aliases": [
+        "Search",
+        "Explore",
+        "Browse",
+        "Filter",
+        "Discovery"
+      ],
       "confidence_weight": 0.8,
       "common_features": [
         {
           "feature": "Search Bar + Results",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 3,
+            "avg": 6,
+            "max": 9
+          },
+          "be_hours": {
+            "min": 6,
+            "avg": 9,
+            "max": 14
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 6
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "Filter Chips/Dropdowns",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 2, "avg": 4, "max": 7},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 3,
+            "avg": 6,
+            "max": 9
+          },
+          "be_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 6
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 3
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "Map View",
-          "fe_hours": {"min": 11, "avg": 16, "max": 24},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 9,
+            "avg": 14,
+            "max": 21
+          },
+          "be_hours": {
+            "min": 3,
+            "avg": 6,
+            "max": 9
+          },
+          "integration_hours": {
+            "min": 3,
+            "avg": 6,
+            "max": 9
+          },
           "complexity": "complex",
           "default_priority": "could_have"
         },
         {
           "feature": "Autocomplete/Suggestions",
-          "fe_hours": {"min": 3, "avg": 5, "max": 8},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 3,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 3,
+            "avg": 6,
+            "max": 9
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 6
+          },
           "complexity": "medium",
           "default_priority": "could_have"
         }
       ],
-      "typical_total_hours": {"min": 15, "avg": 30, "max": 50},
-      "screen_templates": ["search_filter_list", "map_view"],
-      "dependencies": ["Authentication"],
+      "typical_total_hours": {
+        "min": 15,
+        "avg": 30,
+        "max": 50
+      },
+      "screen_templates": [
+        "search_filter_list",
+        "map_view"
+      ],
+      "dependencies": [
+        "Authentication"
+      ],
       "common_alternatives": [
-        {"instead_of": "Map View", "use": "Location Autocomplete Dropdown", "savings_pct": 60},
-        {"instead_of": "Full-text Search", "use": "Keyword Filter", "savings_pct": 50}
+        {
+          "instead_of": "Map View",
+          "use": "Location Autocomplete Dropdown",
+          "savings_pct": 60
+        },
+        {
+          "instead_of": "Full-text Search",
+          "use": "Keyword Filter",
+          "savings_pct": 50
+        }
       ],
       "notes": "Map View is frequently requested but expensive. Always propose simpler alternatives first."
     },
     {
       "name": "Admin Panel",
-      "aliases": ["Admin", "Back Office", "CMS", "Management Console", "Admin Dashboard"],
+      "aliases": [
+        "Admin",
+        "Back Office",
+        "CMS",
+        "Management Console",
+        "Admin Dashboard"
+      ],
       "confidence_weight": 0.9,
       "common_features": [
         {
           "feature": "Role-Based Access Control",
-          "fe_hours": {"min": 11, "avg": 16, "max": 24},
-          "be_hours": {"min": 11, "avg": 16, "max": 24},
-          "integration_hours": {"min": 7, "avg": 11, "max": 16},
+          "fe_hours": {
+            "min": 14,
+            "avg": 21,
+            "max": 31
+          },
+          "be_hours": {
+            "min": 14,
+            "avg": 21,
+            "max": 31
+          },
+          "integration_hours": {
+            "min": 9,
+            "avg": 14,
+            "max": 21
+          },
           "complexity": "complex",
           "default_priority": "must_have"
         },
         {
           "feature": "User Management (Admin view)",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 9,
+            "avg": 14,
+            "max": 21
+          },
+          "be_hours": {
+            "min": 5,
+            "avg": 9,
+            "max": 14
+          },
+          "integration_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 9
+          },
           "complexity": "medium",
           "default_priority": "must_have"
         },
         {
           "feature": "Analytics Dashboard",
-          "fe_hours": {"min": 11, "avg": 16, "max": 24},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 14,
+            "avg": 21,
+            "max": 31
+          },
+          "be_hours": {
+            "min": 9,
+            "avg": 14,
+            "max": 21
+          },
+          "integration_hours": {
+            "min": 5,
+            "avg": 9,
+            "max": 14
+          },
           "complexity": "complex",
           "default_priority": "should_have"
         },
         {
           "feature": "Content Management",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 5, "avg": 8, "max": 13},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 9,
+            "avg": 14,
+            "max": 21
+          },
+          "be_hours": {
+            "min": 7,
+            "avg": 10,
+            "max": 17
+          },
+          "integration_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 9
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         }
       ],
-      "typical_total_hours": {"min": 35, "avg": 65, "max": 100},
-      "screen_templates": ["home_dashboard", "search_filter_list"],
-      "dependencies": ["Authentication"],
+      "typical_total_hours": {
+        "min": 35,
+        "avg": 65,
+        "max": 100
+      },
+      "screen_templates": [
+        "home_dashboard",
+        "search_filter_list"
+      ],
+      "dependencies": [
+        "Authentication"
+      ],
       "common_alternatives": [
-        {"instead_of": "Custom Analytics Dashboard", "use": "Third-party Analytics (Mixpanel embed)", "savings_pct": 55}
+        {
+          "instead_of": "Custom Analytics Dashboard",
+          "use": "Third-party Analytics (Mixpanel embed)",
+          "savings_pct": 55
+        }
       ],
       "notes": "Often underestimated. RBAC alone can be 60+ hours for complex permission models."
     },
     {
       "name": "Profile/Settings",
-      "aliases": ["My Account", "Settings", "Preferences", "User Profile"],
+      "aliases": [
+        "My Account",
+        "Settings",
+        "Preferences",
+        "User Profile"
+      ],
       "confidence_weight": 0.9,
       "common_features": [
         {
           "feature": "View/Edit Profile",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 7
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 3,
+            "max": 5
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "Change Password",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 2, "avg": 4, "max": 7},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 1,
+            "avg": 3,
+            "max": 5
+          },
+          "be_hours": {
+            "min": 1,
+            "avg": 3,
+            "max": 5
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 1,
+            "max": 3
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "Avatar Upload",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 2, "avg": 4, "max": 7},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 1,
+            "avg": 3,
+            "max": 5
+          },
+          "be_hours": {
+            "min": 1,
+            "avg": 3,
+            "max": 5
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 3,
+            "max": 5
+          },
           "complexity": "simple",
           "default_priority": "should_have"
         },
         {
           "feature": "App Preferences (language, theme)",
-          "fe_hours": {"min": 3, "avg": 5, "max": 8},
-          "be_hours": {"min": 2, "avg": 4, "max": 7},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 5
+          },
+          "be_hours": {
+            "min": 1,
+            "avg": 3,
+            "max": 5
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 1,
+            "max": 3
+          },
           "complexity": "simple",
           "default_priority": "could_have"
         }
       ],
-      "typical_total_hours": {"min": 10, "avg": 20, "max": 35},
-      "screen_templates": ["profile_edit"],
-      "dependencies": ["Authentication"],
+      "typical_total_hours": {
+        "min": 10,
+        "avg": 20,
+        "max": 35
+      },
+      "screen_templates": [
+        "profile_edit"
+      ],
+      "dependencies": [
+        "Authentication"
+      ],
       "common_alternatives": [],
       "notes": "Cannot be disabled. Users must manage their own account."
     },
     {
       "name": "Document Management",
-      "aliases": ["Documents", "File Management", "Files", "Attachments", "File Storage"],
+      "aliases": [
+        "Documents",
+        "File Management",
+        "Files",
+        "Attachments",
+        "File Storage"
+      ],
       "confidence_weight": 0.8,
       "common_features": [
         {
           "feature": "Folder Structure",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 7,
+            "avg": 11,
+            "max": 16
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "File Upload/Download",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         },
         {
           "feature": "File Preview",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 2, "avg": 4, "max": 7},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "be_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "E-Sign Integration (DocuSign)",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
           "complexity": "complex",
           "default_priority": "could_have"
         }
       ],
-      "typical_total_hours": {"min": 20, "avg": 40, "max": 65},
-      "screen_templates": ["search_filter_list"],
-      "dependencies": ["Authentication", "User/Entity Management"],
+      "typical_total_hours": {
+        "min": 20,
+        "avg": 40,
+        "max": 65
+      },
+      "screen_templates": [
+        "search_filter_list"
+      ],
+      "dependencies": [
+        "Authentication",
+        "User/Entity Management"
+      ],
       "common_alternatives": [
-        {"instead_of": "E-Sign Integration", "use": "Manual Signature Upload", "savings_pct": 70},
-        {"instead_of": "Folder Structure", "use": "Flat File List with Tags", "savings_pct": 40}
+        {
+          "instead_of": "E-Sign Integration",
+          "use": "Manual Signature Upload",
+          "savings_pct": 70
+        },
+        {
+          "instead_of": "Folder Structure",
+          "use": "Flat File List with Tags",
+          "savings_pct": 40
+        }
       ],
       "notes": "Cloud storage integration (S3/GCS) needed for production."
     },
     {
       "name": "Onboarding",
-      "aliases": ["Walkthrough", "Tutorial", "Getting Started", "Welcome Flow"],
+      "aliases": [
+        "Walkthrough",
+        "Tutorial",
+        "Getting Started",
+        "Welcome Flow"
+      ],
       "confidence_weight": 0.7,
       "common_features": [
         {
           "feature": "Step-by-Step Wizard",
-          "fe_hours": {"min": 5, "avg": 8, "max": 12},
-          "be_hours": {"min": 2, "avg": 4, "max": 7},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 10
+          },
+          "be_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 6
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 3
+          },
           "complexity": "simple",
           "default_priority": "should_have"
         },
         {
           "feature": "Profile Completion Prompts",
-          "fe_hours": {"min": 3, "avg": 5, "max": 8},
-          "be_hours": {"min": 2, "avg": 4, "max": 7},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 2,
+            "avg": 3,
+            "max": 6
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 3
+          },
           "complexity": "simple",
           "default_priority": "could_have"
         },
         {
           "feature": "Feature Tooltips/Coach Marks",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 1, "avg": 2, "max": 4},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 3,
+            "avg": 6,
+            "max": 9
+          },
+          "be_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 3
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 3
+          },
           "complexity": "simple",
           "default_priority": "could_have"
         }
       ],
-      "typical_total_hours": {"min": 10, "avg": 20, "max": 35},
-      "screen_templates": ["onboarding_steps"],
-      "dependencies": ["Authentication"],
+      "typical_total_hours": {
+        "min": 10,
+        "avg": 20,
+        "max": 35
+      },
+      "screen_templates": [
+        "onboarding_steps"
+      ],
+      "dependencies": [
+        "Authentication"
+      ],
       "common_alternatives": [],
       "notes": "High impact on user retention. Often deprioritized but recommended."
     },
     {
       "name": "Reviews & Ratings",
-      "aliases": ["Reviews", "Ratings", "Feedback", "Star Rating", "Testimonials"],
+      "aliases": [
+        "Reviews",
+        "Ratings",
+        "Feedback",
+        "Star Rating",
+        "Testimonials"
+      ],
       "confidence_weight": 0.7,
       "common_features": [
         {
           "feature": "Submit Review",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
           "complexity": "simple",
           "default_priority": "should_have"
         },
         {
           "feature": "Review Listing & Filters",
-          "fe_hours": {"min": 4, "avg": 7, "max": 11},
-          "be_hours": {"min": 3, "avg": 5, "max": 8},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "be_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 8
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 4
+          },
           "complexity": "simple",
           "default_priority": "should_have"
         },
         {
           "feature": "Rating Aggregation",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 3, "avg": 5, "max": 8},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 3,
+            "avg": 5,
+            "max": 8
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 4
+          },
           "complexity": "simple",
           "default_priority": "must_have"
         }
       ],
-      "typical_total_hours": {"min": 12, "avg": 25, "max": 40},
-      "screen_templates": ["detail_profile"],
-      "dependencies": ["Authentication", "User/Entity Management"],
+      "typical_total_hours": {
+        "min": 12,
+        "avg": 25,
+        "max": 40
+      },
+      "screen_templates": [
+        "detail_profile"
+      ],
+      "dependencies": [
+        "Authentication",
+        "User/Entity Management"
+      ],
       "common_alternatives": [
-        {"instead_of": "Full Review System", "use": "Simple Star Rating Only", "savings_pct": 50}
+        {
+          "instead_of": "Full Review System",
+          "use": "Simple Star Rating Only",
+          "savings_pct": 50
+        }
       ],
       "notes": "Important for marketplace and service platforms."
     },
     {
       "name": "Reporting & Analytics",
-      "aliases": ["Reports", "Analytics", "Insights", "Data Export", "Business Intelligence"],
+      "aliases": [
+        "Reports",
+        "Analytics",
+        "Insights",
+        "Data Export",
+        "Business Intelligence"
+      ],
       "confidence_weight": 0.7,
       "common_features": [
         {
           "feature": "Pre-built Reports",
-          "fe_hours": {"min": 7, "avg": 11, "max": 16},
-          "be_hours": {"min": 7, "avg": 11, "max": 16},
-          "integration_hours": {"min": 2, "avg": 4, "max": 7},
+          "fe_hours": {
+            "min": 7,
+            "avg": 11,
+            "max": 16
+          },
+          "be_hours": {
+            "min": 7,
+            "avg": 11,
+            "max": 16
+          },
+          "integration_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
           "complexity": "medium",
           "default_priority": "should_have"
         },
         {
           "feature": "Custom Report Builder",
-          "fe_hours": {"min": 16, "avg": 24, "max": 36},
-          "be_hours": {"min": 11, "avg": 16, "max": 24},
-          "integration_hours": {"min": 4, "avg": 7, "max": 11},
+          "fe_hours": {
+            "min": 16,
+            "avg": 24,
+            "max": 36
+          },
+          "be_hours": {
+            "min": 11,
+            "avg": 16,
+            "max": 24
+          },
+          "integration_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
           "complexity": "very_complex",
           "default_priority": "could_have"
         },
         {
           "feature": "CSV/PDF Export",
-          "fe_hours": {"min": 2, "avg": 4, "max": 7},
-          "be_hours": {"min": 4, "avg": 7, "max": 11},
-          "integration_hours": {"min": 1, "avg": 2, "max": 4},
+          "fe_hours": {
+            "min": 2,
+            "avg": 4,
+            "max": 7
+          },
+          "be_hours": {
+            "min": 4,
+            "avg": 7,
+            "max": 11
+          },
+          "integration_hours": {
+            "min": 1,
+            "avg": 2,
+            "max": 4
+          },
           "complexity": "simple",
           "default_priority": "should_have"
         }
       ],
-      "typical_total_hours": {"min": 20, "avg": 40, "max": 70},
-      "screen_templates": ["home_dashboard"],
-      "dependencies": ["Authentication", "Dashboard/Home"],
+      "typical_total_hours": {
+        "min": 20,
+        "avg": 40,
+        "max": 70
+      },
+      "screen_templates": [
+        "home_dashboard"
+      ],
+      "dependencies": [
+        "Authentication",
+        "Dashboard/Home"
+      ],
       "common_alternatives": [
-        {"instead_of": "Custom Report Builder", "use": "Pre-built Reports Only", "savings_pct": 65}
+        {
+          "instead_of": "Custom Report Builder",
+          "use": "Pre-built Reports Only",
+          "savings_pct": 65
+        }
       ],
       "notes": "Custom report builder is a project unto itself. Pre-built reports recommended for MVP."
     }

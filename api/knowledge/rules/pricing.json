@@ -16,12 +16,16 @@
   },
   "overhead_percentages": {
     "qa": 0.25,
-    "pm": 0.20,
-    "buffer": 0.10
+    "pm": 0.2,
+    "buffer": 0.1
   },
   "support_roles": {
     "qa": {
-      "hours_per_day": {"conservative": 4, "balanced": 4, "aggressive": 8},
+      "hours_per_day": {
+        "conservative": 4,
+        "balanced": 4,
+        "aggressive": 8
+      },
       "rate_key": "qa"
     },
     "ba": {
