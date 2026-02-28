@@ -1,0 +1,58 @@
+{
+  "frontend": {
+    "web": {
+      "primary": ["React", "Next.js", "TypeScript"],
+      "styling": ["TailwindCSS", "Styled Components", "CSS Modules"],
+      "state_management": ["Redux", "Zustand", "React Context", "React Query"],
+      "ui_libraries": ["ShadcnUI", "Ant Design", "Material UI", "Chakra UI"],
+      "testing": ["Jest", "React Testing Library", "Cypress", "Playwright"]
+    },
+    "mobile": {
+      "cross_platform": ["React Native", "Flutter"],
+      "native_ios": ["Swift", "SwiftUI"],
+      "native_android": ["Kotlin", "Jetpack Compose"],
+      "testing": ["Detox", "Appium"]
+    }
+  },
+  "backend": {
+    "languages": ["Node.js", "Python", "Go", "Java", "Kotlin"],
+    "frameworks": {
+      "node": ["Express", "NestJS", "Fastify"],
+      "python": ["FastAPI", "Django", "Flask"],
+      "java": ["Spring Boot"]
+    },
+    "databases": {
+      "relational": ["PostgreSQL", "MySQL", "SQLite"],
+      "nosql": ["MongoDB", "DynamoDB", "Redis"],
+      "search": ["Elasticsearch", "Algolia"]
+    },
+    "messaging": ["RabbitMQ", "Apache Kafka", "Redis Pub/Sub"],
+    "caching": ["Redis", "Memcached"]
+  },
+  "cloud": {
+    "primary": ["AWS"],
+    "secondary": ["GCP", "Azure"],
+    "services": {
+      "compute": ["EC2", "Lambda", "ECS", "EKS"],
+      "storage": ["S3", "CloudFront"],
+      "database": ["RDS", "DynamoDB", "ElastiCache"],
+      "messaging": ["SQS", "SNS", "EventBridge"]
+    }
+  },
+  "devops": {
+    "ci_cd": ["GitHub Actions", "GitLab CI", "Jenkins"],
+    "containerization": ["Docker", "Kubernetes"],
+    "monitoring": ["DataDog", "New Relic", "CloudWatch"],
+    "iac": ["Terraform", "AWS CDK"]
+  },
+  "third_party": {
+    "payments": ["Stripe", "Razorpay", "PayPal"],
+    "auth": ["Auth0", "Firebase Auth", "Cognito"],
+    "chat": ["SendBird", "Stream", "Twilio"],
+    "email": ["SendGrid", "AWS SES", "Mailgun"],
+    "push": ["Firebase Cloud Messaging", "OneSignal"],
+    "maps": ["Google Maps", "Mapbox"],
+    "analytics": ["Mixpanel", "Amplitude", "Google Analytics"],
+    "storage": ["AWS S3", "Cloudinary", "Firebase Storage"]
+  }
+}

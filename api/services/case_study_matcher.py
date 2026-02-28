@@ -132,9 +132,10 @@ async def generate_case_study_summary(
     capabilities — no client-identifying information.
     """
     system_prompt = """You are a presales consultant. Given a past project case study and a current proposal context,
-write ONE short sentence (max 15 words) explaining the key similarity.
-Focus on the single most relevant overlap: compliance, features, or tech pattern.
-Do NOT mention any client names. Be specific, not generic."""
+write a brief (2-3 sentences) relevance summary explaining why this case study is relevant.
+Focus on specific similarities: similar features, tech requirements, compliance needs, or architectural patterns.
+Do NOT mention any client names, company names, or client-identifying details.
+Be concrete and specific, not generic."""
 
     key_features = case_study.get("key_features", [])
     features_str = ", ".join(key_features[:4]) if key_features else "N/A"
@@ -152,7 +153,7 @@ Modules: {', '.join(m.get('name', '') for m in proposal_context.get('modules', [
 Tech Stack: {json.dumps(proposal_context.get('tech_stack', {}))}
 Compliance: {', '.join(proposal_context.get('compliance_needs', []))}
 
-Write ONE sentence (max 15 words) about the key similarity:"""
+Write a relevance summary (2-3 sentences):"""
 
     try:
         response = await call_llm(system_prompt, user_prompt)
@@ -205,8 +206,8 @@ async def get_case_studies_for_proposal(
             "title": cs.get("title", ""),
             "domain": cs.get("domain", ""),
             "relevance_summary": relevance_summary,
-            "key_features": cs.get("key_features", [])[:3],  # Limit to 3 for minimal UI
-            "tech_stack": cs.get("tech_stack", [])[:5],  # Limit to 5 for minimal UI
+            "key_features": cs.get("key_features", []),
+            "tech_stack": cs.get("tech_stack", []),
             "budget_range": cs.get("budget_range"),
             "timeline_weeks": cs.get("timeline_weeks"),
         })

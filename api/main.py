@@ -12,6 +12,9 @@ from routes import analytics, living_proposal, proposals, session, strategies, u
 async def lifespan(app: FastAPI):
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     await init_db()
+    # Pre-load all knowledge base JSON files into cache
+    from services.knowledge_loader import preload_all
+    preload_all()
     yield
 
 

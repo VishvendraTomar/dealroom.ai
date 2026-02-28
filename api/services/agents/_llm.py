@@ -92,7 +92,6 @@ def extract_json(text: str) -> dict:
 
     # Strategy 4: repair truncated JSON (response cut off mid-stream)
     if first != -1:
-        # Take everything from first '{' onward and try to close brackets
         tail = stripped[first:]
         repaired = _repair_truncated_json(tail)
         try:
@@ -140,7 +139,7 @@ async def call_llm_streaming(
         "temperature": 0.3,
     }
 
-    timeout = httpx.Timeout(connect=10, read=60, write=10, pool=10)
+    timeout = httpx.Timeout(connect=15, read=120, write=15, pool=15)
     async with httpx.AsyncClient(timeout=timeout) as client:
         async with client.stream(
             "POST",
@@ -156,7 +155,6 @@ async def call_llm_streaming(
                 if data == "[DONE]":
                     break
                 try:
-                    import json
                     chunk = json.loads(data)
                     delta = chunk.get("choices", [{}])[0].get("delta", {})
                     content = delta.get("content", "")

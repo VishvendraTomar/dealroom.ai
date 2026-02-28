@@ -1,0 +1,132 @@
+{
+  "hard_dependencies": [
+    {"parent": "Authentication", "child": "*", "rule": "All modules require authentication"},
+    {"parent": "User/Entity Management", "child": "Admin Panel", "rule": "Admin needs user entities"},
+    {"parent": "User/Entity Management", "child": "Chat/Messaging", "rule": "Chat needs user profiles"},
+    {"parent": "User/Entity Management", "child": "Reviews & Ratings", "rule": "Reviews tied to user identity"},
+    {"parent": "Booking/Scheduling", "child": "Payments", "rule": "Payments need bookable entity"},
+    {"parent": "Dashboard/Home", "child": "Search & Discovery", "rule": "Search accessed from home"},
+    {"parent": "Dashboard/Home", "child": "Reporting & Analytics", "rule": "Reports accessed from dashboard"}
+  ],
+  "toggle_blocks": [
+    {"module": "Authentication", "can_disable": false, "message": "Authentication cannot be disabled"},
+    {"module": "Dashboard/Home", "can_disable": false, "message": "Dashboard is the core navigation hub"},
+    {"module": "Profile/Settings", "can_disable": false, "message": "Users must be able to manage their account"},
+    {"module": "Admin Panel", "blocks_if_disabled": ["User/Entity Management"], "ui": "greyed_out"},
+    {"module": "Chat/Messaging", "blocks_if_disabled": ["User/Entity Management"], "ui": "greyed_out"},
+    {"module": "Payments", "blocks_if_disabled": ["Booking/Scheduling"], "ui": "greyed_out"},
+    {"module": "Reviews & Ratings", "blocks_if_disabled": ["User/Entity Management"], "ui": "greyed_out"}
+  ],
+  "cascade_impacts": [
+    {
+      "if_disabled": "Payments",
+      "business_impact": "Cannot process transactions. Booking becomes inquiry-only with manual payment.",
+      "cost_reduction_pct": 15,
+      "win_probability_impact": -0.12
+    },
+    {
+      "if_disabled": "Chat/Messaging",
+      "business_impact": "Users resort to email/phone support. Support ticket volume increases ~40%.",
+      "cost_reduction_pct": 10,
+      "win_probability_impact": -0.05
+    },
+    {
+      "if_disabled": "Notifications",
+      "business_impact": "Users have no awareness of updates without manually checking. Critical for engagement.",
+      "cost_reduction_pct": 6,
+      "win_probability_impact": -0.08
+    },
+    {
+      "if_disabled": "Search & Discovery",
+      "business_impact": "Users can only browse via navigation. Discoverability drops significantly for large catalogs.",
+      "cost_reduction_pct": 6,
+      "win_probability_impact": -0.05
+    },
+    {
+      "if_disabled": "Admin Panel",
+      "business_impact": "No backend management. All admin operations require direct DB access.",
+      "cost_reduction_pct": 12,
+      "win_probability_impact": -0.10
+    },
+    {
+      "if_disabled": "Document Management",
+      "business_impact": "No in-app file sharing. Users fall back to email attachments.",
+      "cost_reduction_pct": 8,
+      "win_probability_impact": -0.03
+    },
+    {
+      "if_disabled": "Booking/Scheduling",
+      "business_impact": "No online scheduling capability. Falls back to phone/email booking.",
+      "cost_reduction_pct": 14,
+      "win_probability_impact": -0.15
+    },
+    {
+      "if_disabled": "Reviews & Ratings",
+      "business_impact": "No social proof or quality signals. Trust building relies on external reviews.",
+      "cost_reduction_pct": 4,
+      "win_probability_impact": -0.04
+    },
+    {
+      "if_disabled": "Onboarding",
+      "business_impact": "New users have no guided experience. Drop-off rate increases ~30%.",
+      "cost_reduction_pct": 3,
+      "win_probability_impact": -0.03
+    },
+    {
+      "if_disabled": "Reporting & Analytics",
+      "business_impact": "Business team has no visibility into usage. Manual data analysis required.",
+      "cost_reduction_pct": 7,
+      "win_probability_impact": -0.04
+    },
+    {
+      "if_disabled": "User/Entity Management",
+      "business_impact": "No user management screens. All CRUD operations require direct DB access.",
+      "cost_reduction_pct": 10,
+      "win_probability_impact": -0.08
+    }
+  ],
+  "feature_level_impacts": [
+    {
+      "module": "Booking/Scheduling",
+      "feature": "Recurring Events",
+      "if_disabled": "Users must manually create repeated bookings. High friction for regular users.",
+      "cost_reduction_pct": 4,
+      "win_probability_impact": -0.06
+    },
+    {
+      "module": "Booking/Scheduling",
+      "feature": "Third-party Calendar Sync",
+      "if_disabled": "No sync with Google/Outlook Calendar. Users manage availability manually.",
+      "cost_reduction_pct": 3,
+      "win_probability_impact": -0.02
+    },
+    {
+      "module": "Search & Discovery",
+      "feature": "Map View",
+      "if_disabled": "Location-based search falls back to list view with address text. Search friction increases ~30%.",
+      "cost_reduction_pct": 5,
+      "win_probability_impact": -0.03
+    },
+    {
+      "module": "Notifications",
+      "feature": "Push Notifications",
+      "if_disabled": "Users miss real-time updates. Engagement drops ~25%. Relies on email-only.",
+      "cost_reduction_pct": 3,
+      "win_probability_impact": -0.04
+    },
+    {
+      "module": "Admin Panel",
+      "feature": "Analytics Dashboard",
+      "if_disabled": "Business team has no visibility into usage patterns. Manual reporting required.",
+      "cost_reduction_pct": 5,
+      "win_probability_impact": -0.02
+    },
+    {
+      "module": "Payments",
+      "feature": "Subscription/Recurring Billing",
+      "if_disabled": "No automated recurring charges. Manual invoicing required per period.",
+      "cost_reduction_pct": 4,
+      "win_probability_impact": -0.05
+    }
+  ]
+}

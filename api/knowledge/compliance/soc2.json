@@ -1,0 +1,62 @@
+{
+  "name": "SOC2",
+  "full_name": "Service Organization Control Type 2",
+  "applies_when": [
+    "Enterprise clients with security requirements",
+    "SaaS platforms handling sensitive business data",
+    "RFP mentions SOC2, security audit, trust services, compliance certification",
+    "Financial services, fintech, B2B enterprise"
+  ],
+  "keywords": ["SOC2", "SOC 2", "security audit", "trust services", "compliance", "enterprise security", "penetration testing", "vulnerability assessment"],
+  "requirements": [
+    {
+      "category": "Security",
+      "items": [
+        "Firewall and network security controls",
+        "Intrusion detection system",
+        "Multi-factor authentication",
+        "Role-based access control with principle of least privilege",
+        "Regular vulnerability scanning"
+      ],
+      "impact_hours": {"min": 35, "avg": 55, "max": 85},
+      "affects_modules": ["Authentication", "Admin Panel"]
+    },
+    {
+      "category": "Availability",
+      "items": [
+        "Performance monitoring and alerting",
+        "Disaster recovery plan",
+        "Uptime SLA documentation",
+        "Backup and restore procedures"
+      ],
+      "impact_hours": {"min": 20, "avg": 35, "max": 55},
+      "affects_modules": []
+    },
+    {
+      "category": "Processing Integrity",
+      "items": [
+        "Data validation at all entry points",
+        "Error handling and logging",
+        "Audit trail for all data modifications",
+        "Input sanitization"
+      ],
+      "impact_hours": {"min": 25, "avg": 40, "max": 65},
+      "affects_modules": ["Admin Panel", "Reporting & Analytics"]
+    },
+    {
+      "category": "Confidentiality",
+      "items": [
+        "Data classification and handling procedures",
+        "Encryption for sensitive data",
+        "Secure key management",
+        "Data retention and disposal policies"
+      ],
+      "impact_hours": {"min": 15, "avg": 25, "max": 40},
+      "affects_modules": ["Document Management", "Authentication"]
+    }
+  ],
+  "total_additional_hours": {"min": 95, "avg": 155, "max": 245},
+  "cost_impact_pct": [0.12, 0.22],
+  "timeline_impact_weeks": [3, 5],
+  "confidence_weight": 0.7
+}

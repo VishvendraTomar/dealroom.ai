@@ -1,0 +1,108 @@
+{
+  "projects": [
+    {
+      "name": "Atomic Calendar",
+      "source": "GeekyAnts internal",
+      "confidence_weight": 0.9,
+      "type": "Scheduling/Calendar App",
+      "total_hours": 1190,
+      "team_size": 6,
+      "team": {
+        "FE_SSE": 1,
+        "FE_SE": 1,
+        "BE_SSE": 1,
+        "BE_SE": 1,
+        "UIUX_Designer": 2
+      },
+      "modules": [
+        {"name": "Authentication", "hours": 35, "features": ["Email Login", "Social Login", "Forgot Password"]},
+        {"name": "Dashboard/Home", "hours": 45, "features": ["Summary Stats", "Quick Actions", "Activity Feed"]},
+        {"name": "Booking/Scheduling", "hours": 180, "features": ["Calendar View", "Time Slots", "Recurring Events", "Availability"]},
+        {"name": "User/Entity Management", "hours": 90, "features": ["User List", "Search/Filter", "Detail View", "Create/Edit"]},
+        {"name": "Notifications", "hours": 40, "features": ["In-App", "Push", "Email"]},
+        {"name": "Admin Panel", "hours": 120, "features": ["RBAC", "User Management", "Analytics Dashboard"]},
+        {"name": "Profile/Settings", "hours": 25, "features": ["Edit Profile", "Change Password", "Preferences"]},
+        {"name": "Search & Discovery", "hours": 35, "features": ["Search Bar", "Filters"]},
+        {"name": "Onboarding", "hours": 20, "features": ["Step Wizard", "Tooltips"]}
+      ],
+      "overhead": {
+        "qa_hours": 120,
+        "pm_hours": 80,
+        "deployment": 60,
+        "documentation": 20,
+        "uat": 30,
+        "buffer": 50,
+        "design_review": 40
+      },
+      "timeline_weeks": 16,
+      "budget_range_usd": [85000, 100000],
+      "key_learnings": [
+        "Calendar recurring events took 2x longer than estimated",
+        "Availability management was the hidden complexity",
+        "Third-party calendar sync was descoped to Phase 2"
+      ]
+    },
+    {
+      "name": "Caroprese",
+      "source": "GeekyAnts internal",
+      "confidence_weight": 0.9,
+      "type": "Multi-panel Web Platform (Admin + Client + Sub-Admin)",
+      "total_hours": 2200,
+      "team_size": 10,
+      "team": {
+        "TECH_LEAD": 1,
+        "FE_SSE": 1,
+        "FE_SE": 2,
+        "BE_SSE": 1,
+        "BE_SE": 2,
+        "UIUX_Designer": 2,
+        "QA": 1
+      },
+      "modules": [
+        {"name": "Authentication", "hours": 50, "features": ["Email Login", "SSO/SAML", "2FA", "Forgot Password"]},
+        {"name": "Dashboard/Home", "hours": 80, "features": ["Multi-role Dashboards", "Stats Cards", "Activity Feed", "Charts"]},
+        {"name": "User/Entity Management", "hours": 150, "features": ["List/Search/Filter", "Detail View", "Create/Edit", "Bulk Actions"]},
+        {"name": "Admin Panel", "hours": 200, "features": ["RBAC (3 tiers)", "User Management", "Content Management", "Analytics"]},
+        {"name": "Document Management", "hours": 100, "features": ["Folder Structure", "Upload/Download", "File Preview"]},
+        {"name": "Payments", "hours": 120, "features": ["Gateway Integration", "Transaction History", "Invoice Generation"]},
+        {"name": "Notifications", "hours": 60, "features": ["In-App", "Email", "Notification Preferences"]},
+        {"name": "Reporting & Analytics", "hours": 140, "features": ["Pre-built Reports", "CSV Export", "Dashboard Widgets"]},
+        {"name": "Search & Discovery", "hours": 50, "features": ["Global Search", "Filters", "Autocomplete"]},
+        {"name": "Profile/Settings", "hours": 30, "features": ["Edit Profile", "Change Password", "Avatar"]}
+      ],
+      "overhead": {
+        "qa_hours": 250,
+        "pm_hours": 180,
+        "deployment": 100,
+        "documentation": 40,
+        "uat": 60,
+        "buffer": 120,
+        "design_review": 70
+      },
+      "timeline_weeks": 24,
+      "budget_range_usd": [170000, 200000],
+      "key_learnings": [
+        "Multi-panel architecture (Admin/Client/SubAdmin) multiplied effort by ~2.5x",
+        "RBAC with 3 permission tiers was the biggest single effort item",
+        "Document management with preview was underestimated by 40%",
+        "Reporting custom builder was descoped — pre-built reports only"
+      ]
+    }
+  ],
+  "benchmark_ratios": {
+    "overhead_to_dev": {
+      "typical": 0.45,
+      "range": [0.35, 0.55],
+      "note": "QA(20%) + PM(15%) + Buffer(10%) = 45% of dev hours"
+    },
+    "fe_to_be_ratio": {
+      "web_heavy": {"fe": 0.55, "be": 0.45},
+      "api_heavy": {"fe": 0.35, "be": 0.65},
+      "balanced": {"fe": 0.45, "be": 0.55}
+    },
+    "integration_pct_of_total": {
+      "typical": 0.15,
+      "range": [0.10, 0.25]
+    }
+  }
+}

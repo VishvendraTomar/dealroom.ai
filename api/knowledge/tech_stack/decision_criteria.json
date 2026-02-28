@@ -1,0 +1,64 @@
+{
+  "decision_factors": {
+    "platform": {
+      "web_only": {
+        "recommendation": {"frontend": "React + Next.js", "backend": "Node.js + Express"},
+        "reasoning": "Full JavaScript stack, maximum code sharing, SSR support"
+      },
+      "mobile_first": {
+        "recommendation": {"frontend": "React Native", "backend": "Node.js + Express"},
+        "reasoning": "React Native for cross-platform mobile, shared JS ecosystem"
+      },
+      "web_and_mobile": {
+        "recommendation": {"frontend": "React + Next.js (web) + React Native (mobile)", "backend": "Node.js + NestJS"},
+        "reasoning": "Shared component logic, unified API layer, NestJS for structured backend"
+      },
+      "enterprise_heavy": {
+        "recommendation": {"frontend": "React + Next.js", "backend": "Python + FastAPI or Java + Spring Boot"},
+        "reasoning": "Python for ML/data-heavy, Java for enterprise ecosystem integration"
+      }
+    },
+    "scale": {
+      "startup_mvp": {
+        "database": "PostgreSQL",
+        "hosting": "Vercel + Railway",
+        "reasoning": "Simple deployment, low cost, fast iteration"
+      },
+      "growth_stage": {
+        "database": "PostgreSQL + Redis",
+        "hosting": "AWS ECS + RDS",
+        "reasoning": "Managed services, auto-scaling, production-grade reliability"
+      },
+      "enterprise": {
+        "database": "PostgreSQL + Redis + Elasticsearch",
+        "hosting": "AWS EKS + RDS + ElastiCache",
+        "reasoning": "Full Kubernetes, multi-region, compliance-ready infrastructure"
+      }
+    },
+    "real_time_needs": {
+      "none": {
+        "recommendation": "REST API only",
+        "cost_impact": 0
+      },
+      "notifications_only": {
+        "recommendation": "REST + Server-Sent Events",
+        "cost_impact": 0.05
+      },
+      "chat_or_collaboration": {
+        "recommendation": "REST + WebSocket (Socket.io or native WS)",
+        "cost_impact": 0.15
+      },
+      "heavy_real_time": {
+        "recommendation": "REST + WebSocket + Redis Pub/Sub",
+        "cost_impact": 0.25
+      }
+    }
+  },
+  "anti_patterns": [
+    {"pattern": "MongoDB for relational data", "instead": "Use PostgreSQL with JSON columns for flexible fields"},
+    {"pattern": "Custom auth system", "instead": "Use Auth0 or Firebase Auth unless specific requirements prevent it"},
+    {"pattern": "Building custom chat from scratch", "instead": "Use SendBird or Stream SDK — 60% savings"},
+    {"pattern": "Custom map implementation", "instead": "Use Google Maps or Mapbox SDK — significant time savings"},
+    {"pattern": "Microservices for MVP", "instead": "Start monolith, extract services when needed"}
+  ]
+}

@@ -1,11 +1,17 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.database import AnalysisState, Proposal, get_db
 from models.schemas import StrategySelectRequest
+from services.dependency_engine import build_feature_tree, build_prototype_screens, calculate_totals
+from services.impact_generator import generate_impact_notes
 from services.budget_analyzer import analyze_budget_compromises, generate_key_factors
-from services.dependency_engine import build_feature_tree, calculate_totals, build_prototype_screens
+from services.case_study_matcher import get_case_studies_for_proposal
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -22,10 +28,30 @@ async def get_strategies(
     if not state:
         raise HTTPException(status_code=404, detail="Analysis not found")
 
+    # Extract innovation data from agent_messages
+    win_probability = {}
+    debate_history = []
+    evolution_trail = []
+    devils_advocate_result = {}
+    for msg in (state.agent_messages or []):
+        if msg.get("agent") == "_meta":
+            if "win_probability" in msg:
+                win_probability = msg["win_probability"]
+            if "debate_history" in msg:
+                debate_history = msg["debate_history"]
+            if "evolution_trail" in msg:
+                evolution_trail = msg["evolution_trail"]
+        elif msg.get("agent") == "devils_advocate":
+            devils_advocate_result = msg.get("result", {})
+
     return {
         "strategies": state.strategies,
         "confidence_scores": state.confidence_scores,
         "modules": state.modules,
+        "win_probability": win_probability,
+        "debate_history": debate_history,
+        "evolution_trail": evolution_trail,
+        "devils_advocate": devils_advocate_result,
     }
 
 
@@ -76,53 +102,74 @@ async def generate_living(
     strategy = state.strategies.get(strategy_key, {})
     modules = state.modules or []
 
-    # Extract results from agent_messages
+    # Extract agent results from agent_messages
+    feature_estimates: list[dict] = []
     analyst_result: dict = {}
     architect_result: dict = {}
     estimator_result: dict = {}
-
     for msg in (state.agent_messages or []):
-        agent = msg.get("agent")
-        result = msg.get("result", {})
-        if agent == "analyst":
-            analyst_result = result
-        elif agent == "architect":
-            architect_result = result
-        elif agent == "estimator":
-            estimator_result = result
+        if msg.get("agent") == "analyst":
+            analyst_result = msg.get("result", {})
+        elif msg.get("agent") == "architect":
+            architect_result = msg.get("result", {})
+        elif msg.get("agent") == "estimator":
+            estimator_result = msg.get("result", {})
+            feature_estimates = estimator_result.get("feature_estimates", [])
 
-    # Use cached LLM outputs from AnalysisState (generated once during analysis)
-    # This avoids redundant LLM calls and ensures consistency
-    impact_notes = state.impact_notes or []
-    case_studies = state.case_studies or []
-    feature_estimates = state.feature_estimates or estimator_result.get("feature_estimates", [])
+    # Generate impact notes (LLM call)
+    impact_notes = await generate_impact_notes(modules)
 
     # Build feature tree + totals + prototype screens
     feature_tree = build_feature_tree(modules, strategy, feature_estimates, impact_notes)
     totals = calculate_totals(feature_tree, strategy)
     prototype_screens = build_prototype_screens(feature_tree)
 
-    # Generate budget compromise scenarios
-    budget_scenarios = await analyze_budget_compromises(
-        feature_tree=feature_tree,
-        strategies=state.strategies,
-        num_scenarios=3,
-    )
+    # Extract innovation data
+    win_probability = {}
+    devils_advocate = {}
+    evolution_trail = []
+    for msg in (state.agent_messages or []):
+        if msg.get("agent") == "_meta":
+            if "win_probability" in msg:
+                win_probability = msg["win_probability"]
+            if "evolution_trail" in msg:
+                evolution_trail = msg["evolution_trail"]
+        elif msg.get("agent") == "devils_advocate":
+            devils_advocate = msg.get("result", {})
 
-    # Extract key factors
-    key_factors = await generate_key_factors(
-        analyst_result=analyst_result,
-        architect_result=architect_result,
-        estimator_result=estimator_result,
-    )
+    # Generate budget scenarios
+    budget_scenarios = []
+    try:
+        budget_scenarios = await analyze_budget_compromises(
+            feature_tree, state.strategies or {}
+        )
+    except Exception as e:
+        logger.warning("Budget analysis failed (non-fatal): %s", e)
 
-    # Build executive summary (no LLM call — pure string builder)
+    # Generate key factors
+    key_factors = []
+    try:
+        key_factors = await generate_key_factors(
+            analyst_result, architect_result, estimator_result
+        )
+    except Exception as e:
+        logger.warning("Key factors generation failed (non-fatal): %s", e)
+
+    # Find relevant case studies
+    case_studies = []
+    try:
+        case_studies = await get_case_studies_for_proposal(
+            analyst_result, architect_result
+        )
+    except Exception as e:
+        logger.warning("Case study matching failed (non-fatal): %s", e)
+
+    # Build executive summary + section data
     executive_summary = _build_executive_summary(
         analyst_result, architect_result, estimator_result, strategy, totals,
         client_name=proposal.client_name or "the client",
     )
 
-    # Project understanding — from analyst results
     project_understanding = {
         "requirements_count": len(analyst_result.get("requirements", [])),
         "requirements_summary": analyst_result.get("requirements", [])[:8],
@@ -130,7 +177,6 @@ async def generate_living(
         "risks": analyst_result.get("risks", []),
     }
 
-    # Technical approach — from architect results
     technical_approach = {
         "tech_stack": architect_result.get("tech_stack", {}),
         "architecture_notes": architect_result.get("architecture_notes", []),
@@ -140,7 +186,6 @@ async def generate_living(
         ],
     }
 
-    # Timeline phases — from estimator
     timeline_phases = estimator_result.get("phases", [])
 
     # Save to proposal
@@ -152,9 +197,12 @@ async def generate_living(
         "prototype_config": state.prototype_config,
         "prototype_screens": prototype_screens,
         "confidence_scores": state.confidence_scores,
-        "case_studies": case_studies,
+        "win_probability": win_probability,
+        "devils_advocate": devils_advocate,
+        "evolution_trail": evolution_trail,
         "budget_scenarios": budget_scenarios,
         "key_factors": key_factors,
+        "case_studies": case_studies,
         "executive_summary": executive_summary,
         "project_understanding": project_understanding,
         "technical_approach": technical_approach,
@@ -180,7 +228,6 @@ def _build_executive_summary(
     """Build a professional executive summary from analysis results (no LLM call)."""
     parts: list[str] = []
 
-    # Opening paragraph — project overview
     modules = architect_result.get("modules", [])
     requirements = analyst_result.get("requirements", [])
     module_count = len(modules)
@@ -195,7 +242,6 @@ def _build_executive_summary(
         f"at an estimated investment of ${totals.get('total_cost', 0):,}."
     )
 
-    # Second paragraph — tech + team
     tech = architect_result.get("tech_stack", {})
     frontend = tech.get("frontend", "")
     backend = tech.get("backend", "")
@@ -212,7 +258,6 @@ def _build_executive_summary(
         f"while maintaining flexibility for scope adjustments."
     )
 
-    # Third paragraph — risks/compliance
     compliance = analyst_result.get("compliance_needs", [])
     risks = analyst_result.get("risks", [])
     high_risks = [r for r in risks if r.get("severity") == "high"]

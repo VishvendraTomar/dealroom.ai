@@ -148,9 +148,10 @@ async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
                         if not feature_name:
                             feature_name = feat.get("name", fid)
                         if not cost_delta:
+                            from services.knowledge_loader import get_pricing
+                            _rate = get_pricing()["hourly_rates"]["backend"]
                             cost_delta = int(
-                                feat.get("hours_frontend", 0) * 80
-                                + feat.get("hours_backend", 0) * 90
+                                (feat.get("hours_frontend", 0) + feat.get("hours_backend", 0)) * _rate
                             )
                         break
 

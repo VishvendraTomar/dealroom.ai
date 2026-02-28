@@ -1,7 +1,5 @@
 """Service for analyzing budget scenarios and generating compromise recommendations."""
 
-from services.agents._llm import call_llm
-
 
 async def analyze_budget_compromises(
     feature_tree: list[dict],
@@ -27,19 +25,24 @@ async def analyze_budget_compromises(
     if not base_cost or not feature_tree:
         return []
 
+    # Load dynamic pricing
+    from services.knowledge_loader import get_pricing
+    pricing = get_pricing()
+    rate = pricing["hourly_rates"]["backend"]  # $20/hr
+    overhead_pcts = pricing["overhead_percentages"]
+    overhead_mult = 1 + overhead_pcts["qa"] + overhead_pcts["pm"] + overhead_pcts["buffer"]
+
     # Identify removable features (not locked)
     removable_features = []
     for module in feature_tree:
         for feature in module.get("features", []):
             if not feature.get("locked", False):
-                # Calculate feature cost (approximate)
                 hours = feature.get("hours_frontend", 0) + feature.get("hours_backend", 0)
-                # Use average rate of $85/hr
-                cost = hours * 85 * 1.45  # Include QA, PM, buffer
+                cost = hours * rate * overhead_mult
                 removable_features.append({
-                    "id": feature.get("id", ""),
+                    "id": feature.get("feature_id", ""),
                     "name": feature.get("name", ""),
-                    "module": module.get("name", ""),
+                    "module": module.get("module_name", ""),
                     "cost": int(cost),
                     "priority": feature.get("priority", "could"),
                     "complexity": feature.get("complexity", "medium"),
