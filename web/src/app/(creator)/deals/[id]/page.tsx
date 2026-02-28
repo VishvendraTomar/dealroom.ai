@@ -25,6 +25,9 @@ import {
   FileUp,
   ClipboardPaste,
   Globe,
+  AlertTriangle,
+  DollarSign,
+  Clock,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +58,17 @@ interface DealInfo {
   client_name: string;
   project_name: string;
   sources: DealSource[];
+}
+
+interface PreCheckResult {
+  budget_detected: boolean;
+  budget_amount_low: number | null;
+  budget_amount_high: number | null;
+  budget_text: string | null;
+  timeline_detected: boolean;
+  timeline_weeks_low: number | null;
+  timeline_weeks_high: number | null;
+  timeline_text: string | null;
 }
 
 type InputTab = "file" | "text" | "link";
@@ -141,6 +155,16 @@ export default function DealWorkspacePage() {
   // Analysis state
   const [startingAnalysis, setStartingAnalysis] = useState(false);
   const [reanalyzing, setReanalyzing] = useState(false);
+
+  // Pre-check & constraint form state
+  const [preChecking, setPreChecking] = useState(false);
+  const [preCheckResult, setPreCheckResult] = useState<PreCheckResult | null>(null);
+  const [showConstraintForm, setShowConstraintForm] = useState(false);
+  const [budgetLow, setBudgetLow] = useState("");
+  const [budgetHigh, setBudgetHigh] = useState("");
+  const [timelineLow, setTimelineLow] = useState("");
+  const [timelineHigh, setTimelineHigh] = useState("");
+  const [savingConstraints, setSavingConstraints] = useState(false);
 
   // ── Fetch deal sources ─────────────────────────────────
   const fetchDeal = useCallback(async () => {
@@ -266,24 +290,9 @@ export default function DealWorkspacePage() {
     }
   }
 
-  // ── Start Analysis ────────────────────────────────────
+  // ── Start Analysis (with pre-check gate) ─────────────
 
-  async function handleStartAnalysis() {
-    if (!deal) return;
-    const readyCount = deal.sources.filter((s) => s.status === "ready").length;
-    const processingCount = deal.sources.filter(
-      (s) => s.status === "processing"
-    ).length;
-
-    if (readyCount === 0) return;
-
-    if (processingCount > 0) {
-      const proceed = confirm(
-        `${processingCount} source${processingCount > 1 ? "s" : ""} still processing. Start analysis with ${readyCount} ready source${readyCount > 1 ? "s" : ""}?`
-      );
-      if (!proceed) return;
-    }
-
+  async function proceedToAnalysis() {
     setStartingAnalysis(true);
     try {
       const res = await apiFetch<{ session_id: string }>(
@@ -294,6 +303,95 @@ export default function DealWorkspacePage() {
     } catch {
       setStartingAnalysis(false);
     }
+  }
+
+  async function handleStartAnalysis() {
+    if (!deal) return;
+    const rdyCount = deal.sources.filter((s) => s.status === "ready").length;
+    const procCount = deal.sources.filter(
+      (s) => s.status === "processing"
+    ).length;
+
+    if (rdyCount === 0) return;
+
+    if (procCount > 0) {
+      const proceed = confirm(
+        `${procCount} source${procCount > 1 ? "s" : ""} still processing. Start analysis with ${rdyCount} ready source${rdyCount > 1 ? "s" : ""}?`
+      );
+      if (!proceed) return;
+    }
+
+    // Run pre-check to detect budget/timeline
+    setPreChecking(true);
+    try {
+      const result = await apiFetch<PreCheckResult>(
+        `/api/deals/${dealId}/pre-check`,
+        { method: "POST" }
+      );
+      setPreCheckResult(result);
+
+      if (result.budget_detected && result.timeline_detected) {
+        // Both found — save detected values as constraints and proceed
+        await apiFetch(`/api/deals/${dealId}/set-constraints`, {
+          method: "POST",
+          body: JSON.stringify({
+            budget_low: result.budget_amount_low,
+            budget_high: result.budget_amount_high,
+            timeline_weeks_low: result.timeline_weeks_low,
+            timeline_weeks_high: result.timeline_weeks_high,
+          }),
+        });
+        await proceedToAnalysis();
+      } else {
+        // Missing info — show constraint form
+        // Pre-fill detected values
+        if (result.budget_detected) {
+          setBudgetLow(result.budget_amount_low?.toString() || "");
+          setBudgetHigh(result.budget_amount_high?.toString() || "");
+        }
+        if (result.timeline_detected) {
+          setTimelineLow(result.timeline_weeks_low?.toString() || "");
+          setTimelineHigh(result.timeline_weeks_high?.toString() || "");
+        }
+        setShowConstraintForm(true);
+      }
+    } catch {
+      // If pre-check fails, just proceed to analysis without constraints
+      await proceedToAnalysis();
+    } finally {
+      setPreChecking(false);
+    }
+  }
+
+  async function handleSaveAndAnalyze() {
+    setSavingConstraints(true);
+    try {
+      const constraints: Record<string, number | undefined> = {};
+      if (budgetLow) constraints.budget_low = parseInt(budgetLow, 10);
+      if (budgetHigh) constraints.budget_high = parseInt(budgetHigh, 10);
+      if (timelineLow) constraints.timeline_weeks_low = parseInt(timelineLow, 10);
+      if (timelineHigh) constraints.timeline_weeks_high = parseInt(timelineHigh, 10);
+
+      await apiFetch(`/api/deals/${dealId}/set-constraints`, {
+        method: "POST",
+        body: JSON.stringify(constraints),
+      });
+
+      setShowConstraintForm(false);
+      await proceedToAnalysis();
+    } catch {
+      setSavingConstraints(false);
+    }
+  }
+
+  function applyBudgetPreset(low: number, high: number) {
+    setBudgetLow(low.toString());
+    setBudgetHigh(high.toString());
+  }
+
+  function applyTimelinePreset(low: number, high: number) {
+    setTimelineLow(low.toString());
+    setTimelineHigh(high.toString());
   }
 
   // ── Re-analyze (after already analyzed) ─────────────
@@ -319,7 +417,7 @@ export default function DealWorkspacePage() {
   const processingCount = sources.filter(
     (s) => s.status === "processing" || s.status === "uploading"
   ).length;
-  const canAnalyze = readyCount > 0 && !startingAnalysis;
+  const canAnalyze = readyCount > 0 && !startingAnalysis && !preChecking;
   const hasSources = sources.length > 0 || uploadingFiles.size > 0;
   const isPostAnalysis = deal?.deal_stage !== "gathering";
 
@@ -435,10 +533,15 @@ export default function DealWorkspacePage() {
             ) : (
               <Button
                 onClick={handleStartAnalysis}
-                disabled={!canAnalyze}
+                disabled={!canAnalyze || showConstraintForm}
                 className="bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed gap-2"
               >
-                {startingAnalysis ? (
+                {preChecking ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Checking...
+                  </>
+                ) : startingAnalysis ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
                     Starting...
@@ -642,6 +745,200 @@ export default function DealWorkspacePage() {
                 </AnimatePresence>
               </>
             )}
+
+            {/* ── Constraint Form (pre-check gate) ──────────── */}
+            <AnimatePresence>
+              {showConstraintForm && preCheckResult && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="overflow-hidden mt-4"
+                >
+                  <Card className="border-amber-300 dark:border-amber-500/40 bg-amber-50/50 dark:bg-amber-500/5 p-5">
+                    <div className="flex items-center gap-2 mb-3">
+                      <AlertTriangle className="size-4 text-amber-500" />
+                      <h3 className="text-sm font-semibold text-slate-800 dark:text-white">
+                        Missing Information
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                      {!preCheckResult.budget_detected && !preCheckResult.timeline_detected
+                        ? "Budget and timeline weren't found in your sources. Please provide them for accurate estimation."
+                        : !preCheckResult.budget_detected
+                        ? "No budget information was found in your sources. Please provide it for accurate estimation."
+                        : "No timeline information was found in your sources. Please provide it for accurate estimation."}
+                    </p>
+
+                    <div className="space-y-5">
+                      {/* Budget Section */}
+                      {!preCheckResult.budget_detected && (
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-2">
+                            <DollarSign className="size-3.5 text-emerald-500" />
+                            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                              Budget Range (USD)
+                            </label>
+                          </div>
+                          <div className="flex gap-2 mb-2">
+                            <div className="flex-1">
+                              <div className="relative">
+                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
+                                <Input
+                                  type="number"
+                                  placeholder="Min"
+                                  value={budgetLow}
+                                  onChange={(e) => setBudgetLow(e.target.value)}
+                                  className="pl-6 bg-white dark:bg-slate-800/50 border-slate-200 dark:border-slate-600 text-sm"
+                                />
+                              </div>
+                            </div>
+                            <span className="self-center text-xs text-slate-400">to</span>
+                            <div className="flex-1">
+                              <div className="relative">
+                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span>
+                                <Input
+                                  type="number"
+                                  placeholder="Max"
+                                  value={budgetHigh}
+                                  onChange={(e) => setBudgetHigh(e.target.value)}
+                                  className="pl-6 bg-white dark:bg-slate-800/50 border-slate-200 dark:border-slate-600 text-sm"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex gap-1.5 flex-wrap">
+                            {[
+                              { label: "$5K–15K", low: 5000, high: 15000 },
+                              { label: "$15K–50K", low: 15000, high: 50000 },
+                              { label: "$50K–150K", low: 50000, high: 150000 },
+                              { label: "$150K–500K", low: 150000, high: 500000 },
+                            ].map((p) => (
+                              <button
+                                key={p.label}
+                                onClick={() => applyBudgetPreset(p.low, p.high)}
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                                  budgetLow === p.low.toString() && budgetHigh === p.high.toString()
+                                    ? "bg-emerald-600 text-white"
+                                    : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-600"
+                                }`}
+                              >
+                                {p.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Timeline Section */}
+                      {!preCheckResult.timeline_detected && (
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-2">
+                            <Clock className="size-3.5 text-blue-500" />
+                            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                              Timeline (weeks)
+                            </label>
+                          </div>
+                          <div className="flex gap-2 mb-2">
+                            <div className="flex-1">
+                              <Input
+                                type="number"
+                                placeholder="Min weeks"
+                                value={timelineLow}
+                                onChange={(e) => setTimelineLow(e.target.value)}
+                                className="bg-white dark:bg-slate-800/50 border-slate-200 dark:border-slate-600 text-sm"
+                              />
+                            </div>
+                            <span className="self-center text-xs text-slate-400">to</span>
+                            <div className="flex-1">
+                              <Input
+                                type="number"
+                                placeholder="Max weeks"
+                                value={timelineHigh}
+                                onChange={(e) => setTimelineHigh(e.target.value)}
+                                className="bg-white dark:bg-slate-800/50 border-slate-200 dark:border-slate-600 text-sm"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex gap-1.5 flex-wrap">
+                            {[
+                              { label: "2–6 wks", low: 2, high: 6 },
+                              { label: "6–12 wks", low: 6, high: 12 },
+                              { label: "12–20 wks", low: 12, high: 20 },
+                              { label: "20–36 wks", low: 20, high: 36 },
+                            ].map((p) => (
+                              <button
+                                key={p.label}
+                                onClick={() => applyTimelinePreset(p.low, p.high)}
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                                  timelineLow === p.low.toString() && timelineHigh === p.high.toString()
+                                    ? "bg-blue-600 text-white"
+                                    : "bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-600"
+                                }`}
+                              >
+                                {p.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Detected values info */}
+                      {(preCheckResult.budget_detected || preCheckResult.timeline_detected) && (
+                        <div className="rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 p-3">
+                          <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 mb-1">
+                            Detected from sources:
+                          </p>
+                          {preCheckResult.budget_detected && preCheckResult.budget_text && (
+                            <p className="text-[11px] text-emerald-600 dark:text-emerald-300">
+                              Budget: {preCheckResult.budget_text}
+                            </p>
+                          )}
+                          {preCheckResult.timeline_detected && preCheckResult.timeline_text && (
+                            <p className="text-[11px] text-emerald-600 dark:text-emerald-300">
+                              Timeline: {preCheckResult.timeline_text}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Action buttons */}
+                    <div className="flex items-center gap-3 mt-5">
+                      <Button
+                        onClick={handleSaveAndAnalyze}
+                        disabled={savingConstraints || startingAnalysis}
+                        className="bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-50 gap-2"
+                      >
+                        {savingConstraints || startingAnalysis ? (
+                          <>
+                            <Loader2 className="size-3.5 animate-spin" />
+                            {savingConstraints ? "Saving..." : "Starting..."}
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="size-3.5" />
+                            Save & Start Analysis
+                            <ArrowRight className="size-3.5" />
+                          </>
+                        )}
+                      </Button>
+                      <button
+                        onClick={() => {
+                          setShowConstraintForm(false);
+                          proceedToAnalysis();
+                        }}
+                        disabled={startingAnalysis}
+                        className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+                      >
+                        Skip, analyze without constraints
+                      </button>
+                    </div>
+                  </Card>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* ── Combined Preview (collapsible) ──────────── */}
             {sources.filter((s) => s.status === "ready").length > 1 && (
