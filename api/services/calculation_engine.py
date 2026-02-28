@@ -243,7 +243,7 @@ def calculate_module_cost(dev_hours: float, team_size: str = "medium", strategy:
     # DevOps: fixed dollar amount
     devops_cost = pricing.get("devops_fixed_cost", {}).get("web", 80)
 
-    # Buffer: 10% of subtotal
+    # Buffer: 30% of subtotal
     subtotal = dev_cost + qa_cost + ba_cost + tl_cost + deployment_cost + doc_cost + uat_cost
     buffer_pct = pricing["overhead_percentages"]["buffer"]
     buffer_cost = subtotal * buffer_pct
