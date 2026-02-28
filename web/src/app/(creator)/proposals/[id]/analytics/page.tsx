@@ -81,53 +81,21 @@ interface LiveEvent {
   section?: string;
 }
 
-// ─── Mock Data ──────────────────────────────────────────
-
-const MOCK_ANALYTICS: AnalyticsData = {
-  proposal_id: "",
-  client_name: "Acme Corp",
-  slug: "",
-  total_views: 7,
-  total_time_seconds: 1380,
-  total_toggles: 12,
-  total_questions: 3,
-  last_viewed: new Date(Date.now() - 12 * 60 * 1000).toISOString(),
-  module_engagement: [
-    { module_name: "Payments & Billing", toggle_count: 5, views: 4, time_seconds: 390 },
-    { module_name: "Booking System", toggle_count: 3, views: 3, time_seconds: 255 },
-    { module_name: "Admin Dashboard", toggle_count: 2, views: 2, time_seconds: 225 },
-    { module_name: "User Management", toggle_count: 1, views: 2, time_seconds: 180 },
-    { module_name: "Notifications", toggle_count: 1, views: 1, time_seconds: 120 },
-    { module_name: "Search & Discovery", toggle_count: 0, views: 1, time_seconds: 90 },
-  ],
-  toggle_history: [
-    { timestamp: new Date(Date.now() - 8 * 60000).toISOString(), feature_id: "f1", feature_name: "WhatsApp Notifications", enabled: true, cost_delta: 3400 },
-    { timestamp: new Date(Date.now() - 12 * 60000).toISOString(), feature_id: "f2", feature_name: "BNPL Integration", enabled: false, cost_delta: 12600 },
-    { timestamp: new Date(Date.now() - 15 * 60000).toISOString(), feature_id: "f3", feature_name: "AI Matching Engine", enabled: false, cost_delta: 8200 },
-    { timestamp: new Date(Date.now() - 18 * 60000).toISOString(), feature_id: "f4", feature_name: "Multi-Currency Support", enabled: true, cost_delta: 4800 },
-    { timestamp: new Date(Date.now() - 22 * 60000).toISOString(), feature_id: "f5", feature_name: "Stripe Connect", enabled: true, cost_delta: 6200 },
-    { timestamp: new Date(Date.now() - 28 * 60000).toISOString(), feature_id: "f6", feature_name: "Push Notifications", enabled: false, cost_delta: 2800 },
-    { timestamp: new Date(Date.now() - 33 * 60000).toISOString(), feature_id: "f7", feature_name: "Advanced Analytics", enabled: false, cost_delta: 5400 },
-    { timestamp: new Date(Date.now() - 38 * 60000).toISOString(), feature_id: "f8", feature_name: "Calendar Sync", enabled: true, cost_delta: 3200 },
-  ],
-};
-
-const MOCK_INSIGHTS: InsightsData = {
-  summary:
-    "Client is cost-conscious but values direct communication. Spent most time on Payments & Billing (6:30) — likely their #1 concern. Toggled off AI features and BNPL. Asked about Adyen integration — they may have an existing payment provider relationship.",
-  key_observations: [
-    "Heavy focus on Payments module (5 toggles, 6:30 time spent)",
-    "Disabled AI Matching and BNPL — suggests budget constraints on advanced features",
-    "Enabled WhatsApp Notifications — values direct client communication",
-    "Asked about Adyen — likely has existing payment infrastructure",
-  ],
-  recommendations: [
-    "Prepare payment migration options for the follow-up call",
-    "Lead with WhatsApp as a differentiator — they clearly value it",
-    "Propose a phased approach: core payments now, AI features in Phase 2",
-    "Research their current payment provider before the call",
-  ],
-};
+interface LiveEvent {
+  id: string;
+  event: string;
+  timestamp: string;
+  // toggle
+  feature_name?: string;
+  enabled?: boolean;
+  cost_impact?: string;
+  new_total?: string;
+  // question
+  message?: string;
+  ai_response?: string;
+  // section_view
+  section?: string;
+}
 
 // ─── Helpers ────────────────────────────────────────────
 
@@ -139,7 +107,9 @@ function formatTime(seconds: number): string {
     const remainMins = mins % 60;
     return `${hrs}h ${remainMins}m`;
   }
-  return secs > 0 ? `${mins}:${secs.toString().padStart(2, "0")}` : `${mins} min`;
+  return secs > 0
+    ? `${mins}:${secs.toString().padStart(2, "0")}`
+    : `${mins} min`;
 }
 
 function timeAgo(isoString: string): string {
@@ -165,13 +135,18 @@ function formatCost(cost: number): string {
 
 // ─── Component ──────────────────────────────────────────
 
-export default function AnalyticsPage({ params }: { params: Promise<{ id: string }> }) {
+export default function AnalyticsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id: proposalId } = use(params);
 
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [usingMock, setUsingMock] = useState(false);
+  const [fetchError, setFetchError] = useState(false);
+  const [isEmpty, setIsEmpty] = useState(false);
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -186,19 +161,16 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
     async function load() {
       try {
         const data = await apiFetch<AnalyticsData>(
-          `/api/proposals/${proposalId}/analytics`
+          `/api/proposals/${proposalId}/analytics`,
         );
         setAnalytics(data);
         if (data.slug) setWsSlug(data.slug);
 
-        // If no real data, fall back to mock
         if (data.total_views === 0 && data.total_toggles === 0) {
-          setAnalytics({ ...MOCK_ANALYTICS, proposal_id: proposalId });
-          setUsingMock(true);
+          setIsEmpty(true);
         }
       } catch {
-        setAnalytics({ ...MOCK_ANALYTICS, proposal_id: proposalId });
-        setUsingMock(true);
+        setFetchError(true);
       } finally {
         setLoading(false);
       }
@@ -206,69 +178,78 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
     load();
   }, [proposalId]);
 
-  // Fetch insights (separate, may be slow due to LLM)
+  // Fetch insights only when there's real engagement data
   useEffect(() => {
     async function loadInsights() {
-      if (usingMock) {
-        setInsights(MOCK_INSIGHTS);
-        return;
-      }
+      if (isEmpty || fetchError) return;
       setInsightsLoading(true);
       try {
         const data = await apiFetch<InsightsData>(
-          `/api/proposals/${proposalId}/insights`
+          `/api/proposals/${proposalId}/insights`,
         );
         setInsights(data);
       } catch {
-        setInsights(MOCK_INSIGHTS);
+        // Insights failed — leave null, UI handles it
       } finally {
         setInsightsLoading(false);
       }
     }
     if (!loading) loadInsights();
-  }, [proposalId, loading, usingMock]);
+  }, [proposalId, loading, isEmpty, fetchError]);
 
   // WebSocket connection for real-time team updates
   useEffect(() => {
     if (!wsSlug) return;
     const slug = wsSlug;
 
-    const ws = createReconnectingWS(
-      `/ws/proposal/${slug}/team`,
-      (msg) => {
-        const event = msg.event as string;
+    const ws = createReconnectingWS(`/ws/proposal/${slug}/team`, (msg) => {
+      const event = msg.event as string;
 
-        if (event === "client_connected" || event === "client_heartbeat") {
-          setClientOnline(true);
-        } else if (event === "client_disconnected") {
-          setClientOnline(false);
-        } else if (event === "client_status") {
-          setClientOnline(!!(msg as Record<string, unknown>).online);
-        } else if (event === "toggle" || event === "question" || event === "section_view") {
-          const id = `live-${++liveEventCounter.current}`;
-          const liveEvt: LiveEvent = {
-            id,
-            event,
-            timestamp: (msg.timestamp as string) || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            feature_name: msg.feature_name as string | undefined,
-            enabled: msg.enabled as boolean | undefined,
-            cost_impact: msg.cost_impact as string | undefined,
-            new_total: msg.new_total as string | undefined,
-            message: msg.message as string | undefined,
-            ai_response: msg.ai_response as string | undefined,
-            section: msg.section as string | undefined,
-          };
-          setLiveEvents((prev) => [liveEvt, ...prev].slice(0, 50));
+      if (event === "client_connected" || event === "client_heartbeat") {
+        setClientOnline(true);
+      } else if (event === "client_disconnected") {
+        setClientOnline(false);
+      } else if (event === "client_status") {
+        setClientOnline(!!(msg as Record<string, unknown>).online);
+      } else if (
+        event === "toggle" ||
+        event === "question" ||
+        event === "section_view"
+      ) {
+        const id = `live-${++liveEventCounter.current}`;
+        const liveEvt: LiveEvent = {
+          id,
+          event,
+          timestamp:
+            (msg.timestamp as string) ||
+            new Date().toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+          feature_name: msg.feature_name as string | undefined,
+          enabled: msg.enabled as boolean | undefined,
+          cost_impact: msg.cost_impact as string | undefined,
+          new_total: msg.new_total as string | undefined,
+          message: msg.message as string | undefined,
+          ai_response: msg.ai_response as string | undefined,
+          section: msg.section as string | undefined,
+        };
+        setLiveEvents((prev) => [liveEvt, ...prev].slice(0, 50));
 
-          // Optimistically update stats
-          if (event === "toggle") {
-            setAnalytics((prev) => prev ? { ...prev, total_toggles: prev.total_toggles + 1 } : prev);
-          } else if (event === "question") {
-            setAnalytics((prev) => prev ? { ...prev, total_questions: prev.total_questions + 1 } : prev);
-          }
+        // Optimistically update stats
+        if (event === "toggle") {
+          setAnalytics((prev) =>
+            prev ? { ...prev, total_toggles: prev.total_toggles + 1 } : prev,
+          );
+        } else if (event === "question") {
+          setAnalytics((prev) =>
+            prev
+              ? { ...prev, total_questions: prev.total_questions + 1 }
+              : prev,
+          );
         }
-      },
-    );
+      }
+    });
 
     return () => {
       ws.close();
@@ -286,7 +267,35 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
     );
   }
 
-  const data = analytics!;
+  if (fetchError || !analytics) {
+    return (
+      <div className="relative min-h-screen bg-slate-50 dark:bg-[#0f172a] text-slate-900 dark:text-white overflow-hidden transition-colors">
+        <GridBg />
+        <div className="relative z-10 flex min-h-screen items-center justify-center">
+          <Card className="max-w-md bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700">
+            <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
+              <Eye className="size-10 text-slate-300 dark:text-slate-600" />
+              <h2 className="text-lg font-semibold">
+                Unable to load analytics
+              </h2>
+              <p className="text-sm text-slate-400 dark:text-slate-500">
+                Could not fetch analytics data for this proposal.
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => window.location.reload()}
+                className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                Retry
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
+  const data = analytics;
   const modules = data.module_engagement ?? [];
   const toggles = data.toggle_history ?? [];
   const maxTime = Math.max(...modules.map((m) => m.time_seconds), 1);
@@ -324,9 +333,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             {/* Client online status */}
             <Badge
               variant="outline"
-              className={clientOnline
-                ? "border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                : "border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500"
+              className={
+                clientOnline
+                  ? "border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500"
               }
             >
               {clientOnline ? (
@@ -354,12 +364,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
               <Share2 className="size-3.5" />
               Share
             </Button>
-            {usingMock && (
-              <Badge className="bg-amber-100 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-500/20">
-                Demo Data
-              </Badge>
-            )}
-            <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400">
+            <Badge
+              variant="outline"
+              className="border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400"
+            >
               ID {proposalId.slice(0, 8)}...
             </Badge>
           </div>
@@ -367,13 +375,45 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
 
         {/* ── Stats Row ─────────────────────────────────── */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          {([
-            { icon: Eye, label: "Total Views", value: String(data.total_views ?? 0), color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-100 dark:bg-blue-500/10" },
-            { icon: Clock, label: "Total Time", value: formatTime(data.total_time_seconds ?? 0), color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-100 dark:bg-emerald-500/10" },
-            { icon: ToggleRight, label: "Toggles Made", value: String(data.total_toggles ?? 0), color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-100 dark:bg-purple-500/10" },
-            { icon: MessageSquare, label: "Questions Asked", value: String(data.total_questions ?? 0), color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-100 dark:bg-amber-500/10" },
-            { icon: Timer, label: "Last Viewed", value: data.last_viewed ? timeAgo(data.last_viewed) : "Never", color: "text-rose-600 dark:text-rose-400", bg: "bg-rose-100 dark:bg-rose-500/10" },
-          ] as const).map((stat, idx) => {
+          {(
+            [
+              {
+                icon: Eye,
+                label: "Total Views",
+                value: String(data.total_views ?? 0),
+                color: "text-blue-600 dark:text-blue-400",
+                bg: "bg-blue-100 dark:bg-blue-500/10",
+              },
+              {
+                icon: Clock,
+                label: "Total Time",
+                value: formatTime(data.total_time_seconds ?? 0),
+                color: "text-emerald-600 dark:text-emerald-400",
+                bg: "bg-emerald-100 dark:bg-emerald-500/10",
+              },
+              {
+                icon: ToggleRight,
+                label: "Toggles Made",
+                value: String(data.total_toggles ?? 0),
+                color: "text-purple-600 dark:text-purple-400",
+                bg: "bg-purple-100 dark:bg-purple-500/10",
+              },
+              {
+                icon: MessageSquare,
+                label: "Questions Asked",
+                value: String(data.total_questions ?? 0),
+                color: "text-amber-600 dark:text-amber-400",
+                bg: "bg-amber-100 dark:bg-amber-500/10",
+              },
+              {
+                icon: Timer,
+                label: "Last Viewed",
+                value: data.last_viewed ? timeAgo(data.last_viewed) : "Never",
+                color: "text-rose-600 dark:text-rose-400",
+                bg: "bg-rose-100 dark:bg-rose-500/10",
+              },
+            ] as const
+          ).map((stat, idx) => {
             const Icon = stat.icon;
             return (
               <motion.div
@@ -401,6 +441,19 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             );
           })}
         </div>
+
+        {/* Empty state banner */}
+        {isEmpty && (
+          <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 border-l-4 border-l-blue-500">
+            <CardContent className="flex items-center gap-3 py-4 px-5">
+              <Eye className="size-5 text-blue-500 shrink-0" />
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                No client engagement yet — share the proposal link to start
+                tracking.
+              </p>
+            </CardContent>
+          </Card>
+        )}
 
         {/* ── Live Feed ─────────────────────────────────── */}
         <AnimatePresence>
@@ -445,9 +498,12 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                               </div>
                             )}
                             <span className="text-xs text-slate-600 dark:text-slate-300">
-                              Toggled <strong>{evt.feature_name}</strong> {evt.enabled ? "ON" : "OFF"}
+                              Toggled <strong>{evt.feature_name}</strong>{" "}
+                              {evt.enabled ? "ON" : "OFF"}
                             </span>
-                            <span className={`ml-auto text-xs font-mono ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                            <span
+                              className={`ml-auto text-xs font-mono ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+                            >
                               {evt.cost_impact}
                             </span>
                           </>
@@ -458,7 +514,9 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                               <MessageSquare className="size-3 text-amber-600 dark:text-amber-400" />
                             </div>
                             <span className="text-xs text-slate-600 dark:text-slate-300 truncate">
-                              Asked: &ldquo;{evt.message?.slice(0, 60)}{(evt.message?.length ?? 0) > 60 ? "..." : ""}&rdquo;
+                              Asked: &ldquo;{evt.message?.slice(0, 60)}
+                              {(evt.message?.length ?? 0) > 60 ? "..." : ""}
+                              &rdquo;
                             </span>
                           </>
                         )}
@@ -495,7 +553,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                   <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Engagement by Module
                   </h2>
-                  <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500 text-[10px]">
+                  <Badge
+                    variant="outline"
+                    className="border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500 text-[10px]"
+                  >
                     Sorted by time
                   </Badge>
                 </div>
@@ -512,7 +573,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                 <div className="flex flex-col gap-2">
                   {modules.map((mod, idx) => {
                     const isTop = idx === 0;
-                    const barWidth = Math.max((mod.time_seconds / maxTime) * 100, 8);
+                    const barWidth = Math.max(
+                      (mod.time_seconds / maxTime) * 100,
+                      8,
+                    );
                     const intensity = mod.time_seconds / maxTime;
                     return (
                       <motion.div
@@ -521,7 +585,9 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: 0.3 + idx * 0.05 }}
                         className={`relative grid grid-cols-[1fr_80px_70px_60px] items-center gap-2 rounded-md px-3 py-2.5 ${
-                          isTop ? "bg-amber-500/5 border border-amber-300 dark:border-amber-500/20" : "bg-slate-100 dark:bg-slate-800/40"
+                          isTop
+                            ? "bg-amber-500/5 border border-amber-300 dark:border-amber-500/20"
+                            : "bg-slate-100 dark:bg-slate-800/40"
                         }`}
                       >
                         {/* Time bar background */}
@@ -537,7 +603,9 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
 
                         <span className="relative z-10 text-sm font-medium text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                           {mod.module_name}
-                          {isTop && <Flame className="size-3.5 text-amber-600 dark:text-amber-400" />}
+                          {isTop && (
+                            <Flame className="size-3.5 text-amber-600 dark:text-amber-400" />
+                          )}
                         </span>
                         <span className="relative z-10 text-right text-sm font-mono text-slate-600 dark:text-slate-300">
                           {formatTime(mod.time_seconds)}
@@ -574,7 +642,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                   <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                     Toggle History
                   </h2>
-                  <Badge variant="outline" className="border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500 text-[10px]">
+                  <Badge
+                    variant="outline"
+                    className="border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500 text-[10px]"
+                  >
                     {toggles.length} events
                   </Badge>
                 </div>
@@ -591,7 +662,9 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                       >
                         {/* Time */}
                         <span className="shrink-0 w-12 text-xs font-mono text-slate-400 dark:text-slate-500">
-                          {evt.timestamp ? formatTimestamp(evt.timestamp) : "--:--"}
+                          {evt.timestamp
+                            ? formatTimestamp(evt.timestamp)
+                            : "--:--"}
                         </span>
 
                         {/* ON/OFF indicator */}
@@ -607,7 +680,9 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
 
                         {/* Feature + action */}
                         <div className="flex-1 min-w-0">
-                          <span className={`text-xs font-medium ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                          <span
+                            className={`text-xs font-medium ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+                          >
                             {evt.enabled ? "ON" : "OFF"}
                           </span>
                           <span className="text-xs text-slate-600 dark:text-slate-300 ml-1.5 truncate">
@@ -616,8 +691,11 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                         </div>
 
                         {/* Cost impact */}
-                        <span className={`shrink-0 text-xs font-mono ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
-                          {evt.enabled ? "+" : "-"}{formatCost(evt.cost_delta)}
+                        <span
+                          className={`shrink-0 text-xs font-mono ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+                        >
+                          {evt.enabled ? "+" : "-"}
+                          {formatCost(evt.cost_delta)}
                         </span>
                       </motion.div>
                     ))}
@@ -654,7 +732,12 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                 )}
               </div>
 
-              {insights ? (
+              {isEmpty ? (
+                <p className="text-sm text-slate-400 dark:text-slate-500 py-4">
+                  Insights will appear once the client engages with the
+                  proposal.
+                </p>
+              ) : insights ? (
                 <div className="flex flex-col gap-4">
                   {/* Summary */}
                   <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -669,7 +752,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                       </p>
                       <ul className="flex flex-col gap-1.5">
                         {(insights.key_observations ?? []).map((obs, i) => (
-                          <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <li
+                            key={i}
+                            className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400"
+                          >
                             <span className="shrink-0 mt-0.5 size-1.5 rounded-full bg-violet-400" />
                             {obs}
                           </li>
@@ -684,7 +770,10 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                       </p>
                       <ul className="flex flex-col gap-1.5">
                         {(insights.recommendations ?? []).map((rec, i) => (
-                          <li key={i} className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <li
+                            key={i}
+                            className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400"
+                          >
                             <span className="shrink-0 mt-0.5 size-1.5 rounded-full bg-emerald-400" />
                             {rec}
                           </li>
@@ -693,11 +782,15 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
                     </div>
                   </div>
                 </div>
-              ) : (
+              ) : insightsLoading ? (
                 <div className="flex items-center gap-2 text-sm text-slate-400 dark:text-slate-500">
                   <Loader2 className="size-4 animate-spin" />
                   Generating insights...
                 </div>
+              ) : (
+                <p className="text-sm text-slate-400 dark:text-slate-500 py-4">
+                  No insights available yet.
+                </p>
               )}
             </CardContent>
           </Card>
@@ -713,7 +806,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
           <Button
             variant="outline"
             className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
-            onClick={() => window.location.href = `/war-room/${proposalId}`}
+            onClick={() => (window.location.href = `/war-room/${proposalId}`)}
           >
             <ArrowLeft className="size-4" />
             Back to War Room
@@ -722,7 +815,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             variant="outline"
             className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500"
             onClick={() => {
-              const slug = analytics?.slug || "demo";
+              const slug = analytics?.slug || "";
               window.open(`/p/${slug}`, "_blank");
             }}
           >
@@ -751,7 +844,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
         <ShareDialog
           open={shareOpen}
           onOpenChange={setShareOpen}
-          proposalUrl={`/p/${data.slug || "demo"}`}
+          proposalUrl={`/p/${data.slug || ""}`}
           projectName={data.client_name}
           clientName={data.client_name}
         />

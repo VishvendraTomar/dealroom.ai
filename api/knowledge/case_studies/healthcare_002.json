@@ -1,0 +1,31 @@
+{
+  "id": "healthcare_002",
+  "title": "HIPAA-Compliant Video Consultation & Assessment Platform",
+  "domain": "healthcare",
+  "summary": "Built a HIPAA-compliant telehealth platform featuring video consultations, secure messaging, e-prescribing integration, and automated clinical assessment scoring.",
+  "challenges": [
+    "HIPAA-compliant video conferencing at scale",
+    "Integration with e-prescribing systems",
+    "Automated clinical assessment scoring with trend visualization",
+    "Insurance eligibility verification in real-time",
+    "Crisis detection and escalation protocols"
+  ],
+  "solutions": [
+    "Video conferencing with HIPAA BAA and recording encryption",
+    "E-prescribing integration for controlled substances",
+    "Automated assessment scoring with trend visualization",
+    "Eligibility API integration with major payers",
+    "NLP-based sentiment analysis for crisis keyword detection"
+  ],
+  "key_features": [
+    "HIPAA-compliant video consultations with encrypted recording",
+    "E-prescribing integration (EPCS-compliant)",
+    "Automated PHQ-9/GAD-7 assessment scoring with trend tracking",
+    "Real-time insurance eligibility verification",
+    "NLP-based crisis detection and escalation workflows"
+  ],
+  "tech_stack": ["React", "Node.js", "PostgreSQL", "AWS", "Twilio", "Redis"],
+  "timeline_weeks": 22,
+  "budget_range": "140k-180k",
+  "team_size": 6
+}

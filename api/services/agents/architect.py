@@ -2,7 +2,7 @@ import json
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR
-from services.agents._llm import call_llm_streaming
+from services.agents._llm import call_llm_streaming, extract_json
 
 
 def _load_prompt() -> str:
@@ -36,63 +36,61 @@ async def run_architect(
         yield {"event": "agent_stream", "agent": "architect", "chunk": chunk}
 
     try:
-        parsed = _extract_json(full_response)
+        parsed = extract_json(full_response)
+        display = parsed.get("display", {})
 
-        # Emit clean human-readable insights
-        for insight in _build_insights(parsed):
-            yield {"event": "agent_insight", "agent": "architect", "text": insight}
+        # Emit display blocks
+        for point in display.get("points", []):
+            yield {
+                "event": "agent_point",
+                "agent": "architect",
+                "data": point,
+            }
 
-        yield {"event": "agent_done", "agent": "architect", "status": "Architecture complete", "result": parsed}
+        for risk in display.get("risks", []):
+            yield {
+                "event": "agent_risk",
+                "agent": "architect",
+                "data": risk,
+            }
+
+        for note in display.get("good_to_know", []):
+            yield {
+                "event": "agent_note",
+                "agent": "architect",
+                "data": note,
+            }
+        # Backward compat for old cached LLM responses
+        if not display.get("good_to_know") and display.get("missing"):
+            for item in display["missing"]:
+                yield {
+                    "event": "agent_note",
+                    "agent": "architect",
+                    "data": {
+                        "id": item.get("id", ""),
+                        "note": item.get("question", ""),
+                        "context": item.get("context", ""),
+                    },
+                }
+
+        confidence = display.get("confidence", 0.75)
+        yield {
+            "event": "agent_done",
+            "agent": "architect",
+            "status": "Architecture complete",
+            "data": {"confidence": confidence},
+            "result": parsed,
+        }
     except Exception:
         yield {
-            "event": "agent_insight",
+            "event": "agent_point",
             "agent": "architect",
-            "text": "Completed architecture design (unstructured output)",
+            "data": {"text": "Completed architecture design (unstructured output)", "page_ref": None},
         }
-        yield {"event": "agent_done", "agent": "architect", "status": "Architecture complete (raw)", "result": {"raw": full_response}}
-
-
-def _build_insights(parsed: dict) -> list[str]:
-    """Extract human-readable insights from parsed architect output."""
-    insights = []
-
-    tech = parsed.get("tech_stack", {})
-    if tech:
-        parts = []
-        for key in ["frontend", "backend", "database", "infrastructure"]:
-            val = tech.get(key, "")
-            if val and key != "reasoning":
-                parts.append(val)
-        if parts:
-            insights.append(f"Tech stack: {' · '.join(parts)}")
-        reasoning = tech.get("reasoning", "")
-        if reasoning:
-            insights.append(f"Rationale: {reasoning[:200]}")
-
-    modules = parsed.get("modules", [])
-    if modules:
-        total_features = sum(len(m.get("features", [])) for m in modules)
-        module_names = [m.get("name", "") for m in modules[:6]]
-        insights.append(f"Designed {len(modules)} modules with {total_features} features")
-        if module_names:
-            insights.append(f"Modules: {', '.join(module_names)}")
-
-    proto = parsed.get("prototype_mapping", [])
-    if proto:
-        screens = list({p.get("screen_template", "") for p in proto if p.get("screen_template")})
-        insights.append(f"Mapped {len(proto)} prototype screens: {', '.join(s.replace('_', ' ').title() for s in screens[:6])}")
-
-    notes = parsed.get("architecture_notes", "")
-    if notes:
-        insights.append(notes[:250])
-
-    return insights
-
-
-def _extract_json(text: str) -> dict:
-    text = text.strip()
-    if text.startswith("```"):
-        lines = text.split("\n")
-        lines = [l for l in lines if not l.strip().startswith("```")]
-        text = "\n".join(lines)
-    return json.loads(text)
+        yield {
+            "event": "agent_done",
+            "agent": "architect",
+            "status": "Architecture complete (raw)",
+            "data": {"confidence": 0.5},
+            "result": {"raw": full_response},
+        }

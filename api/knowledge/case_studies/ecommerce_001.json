@@ -1,0 +1,32 @@
+{
+  "id": "ecommerce_001",
+  "title": "Multi-Vendor Marketplace with Custom Storefronts & Integrated Payments",
+  "domain": "ecommerce",
+  "summary": "Built a two-sided marketplace with custom vendor storefronts, integrated payment splits, real-time inventory management, and a product customization workflow with live preview.",
+  "challenges": [
+    "Multi-vendor inventory synchronization",
+    "Complex commission and payout structures",
+    "Product customization workflows with preview",
+    "SEO optimization for product discovery",
+    "Mobile-first experience for both buyers and sellers"
+  ],
+  "solutions": [
+    "Event-sourced inventory system for real-time accuracy",
+    "Marketplace payment integration with automated commission splits",
+    "Canvas-based product customizer with real-time preview",
+    "Server-side rendering with Next.js for SEO",
+    "Progressive Web App with offline catalog support"
+  ],
+  "key_features": [
+    "Multi-vendor storefront management with custom branding",
+    "Automated marketplace payment splits and commission handling",
+    "Real-time inventory sync across vendor catalogs",
+    "Canvas-based product customizer with live preview",
+    "SSR-powered SEO optimization for product discovery",
+    "PWA with offline catalog browsing"
+  ],
+  "tech_stack": ["Next.js", "Node.js", "PostgreSQL", "AWS", "Stripe", "Elasticsearch"],
+  "timeline_weeks": 20,
+  "budget_range": "120k-160k",
+  "team_size": 6
+}

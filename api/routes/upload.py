@@ -96,11 +96,7 @@ async def upload_rfp(
     dest.write_bytes(content)
 
     # Create proposal record
-    proposal = Proposal(
-        rfp_filename=filename,
-        content_hash=content_hash,
-        status="parsing",
-    )
+    proposal = Proposal(rfp_filename=filename, content_hash=content_hash, status="parsing")
     db.add(proposal)
     await db.commit()
     await db.refresh(proposal)

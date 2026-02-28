@@ -27,6 +27,25 @@ def utcnow():
     return datetime.now(timezone.utc)
 
 
+class CaseStudy(Base):
+    """Knowledge base of past projects for matching."""
+    __tablename__ = "case_studies"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    title = Column(String, nullable=False)
+    domain = Column(String, nullable=False)  # healthcare, fintech, ecommerce, etc.
+    summary = Column(Text, nullable=False)
+    challenges = Column(JSON, default=list)
+    solutions = Column(JSON, default=list)
+    key_features = Column(JSON, default=list)
+    tech_stack = Column(JSON, default=list)
+    timeline_weeks = Column(Integer, nullable=True)
+    budget_range = Column(String, nullable=True)  # "100k-150k", "150k-200k"
+    team_size = Column(Integer, nullable=True)
+    source_file = Column(String, nullable=True)  # PDF filename if uploaded
+    created_at = Column(DateTime, default=utcnow)
+
+
 class Proposal(Base):
     __tablename__ = "proposals"
 
@@ -58,6 +77,10 @@ class AnalysisState(Base):
     confidence_scores = Column(JSON, default=dict)
     prototype_config = Column(JSON, default=dict)
     agent_messages = Column(JSON, default=list)
+    # Cached LLM outputs (generated once during analysis, reused in generate-living)
+    impact_notes = Column(JSON, default=list)  # Feature impact notes
+    case_studies = Column(JSON, default=list)  # Matched case studies with summaries
+    feature_estimates = Column(JSON, default=list)  # Per-feature hour estimates
 
 
 class AnalyticsEvent(Base):

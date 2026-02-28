@@ -5,6 +5,8 @@ import { Check } from "lucide-react";
 interface BookingFlowProps {
   title?: string;
   primaryColor?: string;
+  items?: unknown[];
+  variant?: "mobile" | "desktop";
 }
 
 const TIME_SLOTS = [
@@ -24,9 +26,11 @@ const DATES = [
 export function BookingFlow({
   title = "Book Session",
   primaryColor = "#3b82f6",
+  variant = "mobile",
 }: BookingFlowProps) {
+  const desktop = variant === "desktop";
   return (
-    <div className="flex h-full flex-col px-5 pt-4 pb-4 overflow-y-auto">
+    <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-4" : "px-5 pt-4 pb-4"}`}>
       <p className="text-lg font-bold text-gray-900">{title}</p>
 
       {/* Step indicator */}
@@ -75,7 +79,7 @@ export function BookingFlow({
         <p className="text-sm font-semibold text-gray-900 mb-2">
           Available Slots
         </p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className={`grid gap-2 ${desktop ? "grid-cols-4" : "grid-cols-3"}`}>
           {TIME_SLOTS.map((t, i) => (
             <button
               key={t}

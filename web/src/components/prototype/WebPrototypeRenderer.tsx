@@ -1,0 +1,277 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Home,
+  Search,
+  CalendarDays,
+  User,
+  CreditCard,
+  MessageCircle,
+  Map,
+  ShoppingBag,
+  ShoppingCart,
+  Settings,
+  Bell,
+  ClipboardList,
+  Clock,
+  Image,
+  Video,
+  BarChart3,
+  type LucideIcon,
+  PanelLeftClose,
+  PanelLeft,
+} from "lucide-react";
+
+import { useTheme } from "@/components/ThemeProvider";
+import { BrowserFrame } from "./BrowserFrame";
+import {
+  TEMPLATE_MAP,
+  type ScreenConfig,
+  type PrototypeConfig,
+} from "./PrototypeRenderer";
+
+// ─── Sidebar nav config ─────────────────────────────────
+
+interface SidebarEntry {
+  section: string;
+  icon: LucideIcon;
+  priority: number;
+}
+
+const TEMPLATE_SIDEBAR: Record<string, SidebarEntry> = {
+  home_dashboard:       { section: "Main",        icon: Home,          priority: 1 },
+  admin_dashboard:      { section: "Main",        icon: Home,          priority: 1 },
+  splash_screen:        { section: "Main",        icon: Home,          priority: 1 },
+  search_filter_list:   { section: "Main",        icon: Search,        priority: 2 },
+  map_view:             { section: "Main",        icon: Map,           priority: 3 },
+  product_detail:       { section: "Main",        icon: ShoppingBag,   priority: 4 },
+  booking_flow:         { section: "Manage",      icon: CalendarDays,  priority: 5 },
+  cart_checkout:        { section: "Manage",      icon: ShoppingCart,   priority: 6 },
+  payment_screen:       { section: "Manage",      icon: CreditCard,    priority: 7 },
+  form_wizard:          { section: "Manage",      icon: ClipboardList, priority: 8 },
+  analytics_chart:      { section: "Manage",      icon: BarChart3,     priority: 9 },
+  timeline_feed:        { section: "Manage",      icon: Clock,         priority: 10 },
+  chat_thread:          { section: "Communicate", icon: MessageCircle, priority: 11 },
+  notification_center:  { section: "Communicate", icon: Bell,          priority: 12 },
+  video_call:           { section: "Communicate", icon: Video,         priority: 13 },
+  media_gallery:        { section: "Communicate", icon: Image,         priority: 14 },
+  detail_profile:       { section: "Account",     icon: User,          priority: 15 },
+  profile_edit:         { section: "Account",     icon: User,          priority: 16 },
+  settings_screen:      { section: "Account",     icon: Settings,      priority: 17 },
+  login_screen:         { section: "Account",     icon: User,          priority: 18 },
+  signup_form:          { section: "Account",     icon: User,          priority: 18 },
+  onboarding_steps:     { section: "Account",     icon: User,          priority: 18 },
+};
+
+const SECTION_ORDER = ["Main", "Manage", "Communicate", "Account"];
+
+// Readable label from template id
+function templateLabel(template: string): string {
+  return template
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+// Default screens
+const DEFAULT_SCREENS: ScreenConfig[] = [
+  { id: "splash", template: "splash_screen" },
+  { id: "login", template: "login_screen" },
+  { id: "home", template: "home_dashboard" },
+  { id: "search", template: "search_filter_list" },
+  { id: "booking", template: "booking_flow" },
+  { id: "payment", template: "payment_screen" },
+];
+
+// ─── Component ──────────────────────────────────────────
+
+export function WebPrototypeRenderer({
+  config,
+  enabledFeatureIds,
+  appName = "App Preview",
+}: {
+  config?: PrototypeConfig;
+  enabledFeatureIds?: Set<string>;
+  appName?: string;
+}) {
+  const { theme } = useTheme();
+  const dark = theme === "dark";
+  const [activeScreenId, setActiveScreenId] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+
+  const primaryColor = config?.primaryColor || "#3b82f6";
+
+  // Build visible screens
+  const visibleScreens = useMemo(() => {
+    let screens = config?.screens;
+
+    if (!screens && config?.mapping) {
+      screens = config.mapping.map((m, i) => ({
+        id: `screen-${i}`,
+        template: m.screen_template,
+        props: m.props,
+      }));
+    }
+
+    if (!screens || screens.length === 0) {
+      screens = DEFAULT_SCREENS;
+    }
+
+    if (enabledFeatureIds && enabledFeatureIds.size > 0) {
+      screens = screens.filter(
+        (s) => !s.feature_id || enabledFeatureIds.has(s.feature_id)
+      );
+    }
+
+    return screens;
+  }, [config, enabledFeatureIds]);
+
+  // Build sidebar navigation grouped by section
+  const sidebarSections = useMemo(() => {
+    type SidebarItem = { screen: ScreenConfig; icon: LucideIcon; label: string; priority: number };
+    const sections: Record<string, SidebarItem[]> = {};
+
+    for (const screen of visibleScreens) {
+      const entry = TEMPLATE_SIDEBAR[screen.template];
+      if (!entry) continue;
+
+      const list = sections[entry.section] || [];
+      list.push({
+        screen,
+        icon: entry.icon,
+        label: (screen.props?.title as string) || templateLabel(screen.template),
+        priority: entry.priority,
+      });
+      sections[entry.section] = list;
+    }
+
+    // Sort items in each section by priority
+    for (const key of Object.keys(sections)) {
+      sections[key].sort((a: SidebarItem, b: SidebarItem) => a.priority - b.priority);
+    }
+
+    return SECTION_ORDER
+      .filter((s) => s in sections)
+      .map((s) => ({ section: s, items: sections[s] }));
+  }, [visibleScreens]);
+
+  // Current active screen
+  const currentScreen = useMemo(() => {
+    if (activeScreenId) {
+      const found = visibleScreens.find((s) => s.id === activeScreenId);
+      if (found) return found;
+    }
+    return visibleScreens[0] ?? null;
+  }, [activeScreenId, visibleScreens]);
+
+  const ScreenComponent = currentScreen ? TEMPLATE_MAP[currentScreen.template] : null;
+
+  return (
+    <BrowserFrame url={`${appName.toLowerCase().replace(/\s+/g, "")}.app`}>
+      <div className="flex h-[500px]">
+        {/* Sidebar */}
+        <div
+          className={`shrink-0 border-r flex flex-col transition-all duration-200 ${
+            collapsed ? "w-14" : "w-52"
+          } ${dark ? "border-slate-700 bg-slate-800/50" : "border-gray-100 bg-gray-50/80"}`}
+        >
+          {/* App name + collapse toggle */}
+          <div className={`flex items-center gap-2 border-b px-3 py-3 ${
+            dark ? "border-slate-700" : "border-gray-100"
+          }`}>
+            {!collapsed && (
+              <div
+                className="flex size-7 items-center justify-center rounded-lg text-white text-xs font-bold"
+                style={{ backgroundColor: primaryColor }}
+              >
+                {appName.charAt(0)}
+              </div>
+            )}
+            {!collapsed && (
+              <span className={`text-sm font-semibold truncate flex-1 ${dark ? "text-white" : "text-gray-900"}`}>
+                {appName}
+              </span>
+            )}
+            <button
+              onClick={() => setCollapsed(!collapsed)}
+              className={`shrink-0 p-1 rounded ${dark ? "text-slate-400 hover:text-white" : "text-gray-400 hover:text-gray-700"}`}
+            >
+              {collapsed ? <PanelLeft className="size-4" /> : <PanelLeftClose className="size-4" />}
+            </button>
+          </div>
+
+          {/* Nav sections */}
+          <div className="flex-1 overflow-y-auto py-2">
+            {sidebarSections.map(({ section, items }) => (
+              <div key={section} className="mb-2">
+                {!collapsed && (
+                  <p className={`px-3 py-1 text-[10px] font-medium uppercase tracking-wider ${
+                    dark ? "text-slate-500" : "text-gray-400"
+                  }`}>
+                    {section}
+                  </p>
+                )}
+                {items.map(({ screen, icon: Icon, label }) => {
+                  const isActive = currentScreen?.id === screen.id;
+                  return (
+                    <button
+                      key={screen.id}
+                      onClick={() => setActiveScreenId(screen.id)}
+                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-sm transition-colors ${
+                        collapsed ? "justify-center" : ""
+                      } ${
+                        isActive
+                          ? dark
+                            ? "bg-slate-700/60 text-white"
+                            : "bg-blue-50 text-blue-700"
+                          : dark
+                          ? "text-slate-400 hover:bg-slate-700/40 hover:text-white"
+                          : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                      }`}
+                    >
+                      <Icon
+                        className="size-4 shrink-0"
+                        style={isActive ? { color: primaryColor } : undefined}
+                      />
+                      {!collapsed && (
+                        <span className="truncate">{label}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Main content area */}
+        <div className="flex-1 overflow-hidden">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={currentScreen?.id || "empty"}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: "easeInOut" }}
+              className="h-full"
+            >
+              {ScreenComponent ? (
+                <ScreenComponent
+                  title={currentScreen?.props?.title as string | undefined}
+                  primaryColor={primaryColor}
+                  items={currentScreen?.props?.items as unknown[] | undefined}
+                  variant="desktop"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-gray-400">
+                  Select a screen from the sidebar
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+    </BrowserFrame>
+  );
+}

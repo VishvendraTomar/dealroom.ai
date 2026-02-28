@@ -10,6 +10,8 @@ from models.database import AnalysisState, Proposal, async_session
 from services.agents.analyst import run_analyst
 from services.agents.architect import run_architect
 from services.agents.estimator import run_estimator
+from services.impact_generator import generate_impact_notes
+from services.case_study_matcher import get_case_studies_for_proposal
 
 CACHE_DIR = API_DIR / "data" / "demo_cache"
 
@@ -68,10 +70,12 @@ async def _replay_cached(session_id: str, cached: dict):
         event_type = evt.get("event", "")
         if event_type in ("agent_start", "agent_done", "confidence_update", "phase_complete"):
             await asyncio.sleep(0.3)
-        elif event_type == "agent_insight":
+        elif event_type in ("agent_point", "agent_insight"):
             await asyncio.sleep(0.15)
-        elif event_type == "agent_flag":
+        elif event_type in ("agent_risk", "agent_flag"):
             await asyncio.sleep(0.1)
+        elif event_type in ("agent_note", "agent_missing"):
+            await asyncio.sleep(0.12)
         # Skip delay for agent_stream (fast replay)
 
     # Ensure phase_complete is always the final event
@@ -104,22 +108,27 @@ async def run_analysis(session_id: str):
             # Replay cached events into SSE stream
             await _replay_cached(session_id, cached)
 
-            # Save to DB (same as fresh run)
+            # Save to DB using cached LLM outputs (no new LLM calls)
             await _save_to_db(
                 session_id,
                 cached.get("analyst_result", {}),
                 cached.get("architect_result", {}),
                 cached.get("estimator_result", {}),
+                cached_impact_notes=cached.get("impact_notes"),
+                cached_case_studies=cached.get("case_studies"),
             )
             return
 
         # ── Fresh run (no cache) ────────────────────────────
         interventions = _interventions.get(session_id, [])
+        insight_texts: dict[str, str] = {}
 
         # ── Agent 1: Analyst ─────────────────────────────────
         analyst_result = {}
         async for evt in run_analyst(rfp_text, interventions):
             events.append(evt)
+            if evt.get("event") == "agent_insight" and evt.get("agent") == "analyst":
+                insight_texts["analyst"] = evt.get("text", "")
             if evt.get("event") == "agent_done":
                 analyst_result = evt.get("result", {})
 
@@ -142,6 +151,8 @@ async def run_analysis(session_id: str):
         architect_result = {}
         async for evt in run_architect(rfp_text, analyst_result, interventions):
             events.append(evt)
+            if evt.get("event") == "agent_insight" and evt.get("agent") == "architect":
+                insight_texts["architect"] = evt.get("text", "")
             if evt.get("event") == "agent_done":
                 architect_result = evt.get("result", {})
 
@@ -163,11 +174,33 @@ async def run_analysis(session_id: str):
         estimator_result = {}
         async for evt in run_estimator(rfp_text, analyst_result, architect_result, interventions):
             events.append(evt)
+            if evt.get("event") == "agent_insight" and evt.get("agent") == "estimator":
+                insight_texts["estimator"] = evt.get("text", "")
             if evt.get("event") == "agent_done":
                 estimator_result = evt.get("result", {})
 
-        # ── Save to database ─────────────────────────────────
-        await _save_to_db(session_id, analyst_result, architect_result, estimator_result)
+        # ── Generate LLM outputs once (impact notes + case studies) ─────
+        # Wrapped in try/except so failures here don't prevent DB save
+        impact_notes: list = []
+        case_studies: list = []
+        try:
+            modules = architect_result.get("modules", [])
+            impact_notes = await generate_impact_notes(modules)
+            case_studies = await get_case_studies_for_proposal(
+                analyst_result=analyst_result,
+                architect_result=architect_result,
+                limit=3,
+            )
+        except Exception as e:
+            events.append({"event": "agent_stream", "agent": "system", "chunk": f"Warning: post-analysis enrichment failed ({e}), continuing..."})
+
+        # ── Save to database with pre-generated LLM outputs ────
+        await _save_to_db(
+            session_id, analyst_result, architect_result, estimator_result,
+            cached_impact_notes=impact_notes,
+            cached_case_studies=case_studies,
+            insight_texts=insight_texts,
+        )
 
         # ── Phase complete ────────────────────────────────────
         events.append({"event": "phase_complete", "phase": "war_room"})
@@ -183,6 +216,8 @@ async def run_analysis(session_id: str):
             "analyst_result": _make_serializable(analyst_result),
             "architect_result": _make_serializable(architect_result),
             "estimator_result": _make_serializable(estimator_result),
+            "impact_notes": impact_notes,
+            "case_studies": case_studies,
         })
 
     except Exception as e:
@@ -198,8 +233,19 @@ async def _save_to_db(
     analyst_result: dict,
     architect_result: dict,
     estimator_result: dict,
+    cached_impact_notes: list | None = None,
+    cached_case_studies: list | None = None,
+    insight_texts: dict[str, str] | None = None,
 ):
-    """Persist analysis results to the database."""
+    """Persist analysis results to the database, including cached LLM outputs.
+
+    Impact notes and case studies are expected to be pre-generated and passed in.
+    This avoids any LLM calls in this function.
+    """
+    impact_notes = cached_impact_notes or []
+    case_studies = cached_case_studies or []
+    texts = insight_texts or {}
+
     async with async_session() as db:
         # Update proposal status
         stmt = select(Proposal).where(Proposal.id == session_id)
@@ -236,10 +282,14 @@ async def _save_to_db(
             "mapping": architect_result.get("prototype_mapping", []),
         }
         state.agent_messages = [
-            {"agent": "analyst", "result": _make_serializable(analyst_result)},
-            {"agent": "architect", "result": _make_serializable(architect_result)},
-            {"agent": "estimator", "result": _make_serializable(estimator_result)},
+            {"agent": "analyst", "result": _make_serializable(analyst_result), "insight_text": texts.get("analyst", "")},
+            {"agent": "architect", "result": _make_serializable(architect_result), "insight_text": texts.get("architect", "")},
+            {"agent": "estimator", "result": _make_serializable(estimator_result), "insight_text": texts.get("estimator", "")},
         ]
+        # Cache LLM outputs (generated once during analysis, reused in generate-living)
+        state.impact_notes = impact_notes
+        state.case_studies = case_studies
+        state.feature_estimates = estimator_result.get("feature_estimates", [])
         await db.commit()
 
 

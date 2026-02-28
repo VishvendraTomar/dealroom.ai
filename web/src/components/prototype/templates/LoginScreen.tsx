@@ -5,14 +5,18 @@ import { Mail, Phone, ChevronRight } from "lucide-react";
 interface LoginScreenProps {
   title?: string;
   primaryColor?: string;
+  items?: unknown[];
+  variant?: "mobile" | "desktop";
 }
 
 export function LoginScreen({
   title = "Welcome back",
   primaryColor = "#3b82f6",
+  variant = "mobile",
 }: LoginScreenProps) {
+  const desktop = variant === "desktop";
   return (
-    <div className="flex h-full flex-col px-6 pt-8">
+    <div className={`flex h-full flex-col ${desktop ? "px-8 pt-10" : "px-6 pt-8"}`}>
       <h1 className="text-xl font-bold text-gray-900">{title}</h1>
       <p className="mt-1 text-sm text-gray-500">
         Sign in to continue to your account

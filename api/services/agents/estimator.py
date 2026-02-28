@@ -2,7 +2,7 @@ import json
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR, MODEL_FAST
-from services.agents._llm import call_llm_streaming
+from services.agents._llm import call_llm_streaming, extract_json
 
 # Progress hints emitted at token thresholds so the UI shows activity
 _PROGRESS_HINTS = [
@@ -51,68 +51,84 @@ async def run_estimator(
 
             # Emit progress hints at character thresholds
             while hint_idx < len(_PROGRESS_HINTS) and char_count >= _PROGRESS_HINTS[hint_idx][0]:
-                yield {"event": "agent_insight", "agent": "estimator", "text": _PROGRESS_HINTS[hint_idx][1]}
+                yield {"event": "agent_progress", "agent": "estimator", "text": _PROGRESS_HINTS[hint_idx][1]}
                 hint_idx += 1
     except Exception as e:
-        yield {"event": "agent_insight", "agent": "estimator", "text": f"Estimation encountered an issue: {e}"}
-        yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete (partial)", "result": {"raw": full_response}}
+        yield {
+            "event": "agent_point",
+            "agent": "estimator",
+            "data": {"text": f"Estimation encountered an issue: {e}", "page_ref": None},
+        }
+        yield {
+            "event": "agent_done",
+            "agent": "estimator",
+            "status": "Estimates complete (partial)",
+            "data": {"confidence": 0.3},
+            "result": {"raw": full_response},
+        }
         return
 
     try:
-        parsed = _extract_json(full_response)
+        parsed = extract_json(full_response)
+        display = parsed.get("display", {})
 
-        # Emit confidence update
+        # Emit display blocks
+        for point in display.get("points", []):
+            yield {
+                "event": "agent_point",
+                "agent": "estimator",
+                "data": point,
+            }
+
+        for risk in display.get("risks", []):
+            yield {
+                "event": "agent_risk",
+                "agent": "estimator",
+                "data": risk,
+            }
+
+        for note in display.get("good_to_know", []):
+            yield {
+                "event": "agent_note",
+                "agent": "estimator",
+                "data": note,
+            }
+        # Backward compat for old cached LLM responses
+        if not display.get("good_to_know") and display.get("missing"):
+            for item in display["missing"]:
+                yield {
+                    "event": "agent_note",
+                    "agent": "estimator",
+                    "data": {
+                        "id": item.get("id", ""),
+                        "note": item.get("question", ""),
+                        "context": item.get("context", ""),
+                    },
+                }
+
+        # Emit confidence update (for overall progress tracking)
         scores = parsed.get("confidence_scores", {})
         if scores:
             yield {"event": "confidence_update", "scores": scores}
 
-        # Emit clean human-readable insights
-        for insight in _build_insights(parsed):
-            yield {"event": "agent_insight", "agent": "estimator", "text": insight}
-
-        yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete", "result": parsed}
+        confidence = display.get("confidence", scores.get("overall", 0.75))
+        yield {
+            "event": "agent_done",
+            "agent": "estimator",
+            "status": "Estimates complete",
+            "data": {"confidence": confidence},
+            "result": parsed,
+        }
     except Exception:
         yield {
-            "event": "agent_insight",
+            "event": "agent_point",
             "agent": "estimator",
-            "text": "Completed cost estimation (unstructured output)",
+            "data": {"text": "Completed cost estimation (unstructured output)", "page_ref": None},
         }
-        yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete (raw)", "result": {"raw": full_response}}
-
-
-def _build_insights(parsed: dict) -> list[str]:
-    """Extract human-readable insights from parsed estimator output."""
-    insights = []
-
-    estimates = parsed.get("feature_estimates", [])
-    if estimates:
-        total_hours = sum(m.get("subtotal_hours", 0) for m in estimates)
-        insights.append(f"Estimated {total_hours:,} total development hours across {len(estimates)} modules")
-
-    strategies = parsed.get("strategies", {})
-    for key in ["conservative", "balanced", "aggressive"]:
-        s = strategies.get(key, {})
-        if s:
-            cost = s.get("total_cost", 0)
-            weeks = s.get("timeline_weeks", "?")
-            team = s.get("team_size", "?")
-            cost_str = f"${cost:,.0f}" if isinstance(cost, (int, float)) else str(cost)
-            label = {"conservative": "Conservative", "balanced": "Balanced", "aggressive": "Aggressive"}[key]
-            insights.append(f"{label}: {cost_str} · {weeks} weeks · {team}-person team")
-
-    scores = parsed.get("confidence_scores", {})
-    overall = scores.get("overall", 0)
-    if overall:
-        pct = round(overall * 100)
-        insights.append(f"Overall confidence: {pct}%")
-
-    return insights
-
-
-def _extract_json(text: str) -> dict:
-    text = text.strip()
-    if text.startswith("```"):
-        lines = text.split("\n")
-        lines = [l for l in lines if not l.strip().startswith("```")]
-        text = "\n".join(lines)
-    return json.loads(text)
+        yield {
+            "event": "agent_done",
+            "agent": "estimator",
+            "status": "Estimates complete (raw)",
+            "data": {"confidence": 0.5},
+            "result": {"raw": full_response},
+        }

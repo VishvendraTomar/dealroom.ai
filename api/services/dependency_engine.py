@@ -70,7 +70,7 @@ def build_feature_tree(
 def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
     """Sum enabled feature costs and apply overheads.
 
-    Returns: {total_cost, timeline_weeks, team_size, dev_hours, cost_breakdown}
+    Returns: {total_cost, timeline_weeks, team_size, dev_hours, cost_breakdown, team_composition}
     """
     total_fe_hours = 0
     total_be_hours = 0
@@ -92,6 +92,18 @@ def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
     buffer = pre_buffer * 0.10
     total_cost = round(pre_buffer + buffer)
 
+    # Get team composition from strategy, or use defaults based on team size
+    team_composition = base_strategy.get("team_composition")
+    if not team_composition:
+        team_size = base_strategy.get("team_size", 6)
+        # Default distribution: ~30% FE, ~40% BE, ~20% QA, ~10% PM
+        team_composition = {
+            "frontend": round(team_size * 0.3, 1),
+            "backend": round(team_size * 0.4, 1),
+            "qa": round(team_size * 0.2, 1),
+            "pm": round(team_size * 0.1, 1),
+        }
+
     return {
         "total_cost": total_cost,
         "timeline_weeks": base_strategy.get("timeline_weeks", 16),
@@ -104,33 +116,92 @@ def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
             "pm": round(pm_cost),
             "buffer": round(buffer),
         },
+        "team_composition": team_composition,
     }
 
 
 # Feature name keywords → screen template mapping
 _FEATURE_SCREEN_MAP = {
+    # Auth
     "login": "login_screen",
-    "sign up": "login_screen",
-    "registration": "login_screen",
+    "sign in": "login_screen",
+    "sign up": "signup_form",
+    "signup": "signup_form",
+    "registration": "signup_form",
+    "register": "signup_form",
     "auth": "login_screen",
+    "onboarding": "onboarding_steps",
+    # Home / Dashboard
     "home": "home_dashboard",
-    "dashboard": "home_dashboard",
+    "dashboard": "admin_dashboard",
+    "admin": "admin_dashboard",
+    "overview": "home_dashboard",
+    # Discovery
     "search": "search_filter_list",
     "filter": "search_filter_list",
     "discover": "search_filter_list",
+    "browse": "search_filter_list",
+    "map": "map_view",
+    "location": "map_view",
+    "nearby": "map_view",
+    "gps": "map_view",
+    # Detail / Profile
+    "profile": "detail_profile",
+    "detail": "detail_profile",
+    "provider": "detail_profile",
+    "listing": "detail_profile",
+    "product": "product_detail",
+    "item detail": "product_detail",
+    "catalog": "product_detail",
+    # Transactions
     "booking": "booking_flow",
     "appointment": "booking_flow",
     "schedule": "booking_flow",
     "calendar": "booking_flow",
+    "reservation": "booking_flow",
     "payment": "payment_screen",
-    "checkout": "payment_screen",
     "billing": "payment_screen",
     "stripe": "payment_screen",
-    "map": "search_filter_list",
-    "profile": "home_dashboard",
-    "chat": "home_dashboard",
-    "message": "home_dashboard",
-    "notification": "home_dashboard",
+    "cart": "cart_checkout",
+    "checkout": "cart_checkout",
+    "order": "cart_checkout",
+    "shopping": "cart_checkout",
+    # Communication
+    "chat": "chat_thread",
+    "message": "chat_thread",
+    "inbox": "chat_thread",
+    "conversation": "chat_thread",
+    "notification": "notification_center",
+    "alert": "notification_center",
+    "video call": "video_call",
+    "telehealth": "video_call",
+    "telemedicine": "video_call",
+    "video conference": "video_call",
+    # Forms / Data
+    "form": "form_wizard",
+    "intake": "form_wizard",
+    "questionnaire": "form_wizard",
+    "survey": "form_wizard",
+    "kyc": "form_wizard",
+    "application": "form_wizard",
+    "timeline": "timeline_feed",
+    "history": "timeline_feed",
+    "activity log": "timeline_feed",
+    "audit": "timeline_feed",
+    "analytics": "analytics_chart",
+    "report": "analytics_chart",
+    "statistics": "analytics_chart",
+    "metrics": "analytics_chart",
+    # Media / Settings
+    "gallery": "media_gallery",
+    "media": "media_gallery",
+    "photo": "media_gallery",
+    "upload": "media_gallery",
+    "setting": "settings_screen",
+    "preference": "settings_screen",
+    "configuration": "settings_screen",
+    "edit profile": "profile_edit",
+    "account": "profile_edit",
 }
 
 

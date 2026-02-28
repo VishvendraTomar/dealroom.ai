@@ -32,12 +32,20 @@ export interface CostBreakdown {
   buffer: number;
 }
 
+export interface TeamComposition {
+  frontend: number;
+  backend: number;
+  qa: number;
+  pm: number;
+}
+
 export interface Totals {
   total_cost: number;
   timeline_weeks: number;
   team_size: number;
   dev_hours: number;
   cost_breakdown: CostBreakdown;
+  team_composition?: TeamComposition;
 }
 
 export interface Strategy {
@@ -63,6 +71,17 @@ export interface PrototypeScreen {
   props?: Record<string, unknown>;
 }
 
+export interface CaseStudy {
+  id: string;
+  title: string;
+  domain: string;
+  relevance_summary?: string;
+  key_features?: string[];
+  tech_stack?: string[];
+  budget_range?: string;
+  timeline_weeks?: number;
+}
+
 export interface ProposalData {
   client_name: string;
   slug: string;
@@ -75,6 +94,7 @@ export interface ProposalData {
   prototype_screens: PrototypeScreen[];
   confidence_scores: Record<string, number>;
   discussions: DiscussionMessage[];
+  case_studies?: CaseStudy[];
 }
 
 // ─── Hook ───────────────────────────────────────────────

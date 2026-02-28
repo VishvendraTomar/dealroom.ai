@@ -6,6 +6,7 @@ interface HomeDashboardProps {
   title?: string;
   primaryColor?: string;
   items?: { name: string; time: string; provider: string }[];
+  variant?: "mobile" | "desktop";
 }
 
 const DEFAULT_ITEMS = [
@@ -18,15 +19,17 @@ export function HomeDashboard({
   title = "WellnessHub",
   primaryColor = "#3b82f6",
   items = DEFAULT_ITEMS,
+  variant = "mobile",
 }: HomeDashboardProps) {
+  const desktop = variant === "desktop";
   return (
-    <div className="flex h-full flex-col px-5 pt-4 pb-2 overflow-y-auto">
+    <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-3" : "px-5 pt-4 pb-2"}`}>
       {/* Greeting */}
       <p className="text-lg font-bold text-gray-900">Hi Sarah 👋</p>
       <p className="text-xs text-gray-500">Ready for a great day?</p>
 
       {/* Stat cards */}
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className={`mt-4 grid gap-2 ${desktop ? "grid-cols-4" : "grid-cols-3"}`}>
         {[
           { label: "Bookings", value: "12", icon: Calendar, color: primaryColor },
           { label: "Hours", value: "24", icon: Clock, color: "#f59e0b" },
