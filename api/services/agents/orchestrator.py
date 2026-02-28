@@ -43,13 +43,19 @@ def _rfp_hash(rfp_text: str) -> str:
 
 def _load_cache(rfp_text: str) -> dict | None:
     """Load cached analysis results for this RFP, if available."""
-    if not rfp_text or len(rfp_text.strip()) < 50:
-        return None  # Never serve cache for empty/trivial input
+    if not rfp_text or len(rfp_text.strip()) < 200:
+        return None  # Never load cache for trivially short/empty RFP text
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{_rfp_hash(rfp_text)}.json"
     if cache_file.exists():
         try:
-            return json.loads(cache_file.read_text())
+            cached = json.loads(cache_file.read_text())
+            # Validate cached data has real modules (not just the prompt example)
+            modules = cached.get("architect_result", {}).get("modules", [])
+            if len(modules) < 2:
+                cache_file.unlink(missing_ok=True)
+                return None
+            return cached
         except Exception:
             return None
     return None
@@ -57,8 +63,12 @@ def _load_cache(rfp_text: str) -> dict | None:
 
 def _save_cache(rfp_text: str, data: dict):
     """Save analysis results to cache."""
-    if not rfp_text or len(rfp_text.strip()) < 50:
-        return  # Never cache results for empty/trivial input
+    if not rfp_text or len(rfp_text.strip()) < 200:
+        return  # Don't cache results from trivially short/empty RFP text
+    # Don't cache if architect produced fewer than 2 modules (likely bad output)
+    modules = data.get("architect_result", {}).get("modules", [])
+    if len(modules) < 2:
+        return
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{_rfp_hash(rfp_text)}.json"
     try:
