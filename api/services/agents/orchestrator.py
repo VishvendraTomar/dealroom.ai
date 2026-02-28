@@ -13,6 +13,7 @@ from services.agents.analyst import run_analyst, respond_to_challenge as analyst
 from services.agents.architect import run_architect, challenge_analyst, respond_to_challenge as architect_respond
 from services.agents.estimator import run_estimator, challenge_architect
 from services.agents.devils_advocate import run_devils_advocate
+from services.estimation_validator import enrich_module_features
 from services.win_probability import calculate_win_probability
 
 CACHE_DIR = API_DIR / "data" / "demo_cache"
@@ -42,7 +43,7 @@ def _rfp_hash(rfp_text: str) -> str:
 
 def _load_cache(rfp_text: str) -> dict | None:
     """Load cached analysis results for this RFP, if available."""
-    if len(rfp_text.strip()) < 200:
+    if not rfp_text or len(rfp_text.strip()) < 200:
         return None  # Never load cache for trivially short/empty RFP text
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{_rfp_hash(rfp_text)}.json"
@@ -62,7 +63,7 @@ def _load_cache(rfp_text: str) -> dict | None:
 
 def _save_cache(rfp_text: str, data: dict):
     """Save analysis results to cache."""
-    if len(rfp_text.strip()) < 200:
+    if not rfp_text or len(rfp_text.strip()) < 200:
         return  # Don't cache results from trivially short/empty RFP text
     # Don't cache if architect produced fewer than 2 modules (likely bad output)
     modules = data.get("architect_result", {}).get("modules", [])
@@ -170,7 +171,8 @@ async def run_analysis(session_id: str):
     debate_history: list[dict] = []
 
     try:
-        # Load RFP text from DB
+        # Load RFP text from DB (parsing is now synchronous — text should always be present)
+        rfp_text = ""
         async with async_session() as db:
             stmt = select(Proposal).where(Proposal.id == session_id)
             row = await db.execute(stmt)
@@ -178,7 +180,16 @@ async def run_analysis(session_id: str):
             if not proposal:
                 events.append({"event": "error", "message": "Session not found"})
                 return
-            rfp_text = proposal.rfp_text
+
+            rfp_text = proposal.rfp_text or ""
+
+            if not rfp_text or len(rfp_text.strip()) < 20:
+                events.append({
+                    "event": "error",
+                    "message": "RFP text is empty. Please re-upload the document.",
+                })
+                return
+
             proposal.status = "analyzing"
             await db.commit()
 
@@ -277,6 +288,32 @@ async def run_analysis(session_id: str):
                 "overall": 0.50,
             },
         })
+
+        # ── Feature Enrichment (between Architect and Estimator) ──
+        try:
+            enriched_modules = []
+            for module in architect_result.get("modules", []):
+                enriched = enrich_module_features(
+                    module.get("name", ""),
+                    module.get("features", []),
+                )
+                enriched_modules.append(enriched)
+            architect_result["_enriched_modules"] = enriched_modules
+            total_enriched = sum(len(m.get("features", [])) for m in enriched_modules)
+            total_original = sum(len(m.get("features", [])) for m in architect_result.get("modules", []))
+            if total_enriched > total_original:
+                events.append({
+                    "event": "agent_insight",
+                    "agent": "system",
+                    "text": f"Feature enrichment: {total_original} → {total_enriched} features "
+                            f"({total_enriched - total_original} standard features auto-added from knowledge base)",
+                })
+        except Exception as e:
+            events.append({
+                "event": "agent_insight",
+                "agent": "system",
+                "text": f"Feature enrichment skipped: {e}",
+            })
 
         interventions = _interventions.get(session_id, [])
 

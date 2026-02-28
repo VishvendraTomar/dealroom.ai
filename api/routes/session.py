@@ -37,6 +37,14 @@ async def start_analysis(
     if is_running(session_id):
         return {"status": "already_running"}
 
+    # Verify we have RFP text (parsing is now synchronous, but handle edge cases)
+    rfp_text = proposal.rfp_text or ""
+    if len(rfp_text.strip()) < 20:
+        raise HTTPException(
+            status_code=400,
+            detail="RFP text is empty. The document may not have parsed correctly. Please re-upload.",
+        )
+
     # Fire off the analysis pipeline
     asyncio.create_task(run_analysis(session_id))
 

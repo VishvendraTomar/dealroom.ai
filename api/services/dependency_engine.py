@@ -28,20 +28,29 @@ def build_feature_tree(
     """
     features_included = set(strategy.get("features_included", []))
 
-    # Build lookup: feature_id -> estimate row
+    # Build lookup: feature NAME (lowered) -> estimate data
     estimate_lookup: dict[str, dict] = {}
+
+    # Source 1 (primary): strategy's own validated features list (new format)
+    # This comes from estimation_validator.process_estimator_output()
+    for feat in strategy.get("features", []):
+        name = feat.get("name", "").strip().lower()
+        if name:
+            estimate_lookup[name] = feat
+
+    # Source 2 (fallback): old-format feature_estimates grouped by module
     for mod_est in feature_estimates:
         for feat in mod_est.get("features", []):
-            fid = feat.get("feature_id", "")
-            if fid:
-                estimate_lookup[fid] = feat
+            name = feat.get("name", feat.get("feature_name", "")).strip().lower()
+            if name and name not in estimate_lookup:
+                estimate_lookup[name] = feat
 
-    # Build lookup: feature_id -> impact notes
+    # Build lookup: feature NAME (lowered) -> impact notes
     impact_lookup: dict[str, dict] = {}
     for note in impact_notes:
-        fid = note.get("feature_id", "")
-        if fid:
-            impact_lookup[fid] = note
+        name = note.get("name", note.get("feature_name", note.get("feature_id", ""))).strip().lower()
+        if name:
+            impact_lookup[name] = note
 
     tree: list[dict] = []
 
@@ -51,19 +60,27 @@ def build_feature_tree(
         features_out: list[dict] = []
 
         for feat in mod.get("features", []):
-            fid = feat.get("feature_id", feat.get("id", ""))
-            est = estimate_lookup.get(fid, {})
-            impact = impact_lookup.get(fid, {})
+            feat_name = feat.get("name", "")
+            # Generate stable, unique feature_id from module + feature name
+            fid = f"{mod_name}-{feat_name}".lower().replace(" ", "-").replace("/", "-")
+
+            # Look up estimate by name (case-insensitive)
+            name_key = feat_name.strip().lower()
+            est = estimate_lookup.get(name_key, {})
+            impact = impact_lookup.get(name_key, {})
             priority = est.get("priority", feat.get("priority", "could"))
-            is_must = priority == "must"
+            is_must = priority in ("must", "must_have")
+
+            # Check enabled: feature NAME in features_included set
+            enabled = feat_name in features_included if features_included else is_must
 
             features_out.append({
                 "feature_id": fid,
-                "name": feat.get("name", ""),
+                "name": feat_name,
                 "priority": priority,
                 "hours_frontend": est.get("hours_frontend", 0),
                 "hours_backend": est.get("hours_backend", 0),
-                "enabled": fid in features_included if features_included else is_must,
+                "enabled": enabled,
                 "locked": is_must,
                 "impact_if_removed": impact.get("impact_if_removed", ""),
                 "impact_if_added": impact.get("impact_if_added", ""),

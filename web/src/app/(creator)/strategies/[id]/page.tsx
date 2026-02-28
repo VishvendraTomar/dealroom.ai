@@ -121,7 +121,8 @@ function scorePercent(val: number) {
   return Math.round(val * 100);
 }
 
-function formatCost(cost: number) {
+function formatCost(cost: number | undefined | null) {
+  if (cost == null || isNaN(cost)) return '$0';
   if (cost >= 1000) return `$${(cost / 1000).toFixed(0)}K`;
   return `$${cost.toLocaleString()}`;
 }
@@ -354,7 +355,7 @@ export default function StrategiesPage() {
                       <StatItem
                         icon={Clock}
                         label="Timeline"
-                        value={`${s.timeline_weeks} wks`}
+                        value={`${s.timeline_weeks ?? '?'} wks`}
                       />
                       <StatItem
                         icon={Layers}

@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import uuid
 
@@ -13,10 +14,11 @@ from config import UPLOADS_DIR
 from models.database import Proposal, get_db, async_session
 from services.parser import parse_document
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 # In-memory store for parse progress per session.
-# Each value is a list of dicts that the SSE generator reads from.
 _parse_progress: dict[str, list[dict]] = {}
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".xls"}
@@ -28,20 +30,39 @@ async def upload_rfp(
     force_new: str = Form(""),
     db: AsyncSession = Depends(get_db),
 ):
-    """Upload an RFP document, save to disk, create proposal, start parsing."""
+    """Upload an RFP document, save to disk, parse SYNCHRONOUSLY, create proposal."""
     filename = file.filename or "unknown"
     ext = os.path.splitext(filename)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
 
-    # Ensure uploads directory exists
     UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Read content and compute hash (first 4000 bytes for speed)
     content = await file.read()
     content_hash = hashlib.sha256(content[:4000]).hexdigest()[:16]
 
-    # ── Dedup check: filename (case-insensitive) OR content hash ──
+    # Save file
+    unique_name = f"{uuid.uuid4().hex}{ext}"
+    dest = UPLOADS_DIR / unique_name
+    dest.write_bytes(content)
+
+    # ── Parse document SYNCHRONOUSLY (< 1s for most PDFs) ──
+    try:
+        result = await parse_document(str(dest))
+        rfp_text = result["raw_text"]
+        rfp_pages = result["pages"]
+        parse_status_val = "parsed"
+    except Exception as e:
+        logger.error("Document parsing failed: %s", e)
+        raise HTTPException(status_code=400, detail=f"Failed to parse document: {e}")
+
+    if not rfp_text or len(rfp_text.strip()) < 20:
+        raise HTTPException(
+            status_code=400,
+            detail="Document appears empty or could not be read. Please try a different file.",
+        )
+
+    # ── Dedup check ──
     existing = None
     if force_new != "true":
         filename_lower = filename.strip().lower()
@@ -55,32 +76,36 @@ async def upload_rfp(
         existing = row.scalars().first()
 
     if existing:
-        if existing.status in ("draft", "parsing", "analyzing", "analyzed"):
-            # Stale/in-progress — reuse this proposal, restart parsing
-            existing.status = "parsing"
+        if existing.status in ("draft", "parsing", "analyzing", "analyzed", "ready"):
+            # Reuse this proposal with fresh parse results
+            existing.status = parse_status_val
             existing.rfp_filename = filename
             existing.content_hash = content_hash
-            existing.rfp_text = ""
-            existing.rfp_pages = []
+            existing.rfp_text = rfp_text
+            existing.rfp_pages = rfp_pages
             existing.living_proposal_data = None
             existing.selected_strategy = None
             await db.commit()
 
-            session_id = existing.id
-            unique_name = f"{uuid.uuid4().hex}{ext}"
-            dest = UPLOADS_DIR / unique_name
-            dest.write_bytes(content)
-
-            _parse_progress[session_id] = []
-            asyncio.create_task(_run_parsing(session_id, str(dest), filename))
+            # Populate progress events for SSE (instant replay)
+            _parse_progress[existing.id] = [
+                {"event": "parse_start", "filename": filename, "status": "Parsing..."},
+                {
+                    "event": "parse_complete",
+                    "total_pages": len(rfp_pages),
+                    "total_chars": len(rfp_text),
+                    "status": "Parsing complete",
+                },
+            ]
 
             return {
-                "session_id": session_id,
+                "session_id": existing.id,
                 "filename": filename,
-                "status": "reused",
+                "status": "parsed",
+                "pages": len(rfp_pages),
+                "chars": len(rfp_text),
             }
         else:
-            # Ready/shared — return duplicate info so frontend can ask user
             return {
                 "status": "duplicate",
                 "existing_id": existing.id,
@@ -90,85 +115,38 @@ async def upload_rfp(
                 "filename": filename,
             }
 
-    # Save file with unique name
-    unique_name = f"{uuid.uuid4().hex}{ext}"
-    dest = UPLOADS_DIR / unique_name
-    dest.write_bytes(content)
-
-    # Create proposal record
-    proposal = Proposal(rfp_filename=filename, content_hash=content_hash, status="parsing")
+    # ── Create new proposal with parse results already populated ──
+    proposal = Proposal(
+        rfp_filename=filename,
+        content_hash=content_hash,
+        rfp_text=rfp_text,
+        rfp_pages=rfp_pages,
+        status=parse_status_val,
+    )
     db.add(proposal)
     await db.commit()
     await db.refresh(proposal)
 
     session_id = proposal.id
 
-    # Initialise progress stream
-    _parse_progress[session_id] = []
-
-    # Fire off background parsing
-    asyncio.create_task(_run_parsing(session_id, str(dest), filename))
+    # Populate progress events for SSE (instant replay)
+    _parse_progress[session_id] = [
+        {"event": "parse_start", "filename": filename, "status": "Parsing..."},
+        {
+            "event": "parse_complete",
+            "total_pages": len(rfp_pages),
+            "total_chars": len(rfp_text),
+            "status": "Parsing complete",
+        },
+    ]
 
     return {
         "session_id": session_id,
         "filename": filename,
-        "status": "parsing",
+        "status": "parsed",
+        "pages": len(rfp_pages),
+        "chars": len(rfp_text),
     }
-
-
-async def _run_parsing(session_id: str, file_path: str, filename: str):
-    """Background task: parse document page-by-page, push events."""
-    progress = _parse_progress[session_id]
-
-    try:
-        # Starting event
-        progress.append({
-            "event": "parse_start",
-            "filename": filename,
-            "status": "Starting document parser...",
-        })
-
-        result = await parse_document(file_path)
-        pages = result["pages"]
-        total_pages = len(pages)
-
-        # Page-by-page progress
-        for i, page in enumerate(pages, 1):
-            progress.append({
-                "event": "page_parsed",
-                "page_num": page["page_num"],
-                "pages_parsed": i,
-                "total_pages": total_pages,
-                "preview": page["text"][:200],
-                "status": f"Parsed page {i} of {total_pages}",
-            })
-            # Small delay so the frontend can show incremental progress
-            await asyncio.sleep(0.15)
-
-        # Persist to database
-        async with async_session() as db:
-            stmt = select(Proposal).where(Proposal.id == session_id)
-            row = await db.execute(stmt)
-            proposal = row.scalar_one()
-            proposal.rfp_text = result["raw_text"]
-            proposal.rfp_pages = pages
-            proposal.status = "parsed"
-            await db.commit()
-
-        # Done event
-        progress.append({
-            "event": "parse_complete",
-            "total_pages": total_pages,
-            "total_chars": len(result["raw_text"]),
-            "status": "Parsing complete",
-        })
-
-    except Exception as e:
-        progress.append({
-            "event": "parse_error",
-            "error": str(e),
-            "status": "Parsing failed",
-        })
 
 
 @router.get("/api/session/{session_id}/parse-status")
@@ -177,7 +155,6 @@ async def parse_status(session_id: str):
 
     async def event_generator():
         sent = 0
-        # Wait up to 30 s for events to appear (in case parsing hasn't started yet)
         max_empty_ticks = 300
         empty_ticks = 0
 
@@ -188,16 +165,14 @@ async def parse_status(session_id: str):
                 evt = events[sent]
                 yield {"data": json.dumps(evt)}
                 sent += 1
-                empty_ticks = 0  # reset timeout counter
+                empty_ticks = 0
 
-                # Terminal events — stop streaming
                 if evt.get("event") in ("parse_complete", "parse_error"):
                     _parse_progress.pop(session_id, None)
                     return
 
             empty_ticks += 1
             if empty_ticks >= max_empty_ticks:
-                # Timed out waiting for parsing to produce events
                 yield {"data": json.dumps({"event": "parse_error", "error": "Timeout waiting for parser", "status": "Parsing timed out"})}
                 _parse_progress.pop(session_id, None)
                 return
