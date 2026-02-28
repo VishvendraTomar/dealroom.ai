@@ -122,9 +122,9 @@ const AGENT_META: Record<
   devils_advocate: {
     label: "Devil's Advocate",
     icon: Skull,
-    color: "text-red-400",
-    textColor: "text-red-300",
-    bg: "bg-red-500/10",
+    color: "text-red-600 dark:text-red-400",
+    textColor: "text-red-500 dark:text-red-300",
+    bg: "bg-red-100 dark:bg-red-500/10",
     border: "border-t-red-500",
     glow: "shadow-[0_0_20px_rgba(239,68,68,0.3)]",
     msgBorder: "border-l-red-500",
@@ -398,18 +398,18 @@ export default function WarRoomPage() {
           key={msg.id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="rounded-md border border-orange-500/40 bg-orange-500/10 p-3"
+          className="rounded-md border border-orange-500/40 bg-orange-50 dark:bg-orange-500/10 p-3"
         >
           <div className="flex items-center gap-2 mb-1.5">
-            <Swords className="size-3.5 text-orange-400" />
-            <Badge className="bg-orange-500/20 text-orange-400 border-orange-500/30 text-[10px] px-1.5 py-0">
+            <Swords className="size-3.5 text-orange-500 dark:text-orange-400" />
+            <Badge className="bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30 text-[10px] px-1.5 py-0">
               CHALLENGE
             </Badge>
-            <span className="text-[10px] text-slate-400">
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">
               {fromMeta.label} &rarr; {toMeta.label}
             </span>
           </div>
-          <p className="text-xs text-orange-200 leading-relaxed pl-5.5">{msg.text}</p>
+          <p className="text-xs text-orange-700 dark:text-orange-200 leading-relaxed pl-5.5">{msg.text}</p>
         </motion.div>
       );
     }
@@ -418,9 +418,9 @@ export default function WarRoomPage() {
     if (msg.type === "rebuttal") {
       const isConcede = msg.action === "concede";
       const borderColor = isConcede ? "border-emerald-500/40" : "border-blue-500/40";
-      const bgColor = isConcede ? "bg-emerald-500/10" : "bg-blue-500/10";
-      const textColor = isConcede ? "text-emerald-200" : "text-blue-200";
-      const badgeColor = isConcede ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" : "bg-blue-500/20 text-blue-400 border-blue-500/30";
+      const bgColor = isConcede ? "bg-emerald-50 dark:bg-emerald-500/10" : "bg-blue-50 dark:bg-blue-500/10";
+      const textColor = isConcede ? "text-emerald-700 dark:text-emerald-200" : "text-blue-700 dark:text-blue-200";
+      const badgeColor = isConcede ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30" : "bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/30";
       const fromMeta = AGENT_META[(msg.from as AgentName) || msg.agent];
       return (
         <motion.div
@@ -430,11 +430,11 @@ export default function WarRoomPage() {
           className={`rounded-md border ${borderColor} ${bgColor} p-3`}
         >
           <div className="flex items-center gap-2 mb-1.5">
-            <Shield className={`size-3.5 ${isConcede ? "text-emerald-400" : "text-blue-400"}`} />
+            <Shield className={`size-3.5 ${isConcede ? "text-emerald-500 dark:text-emerald-400" : "text-blue-500 dark:text-blue-400"}`} />
             <Badge className={`${badgeColor} text-[10px] px-1.5 py-0`}>
               {isConcede ? "CONCEDE" : "REBUTTAL"}
             </Badge>
-            <span className="text-[10px] text-slate-400">{fromMeta.label}</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">{fromMeta.label}</span>
           </div>
           <p className={`text-xs ${textColor} leading-relaxed pl-5.5`}>{msg.text}</p>
         </motion.div>
@@ -448,15 +448,15 @@ export default function WarRoomPage() {
           key={msg.id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3"
+          className="rounded-md border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/5 p-3"
         >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="size-3.5 text-emerald-400" />
-            <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0">
+            <CheckCircle2 className="size-3.5 text-emerald-500 dark:text-emerald-400" />
+            <Badge className="bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0">
               RESOLVED
             </Badge>
           </div>
-          <p className="text-xs text-emerald-300 leading-relaxed mt-1.5 pl-5.5">{msg.text}</p>
+          <p className="text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed mt-1.5 pl-5.5">{msg.text}</p>
         </motion.div>
       );
     }
@@ -468,25 +468,25 @@ export default function WarRoomPage() {
           key={msg.id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="rounded-md border border-red-500/40 bg-red-500/10 p-3"
+          className="rounded-md border border-red-500/40 bg-red-50 dark:bg-red-500/10 p-3"
         >
           <div className="flex items-center gap-2 mb-1.5">
-            <MessageSquareWarning className="size-3.5 text-red-400" />
-            <Badge className="bg-red-500/20 text-red-400 border-red-500/30 text-[10px] px-1.5 py-0">
+            <MessageSquareWarning className="size-3.5 text-red-500 dark:text-red-400" />
+            <Badge className="bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30 text-[10px] px-1.5 py-0">
               OBJECTION
             </Badge>
             {msg.area && (
-              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-red-500/30 text-red-300 uppercase">
+              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-red-500/30 text-red-500 dark:text-red-300 uppercase">
                 {msg.area}
               </Badge>
             )}
             {msg.score !== undefined && (
-              <span className="text-[10px] text-red-400 ml-auto">
+              <span className="text-[10px] text-red-500 dark:text-red-400 ml-auto">
                 Vulnerability: {msg.score}/10
               </span>
             )}
           </div>
-          <p className="text-xs text-red-200 leading-relaxed pl-5.5 italic">&ldquo;{msg.text}&rdquo;</p>
+          <p className="text-xs text-red-700 dark:text-red-200 leading-relaxed pl-5.5 italic">&ldquo;{msg.text}&rdquo;</p>
         </motion.div>
       );
     }
@@ -498,17 +498,17 @@ export default function WarRoomPage() {
           key={msg.id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 ml-4"
+          className="rounded-md border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/5 p-3 ml-4"
         >
           <div className="flex items-center gap-2 mb-1.5">
-            <ShieldCheck className="size-3.5 text-emerald-400" />
-            <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0">
+            <ShieldCheck className="size-3.5 text-emerald-500 dark:text-emerald-400" />
+            <Badge className="bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] px-1.5 py-0">
               COUNTER-ARGUMENT
             </Badge>
           </div>
-          <p className="text-xs text-emerald-200 leading-relaxed pl-5.5">{msg.text}</p>
+          <p className="text-xs text-emerald-700 dark:text-emerald-200 leading-relaxed pl-5.5">{msg.text}</p>
           {msg.recommendation && (
-            <p className="text-[10px] text-slate-400 mt-1.5 pl-5.5">
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5 pl-5.5">
               Prepare: {msg.recommendation}
             </p>
           )}
@@ -523,15 +523,15 @@ export default function WarRoomPage() {
           key={msg.id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className="rounded-md border border-red-500/40 bg-red-500/10 p-3"
+          className="rounded-md border border-red-500/40 bg-red-50 dark:bg-red-500/10 p-3"
         >
           <div className="flex items-start gap-2">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-400" />
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-red-500 dark:text-red-400" />
             <div className="min-w-0 flex-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-red-400">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-red-500 dark:text-red-400">
                 Risk {msg.severity === "high" ? "— High" : msg.severity === "medium" ? "— Medium" : ""}
               </span>
-              <p className="text-xs text-red-200 leading-relaxed mt-0.5">{msg.text}</p>
+              <p className="text-xs text-red-700 dark:text-red-200 leading-relaxed mt-0.5">{msg.text}</p>
             </div>
           </div>
         </motion.div>
@@ -545,11 +545,11 @@ export default function WarRoomPage() {
           key={msg.id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className={`rounded-md border-l-2 ${meta.msgBorder} bg-emerald-500/5 border border-emerald-500/20 p-3`}
+          className={`rounded-md border-l-2 ${meta.msgBorder} bg-emerald-50 dark:bg-emerald-500/5 border border-emerald-500/20 p-3`}
         >
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="size-3.5 text-emerald-400" />
-            <span className="text-xs font-medium text-emerald-400">
+            <CheckCircle2 className="size-3.5 text-emerald-500 dark:text-emerald-400" />
+            <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
               {meta.label} — {msg.text}
             </span>
           </div>
@@ -564,7 +564,7 @@ export default function WarRoomPage() {
           key={msg.id}
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
-          className={`rounded-md border-l-2 ${meta.msgBorder} bg-[#1e293b] p-3`}
+          className={`rounded-md border-l-2 ${meta.msgBorder} bg-slate-100 dark:bg-[#1e293b] p-3`}
         >
           <div className="flex items-center gap-2">
             <Icon className={`size-3.5 shrink-0 ${meta.color}`} />
@@ -573,8 +573,8 @@ export default function WarRoomPage() {
             </span>
           </div>
           <div className="mt-1.5 flex items-center gap-2">
-            <Loader2 className="size-3 animate-spin text-slate-400" />
-            <p className="text-xs text-slate-400 italic">{msg.text}</p>
+            <Loader2 className="size-3 animate-spin text-slate-500 dark:text-slate-400" />
+            <p className="text-xs text-slate-500 dark:text-slate-400 italic">{msg.text}</p>
           </div>
         </motion.div>
       );
@@ -586,7 +586,7 @@ export default function WarRoomPage() {
         key={msg.id}
         initial={{ opacity: 0, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`rounded-md border-l-2 ${meta.msgBorder} bg-[#1e293b] p-3`}
+        className={`rounded-md border-l-2 ${meta.msgBorder} bg-slate-100 dark:bg-[#1e293b] p-3`}
       >
         <div className="flex items-center gap-2 mb-1.5">
           <Icon className={`size-3.5 shrink-0 ${meta.color}`} />
@@ -594,7 +594,7 @@ export default function WarRoomPage() {
             {meta.label}
           </span>
         </div>
-        <p className="whitespace-pre-wrap text-xs text-slate-300 leading-relaxed pl-5.5">
+        <p className="whitespace-pre-wrap text-xs text-slate-700 dark:text-slate-300 leading-relaxed pl-5.5">
           {msg.text}
         </p>
       </motion.div>
@@ -613,18 +613,10 @@ export default function WarRoomPage() {
         }}
       />
 
-      <div className="relative z-10 mx-auto flex h-screen max-w-7xl flex-col gap-4 p-4">
+      <div className="relative z-10 mx-auto flex h-[calc(100vh-3.5rem)] max-w-7xl flex-col gap-4 p-4">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => router.push("/dashboard")}
-              className="flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
-            >
-              <ArrowLeft className="size-3.5" />
-              Dashboard
-            </button>
-            <span className="text-slate-300 dark:text-slate-600">|</span>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">War Room</h1>
             {isReplay && (
               <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30 text-[10px]">
@@ -769,7 +761,7 @@ export default function WarRoomPage() {
           </div>
 
           {/* ── Right sidebar ──────────────────────────── */}
-          <div className="flex w-72 shrink-0 flex-col gap-4">
+          <div className="flex w-72 shrink-0 flex-col gap-4 min-h-0 overflow-y-auto">
             {/* Win Probability */}
             <AnimatePresence>
               {winProbability && (
@@ -842,14 +834,14 @@ export default function WarRoomPage() {
 
             {/* Evolution Trail */}
             {evolutionTrail.length > 0 && (
-              <Card className="bg-[#1e293b] border-slate-700">
+              <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700">
                 <CardContent className="py-3 px-4">
                   <button
                     onClick={() => setShowEvolution(!showEvolution)}
                     className="flex items-center gap-2 w-full text-left"
                   >
-                    <GitBranch className="size-4 text-cyan-400" />
-                    <span className="text-sm font-semibold text-slate-200 flex-1">Evolution Trail</span>
+                    <GitBranch className="size-4 text-cyan-500 dark:text-cyan-400" />
+                    <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 flex-1">Evolution Trail</span>
                     {showEvolution ? <ChevronDown className="size-4 text-slate-400" /> : <ChevronRight className="size-4 text-slate-400" />}
                   </button>
                   <AnimatePresence>
@@ -860,20 +852,20 @@ export default function WarRoomPage() {
                         exit={{ height: 0, opacity: 0 }}
                         className="overflow-hidden"
                       >
-                        <div className="mt-3 flex flex-col gap-0 relative max-h-64 overflow-y-auto pr-1">
-                          <div className="absolute left-[7px] top-2 bottom-2 w-px bg-slate-600" />
+                        <div className="mt-3 flex flex-col gap-0 relative pr-1">
+                          <div className="absolute left-[7px] top-2 bottom-2 w-px bg-slate-300 dark:bg-slate-600" />
                           {evolutionTrail.map((step, i) => {
                             const agentName = step.agent as AgentName;
                             const meta = AGENT_META[agentName] || AGENT_META.analyst;
                             return (
                               <div key={i} className="flex gap-3 relative py-2">
-                                <div className={`size-3.5 rounded-full border-2 ${meta.border.replace("border-t-", "border-")} bg-[#0f172a] z-10 mt-0.5 shrink-0`} />
+                                <div className={`size-3.5 rounded-full border-2 ${meta.border.replace("border-t-", "border-")} bg-white dark:bg-[#0f172a] z-10 mt-0.5 shrink-0`} />
                                 <div className="min-w-0">
                                   <p className={`text-[10px] font-semibold uppercase tracking-wider ${meta.textColor}`}>
                                     {step.phase === "debate" ? "Debate" : meta.label || step.phase}
                                   </p>
                                   {step.key_changes.map((ch, j) => (
-                                    <p key={j} className="text-[10px] text-slate-400 truncate">
+                                    <p key={j} className="text-[10px] text-slate-500 dark:text-slate-400 break-words">
                                       {ch.field}: {ch.value || ch.change}
                                     </p>
                                   ))}

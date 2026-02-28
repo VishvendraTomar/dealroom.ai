@@ -33,12 +33,12 @@ export function CoverHeader({
         {/* Top bar */}
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
-            <div className="size-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-bold text-sm">
+            <div className="flex size-7 items-center justify-center rounded-full bg-emerald-600 text-white font-bold text-sm">
               d.
             </div>
             <div>
               <p className="text-sm font-medium text-gray-900 dark:text-white">
-                dealroom.ai
+                DealRoom<span className="text-emerald-500">.ai</span>
               </p>
               <p className="text-xs text-gray-400 dark:text-slate-500">
                 Interactive Proposal

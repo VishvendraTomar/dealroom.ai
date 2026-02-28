@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR
 from services.agents._llm import call_llm_streaming, extract_json
 from services.knowledge_loader import get_knowledge_summary_for_analyst
+
+logger = logging.getLogger(__name__)
 
 
 def _load_prompt() -> str:
