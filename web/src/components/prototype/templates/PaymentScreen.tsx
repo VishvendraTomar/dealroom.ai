@@ -5,14 +5,18 @@ import { CreditCard, Tag, ShieldCheck } from "lucide-react";
 interface PaymentScreenProps {
   title?: string;
   primaryColor?: string;
+  items?: unknown[];
+  variant?: "mobile" | "desktop";
 }
 
 export function PaymentScreen({
   title = "Payment",
   primaryColor = "#3b82f6",
+  variant = "mobile",
 }: PaymentScreenProps) {
+  const desktop = variant === "desktop";
   return (
-    <div className="flex h-full flex-col px-5 pt-4 pb-4 overflow-y-auto">
+    <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-4" : "px-5 pt-4 pb-4"}`}>
       <p className="text-lg font-bold text-gray-900">{title}</p>
 
       {/* Order summary */}

@@ -6,6 +6,7 @@ interface SearchFilterListProps {
   title?: string;
   primaryColor?: string;
   items?: { name: string; category: string; rating: number; price: string; distance: string }[];
+  variant?: "mobile" | "desktop";
 }
 
 const DEFAULT_ITEMS = [
@@ -21,9 +22,11 @@ export function SearchFilterList({
   title = "Discover",
   primaryColor = "#3b82f6",
   items = DEFAULT_ITEMS,
+  variant = "mobile",
 }: SearchFilterListProps) {
+  const desktop = variant === "desktop";
   return (
-    <div className="flex h-full flex-col px-5 pt-4 pb-2 overflow-y-auto">
+    <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-3" : "px-5 pt-4 pb-2"}`}>
       <p className="text-lg font-bold text-gray-900">{title}</p>
 
       {/* Search bar */}

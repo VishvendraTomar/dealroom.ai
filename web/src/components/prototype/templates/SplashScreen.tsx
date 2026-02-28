@@ -5,14 +5,18 @@ import { Sparkles } from "lucide-react";
 interface SplashScreenProps {
   title?: string;
   primaryColor?: string;
+  items?: unknown[];
+  variant?: "mobile" | "desktop";
 }
 
 export function SplashScreen({
   title = "WellnessHub",
   primaryColor = "#3b82f6",
+  variant = "mobile",
 }: SplashScreenProps) {
+  const desktop = variant === "desktop";
   return (
-    <div className="flex h-full flex-col items-center justify-center px-8 text-center">
+    <div className={`flex h-full flex-col items-center justify-center text-center ${desktop ? "px-12" : "px-8"}`}>
       {/* Logo */}
       <div
         className="mb-4 flex size-20 items-center justify-center rounded-2xl shadow-lg"

@@ -18,6 +18,8 @@ import {
   BookOpen,
   Building2,
   Share2,
+  Smartphone,
+  Monitor,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,6 +51,7 @@ import {
   type CaseStudy,
 } from "@/hooks/useLiveProposal";
 import { PrototypeRenderer } from "@/components/prototype/PrototypeRenderer";
+import { WebPrototypeRenderer } from "@/components/prototype/WebPrototypeRenderer";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTheme } from "@/components/ThemeProvider";
 import { apiFetch } from "@/lib/api";
@@ -210,6 +213,7 @@ export default function LivingProposalPage({
 
   const [messageInput, setMessageInput] = useState("");
   const [shareOpen, setShareOpen] = useState(false);
+  const [protoMode, setProtoMode] = useState<"mobile" | "web">("mobile");
   const discussionEndRef = useRef<HTMLDivElement>(null);
   const { observeSection } = useAnalyticsTracker(slug, sendSectionView);
 
@@ -517,22 +521,67 @@ export default function LivingProposalPage({
               </CardContent>
             </Card>
 
-            {/* Live Prototype */}
-            <Card className="shadow-sm transition-colors duration-200 border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b]">
-              <CardContent className="flex flex-col items-center py-6 px-5">
-                <p className="text-xs font-medium uppercase tracking-wide mb-4 text-gray-500 dark:text-slate-400">
+          </div>
+        </div>
+
+        {/* ── Live Prototype (full-width) ──────────────── */}
+        <div className="mt-6">
+          <Card className="shadow-sm transition-colors duration-200 border-gray-200 dark:border-slate-700 bg-white dark:bg-[#1e293b]">
+            <CardContent className="flex flex-col items-center py-6 px-5">
+              {/* Mode toggle */}
+              <div className="flex items-center gap-2 mb-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-slate-400">
                   Live Prototype
                 </p>
+                <div className="flex items-center rounded-lg border border-gray-200 dark:border-slate-700 p-0.5 ml-3">
+                  <button
+                    onClick={() => setProtoMode("mobile")}
+                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      protoMode === "mobile"
+                        ? "bg-blue-600 text-white"
+                        : "text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300"
+                    }`}
+                  >
+                    <Smartphone className="size-3.5" />
+                    Mobile
+                  </button>
+                  <button
+                    onClick={() => setProtoMode("web")}
+                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      protoMode === "web"
+                        ? "bg-blue-600 text-white"
+                        : "text-gray-500 dark:text-slate-400 hover:text-gray-700 dark:hover:text-slate-300"
+                    }`}
+                  >
+                    <Monitor className="size-3.5" />
+                    Web
+                  </button>
+                </div>
+              </div>
+
+              {protoMode === "mobile" ? (
                 <PrototypeRenderer
                   config={{
                     screens: data.prototype_screens ?? [],
                     ...(data.prototype_config as Record<string, unknown>),
                   }}
                   enabledFeatureIds={enabledFeatureIds}
+                  variant="mobile"
                 />
-              </CardContent>
-            </Card>
-          </div>
+              ) : (
+                <div className="w-full">
+                  <WebPrototypeRenderer
+                    config={{
+                      screens: data.prototype_screens ?? [],
+                      ...(data.prototype_config as Record<string, unknown>),
+                    }}
+                    enabledFeatureIds={enabledFeatureIds}
+                    appName={data.client_name}
+                  />
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
         {/* ── Related Case Studies ────────────────────── */}
@@ -857,10 +906,14 @@ function CostBreakdownChart({ totals }: { totals: ProposalData["totals"] }) {
 }
 
 function CaseStudyCard({ caseStudy }: { caseStudy: CaseStudy }) {
+  // Limit displayed items for cleaner UI
+  const displayFeatures = caseStudy.key_features?.slice(0, 3) ?? [];
+  const displayTech = caseStudy.tech_stack?.slice(0, 5) ?? [];
+
   return (
     <Card className="border-gray-200 bg-white shadow-sm hover:shadow-md transition-shadow">
       <CardContent className="p-4">
-        <div className="flex items-start gap-3 mb-3">
+        <div className="flex items-start gap-3 mb-2">
           <div className="rounded-lg bg-blue-50 p-2">
             <Building2 className="size-4 text-blue-600" />
           </div>
@@ -878,28 +931,28 @@ function CaseStudyCard({ caseStudy }: { caseStudy: CaseStudy }) {
         </div>
 
         {caseStudy.relevance_summary && (
-          <p className="text-xs text-gray-600 leading-relaxed mb-3">
+          <p className="text-xs text-gray-500 mb-2">
             {caseStudy.relevance_summary}
           </p>
         )}
 
-        {caseStudy.key_features && caseStudy.key_features.length > 0 && (
-          <ul className="space-y-1 mb-3">
-            {caseStudy.key_features.map((feature, idx) => (
+        {displayFeatures.length > 0 && (
+          <ul className="space-y-0.5 mb-2">
+            {displayFeatures.map((feature, idx) => (
               <li
                 key={idx}
-                className="text-xs text-gray-600 flex items-start gap-1.5"
+                className="text-[11px] text-gray-600 flex items-start gap-1.5"
               >
                 <CheckCircle2 className="size-3 mt-0.5 shrink-0 text-emerald-500" />
-                <span>{feature}</span>
+                <span className="line-clamp-1">{feature}</span>
               </li>
             ))}
           </ul>
         )}
 
-        {caseStudy.tech_stack && caseStudy.tech_stack.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
-            {caseStudy.tech_stack.map((tech, idx) => (
+        {displayTech.length > 0 && (
+          <div className="flex flex-wrap gap-1 mb-2">
+            {displayTech.map((tech, idx) => (
               <Badge
                 key={idx}
                 variant="secondary"
