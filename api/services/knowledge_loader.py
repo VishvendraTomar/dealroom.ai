@@ -313,6 +313,24 @@ def get_knowledge_summary_for_estimator() -> str:
     return "\n".join(lines)
 
 
+def reload_all():
+    """Clear all lru_caches and re-read knowledge files from disk.
+
+    Call after editing knowledge JSON files while the server is running.
+    """
+    _cached_fns = [
+        get_pricing, get_estimation_matrix, get_team_composition,
+        get_overhead_rules, get_priority_rules, get_feature_library,
+        get_dependency_map, get_screen_patterns, get_historical_projects,
+        get_complexity_benchmarks, get_compliance_hipaa, get_compliance_gdpr,
+        get_compliance_soc2, get_company_stack, get_decision_criteria,
+    ]
+    for fn in _cached_fns:
+        fn.cache_clear()
+    # Re-load everything
+    preload_all()
+
+
 def preload_all():
     """Pre-load all knowledge files into cache. Call at startup."""
     get_pricing()

@@ -52,7 +52,8 @@ const APP_TYPE_ICON: Record<string, typeof Smartphone> = {
 };
 
 function featureCost(f: Feature): number {
-  return f.hours_frontend * 80 + f.hours_backend * 90;
+  const totalHours = f.hours_frontend + f.hours_backend + (f.hours_integration ?? 0);
+  return totalHours * 20;
 }
 
 function moduleCost(mod: Module): number {

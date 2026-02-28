@@ -354,10 +354,10 @@ def process_estimator_output(estimator_json: dict, enriched_modules: list[dict] 
     4. Return complete costed output
 
     Args:
-        estimator_json: Raw LLM output with "features" and "strategies" keys
+        estimator_json: Raw LLM output with "features"/"systems" and "strategies" keys
         enriched_modules: Optional pre-enriched modules from the architect enrichment step
     """
-    # Handle both new format ("features" flat list) and old format ("feature_estimates" grouped)
+    # Handle: systems format (new), flat features, or old grouped feature_estimates
     features = estimator_json.get("features", [])
     if not features:
         features = _flatten_feature_estimates(estimator_json.get("feature_estimates", []))

@@ -29,9 +29,10 @@ interface InvestmentSummaryProps {
 
 const BREAKDOWN_COLORS = [
   "#3b82f6",
-  "#6366f1",
   "#f59e0b",
+  "#10b981",
   "#8b5cf6",
+  "#6366f1",
   "#94a3b8",
 ];
 
@@ -261,17 +262,18 @@ function CostBreakdownChart({ totals }: { totals: Totals }) {
 
   const chartData = useMemo(
     () => [
-      { name: "Frontend", value: totals.cost_breakdown.frontend },
-      { name: "Backend", value: totals.cost_breakdown.backend },
-      { name: "QA", value: totals.cost_breakdown.qa },
-      { name: "PM", value: totals.cost_breakdown.pm },
-      { name: "Buffer", value: totals.cost_breakdown.buffer },
+      { name: "Development", value: totals.cost_breakdown.development ?? 0 },
+      { name: "QA", value: totals.cost_breakdown.qa ?? 0 },
+      { name: "BA", value: totals.cost_breakdown.ba ?? 0 },
+      { name: "Tech Lead", value: totals.cost_breakdown.tech_lead ?? 0 },
+      { name: "UAT", value: totals.cost_breakdown.uat ?? 0 },
+      { name: "Buffer", value: totals.cost_breakdown.buffer ?? 0 },
     ],
     [totals],
   );
 
   return (
-    <ResponsiveContainer width="100%" height={130}>
+    <ResponsiveContainer width="100%" height={160}>
       <BarChart data={chartData} layout="vertical" margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
         <XAxis
           type="number"

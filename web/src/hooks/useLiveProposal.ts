@@ -12,6 +12,7 @@ export interface Feature {
   priority: "must" | "should" | "could" | "wont";
   hours_frontend: number;
   hours_backend: number;
+  hours_integration?: number;
   enabled: boolean;
   locked: boolean;
   impact_if_removed: string;

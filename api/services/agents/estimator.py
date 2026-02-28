@@ -99,12 +99,18 @@ async def run_estimator(
     try:
         parsed = _extract_json(full_response)
 
-        # ── LAYER 2: Validate LLM output against knowledge base ──
+        # ── Normalize: flatten systems → features if new format ──
+        systems = parsed.get("systems", [])
+        if systems and not parsed.get("features"):
+            flat_features = _flatten_systems_to_features(systems)
+            parsed["features"] = flat_features
+            logger.info("Estimator: flattened %d systems → %d features", len(systems), len(flat_features))
+
+        # ── LAYER 2: Validate module names against knowledge base ──
         validation_notes = []
         feature_estimates = parsed.get("feature_estimates", [])
         for mod_est in feature_estimates:
             mod_name = mod_est.get("module_name", "")
-            # Validate module name
             name_results = validate_module_names([mod_name])
             if name_results and name_results[0]["status"] == "fuzzy":
                 matched = name_results[0]["matched"]
@@ -113,7 +119,6 @@ async def run_estimator(
             elif name_results and name_results[0]["status"] == "unknown":
                 validation_notes.append(f"Module '{mod_name}' not found in knowledge base — custom module")
 
-            # Validate total hours against benchmark
             total_hours = mod_est.get("subtotal_hours", 0)
             status, data = validate_estimates(mod_name, total_hours)
             if status == "FLAGGED_LOW" and data:
@@ -135,13 +140,11 @@ async def run_estimator(
             }
 
         # ── LAYER 3: Use estimation validator + calculation engine for final numbers ──
-        # Preferred path: process_estimator_output (validates features, builds differentiated strategies)
         validator_used = False
         try:
             validated = process_estimator_output(parsed, enriched_modules)
             validated_strategies = validated.get("strategies", {})
 
-            # Check if strategies are well-differentiated (max cost > min cost × 1.2)
             costs = [
                 validated_strategies[k]["total_cost"]
                 for k in ("conservative", "balanced", "aggressive")
@@ -149,7 +152,6 @@ async def run_estimator(
             ]
 
             if len(costs) >= 2 and max(costs) > min(costs) * 1.2:
-                # Good differentiation — use validator output
                 parsed["strategies"] = validated_strategies
                 if validated.get("confidence_scores"):
                     parsed["confidence_scores"] = validated["confidence_scores"]
@@ -166,39 +168,14 @@ async def run_estimator(
         except Exception as val_err:
             logger.warning("Estimation validator failed: %s", val_err)
 
-        # Fallback path: calculation engine directly (old approach)
+        # Fallback: calculation engine directly
         if not validator_used:
-            modules_for_calc = _extract_modules_for_calc(architect_result)
-            if modules_for_calc:
-                try:
-                    engine_strategies = generate_three_strategies(modules_for_calc)
-
-                    has_dev_hours = any(
-                        engine_strategies[k]["summary"]["total_dev_hours"] > 0
-                        for k in ("conservative", "balanced", "aggressive")
-                        if k in engine_strategies
-                    )
-
-                    if has_dev_hours:
-                        parsed = _merge_engine_results(parsed, engine_strategies)
-                        yield {
-                            "event": "agent_insight",
-                            "agent": "estimator",
-                            "text": "Costs validated by deterministic calculation engine (knowledge-base pricing rules applied)",
-                        }
-                    else:
-                        parsed = _compute_costs_from_llm_hours(parsed)
-                        yield {
-                            "event": "agent_insight",
-                            "agent": "estimator",
-                            "text": "Costs computed using LLM feature hours with knowledge-base pricing rules ($20/hr dev, QA/BA/TL overhead)",
-                        }
-                except Exception as calc_err:
-                    yield {
-                        "event": "agent_insight",
-                        "agent": "estimator",
-                        "text": f"Calculation engine note: {calc_err} — using LLM estimates as fallback",
-                    }
+            parsed = _compute_costs_from_llm_hours(parsed)
+            yield {
+                "event": "agent_insight",
+                "agent": "estimator",
+                "text": "Costs computed using LLM feature hours with knowledge-base pricing rules ($20/hr dev, QA/BA/TL overhead)",
+            }
 
         # Emit confidence update
         scores = parsed.get("confidence_scores", {})
@@ -223,11 +200,33 @@ async def run_estimator(
         yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete (raw)", "result": {"raw": full_response}}
 
 
+def _flatten_systems_to_features(systems: list[dict]) -> list[dict]:
+    """Flatten the new systems→modules→features format into a flat feature list.
+
+    Each feature gets ``system`` and ``module`` fields preserved so the
+    dependency engine can rebuild the system-grouped tree.
+    """
+    flat: list[dict] = []
+    for system in systems:
+        sys_name = system.get("name", "Unknown System")
+        sys_type = system.get("type", "mobile")
+        for module in system.get("modules", []):
+            mod_name = module.get("name", "Unknown Module")
+            for feat in module.get("features", []):
+                feat["system"] = sys_name
+                feat["system_type"] = sys_type
+                feat["module"] = mod_name
+                if not feat.get("id"):
+                    feat["id"] = f"{sys_name}-{feat.get('name', 'unknown')}".lower().replace(" ", "-")
+                flat.append(feat)
+    return flat
+
+
 def _build_insights(parsed: dict) -> list[str]:
     """Extract human-readable insights from parsed estimator output."""
     insights = []
 
-    # Handle both old format ("feature_estimates" grouped) and new format ("features" flat)
+    # Handle old format ("feature_estimates" grouped), new flat ("features"), and systems
     estimates = parsed.get("feature_estimates", [])
     flat_features = parsed.get("features", [])
 
@@ -258,12 +257,19 @@ def _build_insights(parsed: dict) -> list[str]:
         total_hours = sum(f.get("total_hours", 0) for f in flat_features)
         total_fe = sum(f.get("hours_frontend", 0) for f in flat_features)
         total_be = sum(f.get("hours_backend", 0) for f in flat_features)
+        systems_set = set(f.get("system", "") for f in flat_features if f.get("system"))
         modules_set = set(f.get("module", "") for f in flat_features if f.get("module"))
 
-        insights.append(
-            f"Estimated {total_hours:,} total development hours across {len(modules_set)} modules, "
-            f"{len(flat_features)} features ({total_fe:,}h frontend, {total_be:,}h backend)"
-        )
+        if systems_set:
+            insights.append(
+                f"Estimated {total_hours:,} total development hours across {len(systems_set)} systems, "
+                f"{len(flat_features)} features ({total_fe:,}h frontend, {total_be:,}h backend)"
+            )
+        else:
+            insights.append(
+                f"Estimated {total_hours:,} total development hours across {len(modules_set)} modules, "
+                f"{len(flat_features)} features ({total_fe:,}h frontend, {total_be:,}h backend)"
+            )
 
     strategies = parsed.get("strategies", {})
     for key in ["conservative", "balanced", "aggressive"]:

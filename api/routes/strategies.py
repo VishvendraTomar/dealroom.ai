@@ -137,7 +137,11 @@ async def generate_living(
     impact_notes = await generate_impact_notes(modules)
 
     # Build feature tree + totals + prototype screens
-    feature_tree = build_feature_tree(modules, strategy, feature_estimates, impact_notes)
+    estimator_systems = estimator_result.get("systems", [])
+    feature_tree = build_feature_tree(
+        modules, strategy, feature_estimates, impact_notes,
+        estimator_systems=estimator_systems,
+    )
     totals = calculate_totals(feature_tree, strategy)
 
     # Safety fallback: if feature tree totals are $0 but strategy has costs, use strategy costs

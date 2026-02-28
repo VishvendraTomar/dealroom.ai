@@ -17,8 +17,16 @@ def build_feature_tree(
     strategy: dict,
     feature_estimates: list[dict],
     impact_notes: list[dict],
+    estimator_systems: list[dict] | None = None,
 ) -> list[dict]:
     """Merge modules, costs, toggle state, and impact notes into a feature tree.
+
+    If ``estimator_systems`` is provided (new system-grouped estimator output),
+    the tree is built directly from the estimator's system/module/feature structure.
+    This guarantees every feature has proper hours (no name-matching needed).
+
+    Otherwise falls back to the old approach of merging architect modules with
+    estimate lookups.
 
     Returns a list of module dicts, each containing features with:
       - cost info (hours_frontend, hours_backend)
@@ -28,11 +36,21 @@ def build_feature_tree(
     """
     features_included = set(strategy.get("features_included", []))
 
-    # Build lookup: feature NAME (lowered) -> estimate data
+    # Build impact lookup
+    impact_lookup: dict[str, dict] = {}
+    for note in impact_notes:
+        name = note.get("name", note.get("feature_name", note.get("feature_id", ""))).strip().lower()
+        if name:
+            impact_lookup[name] = note
+
+    # ── New path: build tree from estimator systems ──────────────
+    if estimator_systems:
+        return _build_tree_from_systems(estimator_systems, features_included, impact_lookup)
+
+    # ── Legacy path: merge architect modules with estimate lookup ──
     estimate_lookup: dict[str, dict] = {}
 
-    # Source 1 (primary): strategy's own validated features list (new format)
-    # This comes from estimation_validator.process_estimator_output()
+    # Source 1 (primary): strategy's own validated features list
     for feat in strategy.get("features", []):
         name = feat.get("name", "").strip().lower()
         if name:
@@ -45,13 +63,6 @@ def build_feature_tree(
             if name and name not in estimate_lookup:
                 estimate_lookup[name] = feat
 
-    # Build lookup: feature NAME (lowered) -> impact notes
-    impact_lookup: dict[str, dict] = {}
-    for note in impact_notes:
-        name = note.get("name", note.get("feature_name", note.get("feature_id", ""))).strip().lower()
-        if name:
-            impact_lookup[name] = note
-
     tree: list[dict] = []
 
     for mod in modules:
@@ -61,17 +72,14 @@ def build_feature_tree(
 
         for feat in mod.get("features", []):
             feat_name = feat.get("name", "")
-            # Generate stable, unique feature_id from module + feature name
             fid = f"{mod_name}-{feat_name}".lower().replace(" ", "-").replace("/", "-")
 
-            # Look up estimate by name (case-insensitive)
             name_key = feat_name.strip().lower()
             est = estimate_lookup.get(name_key, {})
             impact = impact_lookup.get(name_key, {})
             priority = est.get("priority", feat.get("priority", "could"))
             is_must = priority in ("must", "must_have")
 
-            # Check enabled: feature NAME in features_included set
             enabled = feat_name in features_included if features_included else is_must
 
             features_out.append({
@@ -98,6 +106,73 @@ def build_feature_tree(
     return tree
 
 
+def _build_tree_from_systems(
+    systems: list[dict],
+    features_included: set[str],
+    impact_lookup: dict[str, dict],
+) -> list[dict]:
+    """Build feature tree directly from estimator's system-grouped output.
+
+    This guarantees every feature has proper hours because they come directly
+    from the estimator (no name-matching against a separate data source).
+    """
+    tree: list[dict] = []
+
+    for system in systems:
+        sys_name = system.get("name", "Unknown System")
+        sys_type = system.get("type", "mobile")
+        # Create a stable app_id from the system name
+        app_id = sys_name.lower().replace(" ", "_").replace("&", "and")
+
+        for module in system.get("modules", []):
+            mod_name = module.get("name", "Unknown Module")
+            mod_id = f"{app_id}-{mod_name}".lower().replace(" ", "-").replace("/", "-")
+            features_out: list[dict] = []
+
+            for feat in module.get("features", []):
+                feat_id = feat.get("id", "")
+                feat_name = feat.get("name", "")
+                if not feat_id:
+                    feat_id = f"{mod_id}-{feat_name}".lower().replace(" ", "-").replace("/", "-")
+
+                priority = feat.get("priority", "could_have")
+                is_must = priority in ("must", "must_have")
+
+                # Determine enabled state from features_included or in_balanced flag
+                if features_included:
+                    enabled = feat_id in features_included or feat_name in features_included
+                else:
+                    # Default: use in_balanced flag, fall back to must_have
+                    enabled = feat.get("in_balanced", is_must)
+
+                name_key = feat_name.strip().lower()
+                impact = impact_lookup.get(name_key, {})
+
+                features_out.append({
+                    "feature_id": feat_id,
+                    "name": feat_name,
+                    "priority": priority,
+                    "hours_frontend": feat.get("hours_frontend", 0),
+                    "hours_backend": feat.get("hours_backend", 0),
+                    "hours_integration": feat.get("hours_integration", 0),
+                    "enabled": enabled,
+                    "locked": is_must,
+                    "impact_if_removed": impact.get("impact_if_removed", ""),
+                    "impact_if_added": impact.get("impact_if_added", ""),
+                })
+
+            tree.append({
+                "module_id": mod_id,
+                "module_name": mod_name,
+                "app_id": app_id,
+                "app_name": sys_name,
+                "app_type": sys_type,
+                "features": features_out,
+            })
+
+    return tree
+
+
 def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
     """Sum enabled feature costs and apply role-based timeline overheads via calculation engine.
 
@@ -106,14 +181,16 @@ def calculate_totals(feature_tree: list[dict], base_strategy: dict) -> dict:
     """
     total_fe_hours = 0
     total_be_hours = 0
+    total_integ_hours = 0
 
     for mod in feature_tree:
         for feat in mod.get("features", []):
             if feat.get("enabled"):
                 total_fe_hours += feat.get("hours_frontend", 0)
                 total_be_hours += feat.get("hours_backend", 0)
+                total_integ_hours += feat.get("hours_integration", 0)
 
-    dev_hours = total_fe_hours + total_be_hours
+    dev_hours = total_fe_hours + total_be_hours + total_integ_hours
 
     # Determine strategy name from base_strategy dict
     strategy_name = base_strategy.get("name", "balanced").lower()
