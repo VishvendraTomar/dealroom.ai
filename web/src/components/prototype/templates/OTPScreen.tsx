@@ -7,12 +7,15 @@ interface OTPScreenProps {
   primaryColor?: string;
   items?: unknown[];
   variant?: "mobile" | "desktop";
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 export function OTPScreen({
   title = "Verify Your Number",
   primaryColor = "#3b82f6",
   variant = "mobile",
+  onNavigate,
 }: OTPScreenProps) {
   const desktop = variant === "desktop";
   const digits = ["4", "8", "2", "", "", ""];
@@ -20,7 +23,7 @@ export function OTPScreen({
   return (
     <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-4" : "px-5 pt-4 pb-4"}`}>
       {/* Back button */}
-      <button className="flex items-center gap-1 text-sm text-gray-500 mb-6">
+      <button className="flex items-center gap-1 text-sm text-gray-500 mb-6 cursor-pointer hover:text-gray-700 transition-colors" onClick={() => onNavigate?.("__back__")}>
         <ArrowLeft className="size-4" />
         Back
       </button>
@@ -75,8 +78,9 @@ export function OTPScreen({
 
       {/* Verify button */}
       <button
-        className="mt-auto w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md"
+        className="mt-auto w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-[0.98]"
         style={{ backgroundColor: primaryColor }}
+        onClick={() => onNavigate?.("home_dashboard")}
       >
         Verify Code
       </button>

@@ -44,6 +44,7 @@ import {
   Plane,
   Bed,
   Star,
+  ChevronLeft,
   type LucideIcon,
 } from "lucide-react";
 
@@ -169,6 +170,8 @@ export type TemplateComponent = React.FC<{
   appName?: string;
   appType?: string;
   customData?: Record<string, any>;
+  // Navigation callback — templates call this with a target template name
+  onNavigate?: (target: string) => void;
   [key: string]: any;
 }>;
 
@@ -435,19 +438,27 @@ function buildDynamicTabs(
 
 // ─── Component ──────────────────────────────────────────
 
+const BACK_TOKEN = "__back__";
+
 export function PrototypeRenderer({
   config,
   enabledFeatureIds,
   variant = "mobile",
+  onFirstInteraction,
 }: {
   config?: PrototypeConfig;
   enabledFeatureIds?: Set<string>;
   variant?: "mobile" | "desktop";
+  onFirstInteraction?: () => void;
 }) {
   const { theme } = useTheme();
   const dark = theme === "dark";
   const [activeTab, setActiveTab] = useState("home");
   const [direction, setDirection] = useState(0);
+  // Navigation state
+  const [currentScreenId, setCurrentScreenId] = useState<string | null>(null);
+  const [navigationHistory, setNavigationHistory] = useState<string[]>([]);
+  const [hasInteracted, setHasInteracted] = useState(false);
 
   const primaryColor = config?.primaryColor || "#3b82f6";
 
@@ -485,17 +496,64 @@ export function PrototypeRenderer({
     [visibleScreens],
   );
 
-  // Find the screen to render for the active tab
+  // ─── Navigation helpers ──────────────────────────────
+  const resolveScreen = (templateOrId: string) =>
+    visibleScreens.find((s) => s.template === templateOrId || s.id === templateOrId);
+
+  const handleBack = () => {
+    if (navigationHistory.length === 0) return;
+    const prev = navigationHistory[navigationHistory.length - 1];
+    setNavigationHistory((h) => h.slice(0, -1));
+    setDirection(-1);
+    setCurrentScreenId(prev);
+    // Sync active tab
+    const prevScreen = visibleScreens.find((s) => s.id === prev);
+    if (prevScreen) {
+      const nav = TEMPLATE_NAV[prevScreen.template];
+      if (nav) setActiveTab(nav.tab);
+    }
+  };
+
+  const handleNavigate = (target: string) => {
+    // Special back token
+    if (target === BACK_TOKEN) {
+      handleBack();
+      return;
+    }
+    const targetScreen = resolveScreen(target);
+    if (!targetScreen) return;
+    if (!hasInteracted) {
+      setHasInteracted(true);
+      onFirstInteraction?.();
+    }
+    const currentId = currentScreenId || visibleScreens[0]?.id;
+    if (currentId) {
+      setNavigationHistory((prev) => [...prev, currentId]);
+    }
+    setDirection(1);
+    setCurrentScreenId(targetScreen.id);
+    // Sync active tab to match the target screen
+    const nav = TEMPLATE_NAV[targetScreen.template];
+    if (nav) setActiveTab(nav.tab);
+  };
+
+  // ─── Active screen resolution ────────────────────────
   const activeScreen = useMemo(() => {
+    // If we have a specific screen selected via navigation
+    if (currentScreenId) {
+      const found = visibleScreens.find((s) => s.id === currentScreenId);
+      if (found) return found;
+    }
+    // Fallback: find screen for active tab
     const tab = visibleTabs.find((t) => t.key === activeTab);
     if (!tab) return visibleScreens[0];
     return (
       visibleScreens.find((s) => tab.templates.includes(s.template)) ||
       visibleScreens[0]
     );
-  }, [activeTab, visibleScreens, visibleTabs]);
+  }, [currentScreenId, activeTab, visibleScreens, visibleTabs]);
 
-  // If active tab got removed (feature toggled off), reset to first available
+  // If active tab got removed (feature toggled off), reset
   const effectiveTab = visibleTabs.find((t) => t.key === activeTab)
     ? activeTab
     : visibleTabs[0]?.key || "home";
@@ -509,7 +567,19 @@ export function PrototypeRenderer({
     const nextIdx = visibleTabs.findIndex((t) => t.key === key);
     setDirection(nextIdx > currentIdx ? 1 : -1);
     setActiveTab(key);
+    // Tab click: navigate to first screen of that tab, clear history
+    const tab = visibleTabs.find((t) => t.key === key);
+    const screen = visibleScreens.find((s) => tab?.templates.includes(s.template));
+    if (screen) {
+      setCurrentScreenId(screen.id);
+      setNavigationHistory([]);
+    }
   };
+
+  // Screen index for counter
+  const screenIndex = activeScreen
+    ? visibleScreens.findIndex((s) => s.id === activeScreen.id)
+    : 0;
 
   // Render the screen template
   const ScreenComponent = activeScreen
@@ -519,6 +589,22 @@ export function PrototypeRenderer({
   return (
     <PhoneFrame>
       <div className={`flex h-full flex-col ${dark ? "proto-dark" : ""}`}>
+        {/* Back button + screen counter (when navigating deeper) */}
+        {navigationHistory.length > 0 && (
+          <div className={`shrink-0 flex items-center gap-2 px-3 py-1.5 border-b ${dark ? "border-slate-700 bg-slate-900" : "border-gray-100 bg-white"}`}>
+            <button
+              onClick={handleBack}
+              className={`flex items-center gap-0.5 text-xs font-medium ${dark ? "text-slate-300 hover:text-white" : "text-gray-500 hover:text-gray-800"}`}
+            >
+              <ChevronLeft className="size-4" />
+              Back
+            </button>
+            <span className={`ml-auto text-[10px] ${dark ? "text-slate-500" : "text-gray-400"}`}>
+              {screenIndex + 1} of {visibleScreens.length}
+            </span>
+          </div>
+        )}
+
         {/* Screen area */}
         <div className="relative flex-1 overflow-hidden">
           <AnimatePresence mode="popLayout" initial={false} custom={direction}>
@@ -536,6 +622,7 @@ export function PrototypeRenderer({
                   {...(activeScreen?.props as Record<string, unknown>)}
                   primaryColor={primaryColor}
                   variant={variant}
+                  onNavigate={handleNavigate}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-gray-400">

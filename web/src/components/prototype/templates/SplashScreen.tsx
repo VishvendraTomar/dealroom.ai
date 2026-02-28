@@ -14,6 +14,7 @@ interface SplashScreenProps {
   appName?: string;
   appType?: string;
   customData?: Record<string, any>;
+  onNavigate?: (target: string) => void;
 }
 
 // Industry-specific taglines
@@ -98,6 +99,7 @@ export function SplashScreen({
   industry,
   appName,
   customData,
+  onNavigate,
 }: SplashScreenProps) {
   const desktop = variant === "desktop";
   const detectedIndustry = detectIndustry(industry, projectName || title);
@@ -153,12 +155,17 @@ export function SplashScreen({
         </div>
 
         {/* CTA */}
-        <button className="mt-8 w-full rounded-xl bg-white py-3.5 text-sm font-semibold shadow-md"
+        <button
+          className="mt-8 w-full rounded-xl bg-white py-3.5 text-sm font-semibold shadow-md cursor-pointer transition-transform active:scale-[0.98]"
           style={{ color: primaryColor }}
+          onClick={() => onNavigate?.("login_screen")}
         >
           Get Started
         </button>
-        <button className="mt-3 text-sm font-medium text-white/70">
+        <button
+          className="mt-3 text-sm font-medium text-white/70 cursor-pointer hover:text-white/90 transition-colors"
+          onClick={() => onNavigate?.("login_screen")}
+        >
           I already have an account
         </button>
       </div>

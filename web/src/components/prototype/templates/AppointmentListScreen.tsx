@@ -7,6 +7,8 @@ interface AppointmentListScreenProps {
   primaryColor?: string;
   items?: unknown[];
   variant?: "mobile" | "desktop";
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 const UPCOMING = [
@@ -64,6 +66,7 @@ export function AppointmentListScreen({
   title = "Appointments",
   primaryColor = "#3b82f6",
   variant = "mobile",
+  onNavigate,
 }: AppointmentListScreenProps) {
   const desktop = variant === "desktop";
 
@@ -89,7 +92,8 @@ export function AppointmentListScreen({
         {UPCOMING.map((apt) => (
           <div
             key={`${apt.doctor}-${apt.date}`}
-            className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm"
+            className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30"
+            onClick={() => onNavigate?.("detail_profile")}
           >
             <div className="flex items-start gap-3">
               <div

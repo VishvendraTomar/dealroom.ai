@@ -7,19 +7,22 @@ interface ForgotPasswordScreenProps {
   primaryColor?: string;
   items?: unknown[];
   variant?: "mobile" | "desktop";
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 export function ForgotPasswordScreen({
   title = "Reset Password",
   primaryColor = "#3b82f6",
   variant = "mobile",
+  onNavigate,
 }: ForgotPasswordScreenProps) {
   const desktop = variant === "desktop";
 
   return (
     <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-4" : "px-5 pt-4 pb-4"}`}>
       {/* Back button */}
-      <button className="flex items-center gap-1 text-sm text-gray-500 mb-6">
+      <button className="flex items-center gap-1 text-sm text-gray-500 mb-6 cursor-pointer hover:text-gray-700 transition-colors" onClick={() => onNavigate?.("login_screen")}>
         <ArrowLeft className="size-4" />
         Back to Login
       </button>
@@ -50,8 +53,9 @@ export function ForgotPasswordScreen({
 
       {/* Send button */}
       <button
-        className="mt-6 w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md"
+        className="mt-6 w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-[0.98]"
         style={{ backgroundColor: primaryColor }}
+        onClick={() => onNavigate?.("login_screen")}
       >
         Send Reset Link
       </button>
@@ -67,7 +71,7 @@ export function ForgotPasswordScreen({
       <div className="mt-auto pt-6 text-center">
         <span className="text-sm text-gray-500">
           Remember your password?{" "}
-          <span className="font-medium" style={{ color: primaryColor }}>Sign In</span>
+          <span className="font-medium cursor-pointer hover:underline" style={{ color: primaryColor }} onClick={() => onNavigate?.("login_screen")}>Sign In</span>
         </span>
       </div>
     </div>

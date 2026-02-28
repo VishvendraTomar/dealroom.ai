@@ -14,6 +14,8 @@ interface SearchFilterListProps {
   appName?: string;
   appType?: string;
   customData?: Record<string, any>;
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 function detectIndustry(industry?: string, projectName?: string): string {
@@ -111,6 +113,7 @@ export function SearchFilterList({
   projectName,
   industry,
   customData,
+  onNavigate,
 }: SearchFilterListProps) {
   const desktop = variant === "desktop";
   const detected = detectIndustry(industry, projectName || title);
@@ -150,7 +153,7 @@ export function SearchFilterList({
       {/* List */}
       <div className="mt-3 space-y-2">
         {displayItems.map((item: any, i: number) => (
-          <div key={i} className="flex gap-3 rounded-xl border border-gray-100 bg-white p-3">
+          <div key={i} className="flex gap-3 rounded-xl border border-gray-100 bg-white p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("detail_profile")}>
             {/* Thumbnail */}
             <div className="size-14 shrink-0 rounded-lg bg-gray-100 flex items-center justify-center">
               <span className="text-lg font-bold text-gray-300">{item.name?.charAt(0) || item.avatar || "?"}</span>

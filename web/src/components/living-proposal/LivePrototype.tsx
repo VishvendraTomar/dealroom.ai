@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { Smartphone, Monitor, Shield } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -54,6 +54,8 @@ export function LivePrototype({
   const [selectedAppId, setSelectedAppId] = useState<string>(apps[0]?.app_id || "main");
   // Fallback mode for single-app: mobile/web toggle
   const [mode, setMode] = useState<"mobile" | "web">("mobile");
+  const [hasInteracted, setHasInteracted] = useState(false);
+  const handleFirstInteraction = useCallback(() => setHasInteracted(true), []);
 
   const enabledFeatureIds = useMemo(() => {
     const ids = new Set<string>();
@@ -156,6 +158,7 @@ export function LivePrototype({
                 }}
                 enabledFeatureIds={enabledFeatureIds}
                 variant="mobile"
+                onFirstInteraction={handleFirstInteraction}
               />
             ) : (
               <div className="w-full">
@@ -168,6 +171,12 @@ export function LivePrototype({
                   appName={isMultiApp ? currentApp?.app_name || clientName : clientName}
                 />
               </div>
+            )}
+
+            {!hasInteracted && (
+              <p className="text-center text-xs text-gray-400 dark:text-slate-500 mt-3 animate-pulse">
+                Tap elements to navigate through the app
+              </p>
             )}
           </CardContent>
         </Card>

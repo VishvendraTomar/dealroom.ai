@@ -14,6 +14,7 @@ interface LoginScreenProps {
   appName?: string;
   appType?: string;
   customData?: Record<string, any>;
+  onNavigate?: (target: string) => void;
 }
 
 function detectIndustry(industry?: string, projectName?: string): string {
@@ -43,6 +44,7 @@ export function LoginScreen({
   industry,
   appName,
   customData,
+  onNavigate,
 }: LoginScreenProps) {
   const desktop = variant === "desktop";
   const detectedIndustry = detectIndustry(industry, projectName || title);
@@ -61,8 +63,9 @@ export function LoginScreen({
                 <span className="text-sm text-gray-400">Phone number</span>
               </div>
               <button
-                className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white"
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white cursor-pointer transition-transform active:scale-[0.98]"
                 style={{ backgroundColor: primaryColor }}
+                onClick={() => onNavigate?.("home_dashboard")}
               >
                 Send OTP
                 <ChevronRight className="size-4" />
@@ -74,11 +77,11 @@ export function LoginScreen({
               <span className="text-xs text-gray-400">or</span>
               <div className="h-px flex-1 bg-gray-200" />
             </div>
-            <button className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700">
+            <button className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => onNavigate?.("home_dashboard")}>
               <Shield className="size-4 text-emerald-600" />
               Login with ABHA ID
             </button>
-            <button className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700">
+            <button className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => onNavigate?.("home_dashboard")}>
               <svg className="size-4" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -100,8 +103,9 @@ export function LoginScreen({
                 <span className="text-sm text-gray-400">Registered mobile number</span>
               </div>
               <button
-                className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white"
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white cursor-pointer transition-transform active:scale-[0.98]"
                 style={{ backgroundColor: primaryColor }}
+                onClick={() => onNavigate?.("home_dashboard")}
               >
                 Get OTP
                 <ChevronRight className="size-4" />
@@ -113,11 +117,11 @@ export function LoginScreen({
               <span className="text-xs text-gray-400">or</span>
               <div className="h-px flex-1 bg-gray-200" />
             </div>
-            <button className="flex w-full items-center justify-center gap-2 rounded-xl border-2 py-3.5 text-sm font-semibold" style={{ borderColor: primaryColor, color: primaryColor }}>
+            <button className="flex w-full items-center justify-center gap-2 rounded-xl border-2 py-3.5 text-sm font-semibold cursor-pointer hover:opacity-90 transition-opacity" style={{ borderColor: primaryColor, color: primaryColor }} onClick={() => onNavigate?.("home_dashboard")}>
               <Fingerprint className="size-5" />
               Login with Biometrics
             </button>
-            <button className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700">
+            <button className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => onNavigate?.("home_dashboard")}>
               <Smartphone className="size-4 text-gray-500" />
               Use MPIN
             </button>
@@ -145,8 +149,9 @@ export function LoginScreen({
                 )}
               </div>
               <button
-                className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white"
+                className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white cursor-pointer transition-transform active:scale-[0.98]"
                 style={{ backgroundColor: primaryColor }}
+                onClick={() => onNavigate?.("home_dashboard")}
               >
                 Continue
                 <ChevronRight className="size-4" />
@@ -159,7 +164,7 @@ export function LoginScreen({
               <div className="h-px flex-1 bg-gray-200" />
             </div>
             <div className="flex gap-3">
-              <button className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700">
+              <button className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => onNavigate?.("home_dashboard")}>
                 <svg className="size-4" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
                   <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -168,7 +173,7 @@ export function LoginScreen({
                 </svg>
                 Google
               </button>
-              <button className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700">
+              <button className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => onNavigate?.("home_dashboard")}>
                 <svg className="size-4" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
                 </svg>
@@ -194,9 +199,15 @@ export function LoginScreen({
         {renderAuthMethods()}
       </div>
 
-      <p className="mt-auto mb-8 text-center text-xs text-gray-400">
-        By continuing, you agree to our Terms &amp; Privacy Policy
-      </p>
+      <div className="mt-auto mb-8 text-center space-y-2">
+        <p className="text-xs text-gray-400">
+          Don&apos;t have an account?{" "}
+          <span className="font-medium cursor-pointer hover:underline" style={{ color: primaryColor }} onClick={() => onNavigate?.("signup_form")}>Sign up</span>
+        </p>
+        <p className="text-xs text-gray-400">
+          <span className="cursor-pointer hover:underline" style={{ color: primaryColor }} onClick={() => onNavigate?.("forgot_password_screen")}>Forgot password?</span>
+        </p>
+      </div>
     </div>
   );
 }

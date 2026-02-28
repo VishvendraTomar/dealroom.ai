@@ -7,12 +7,15 @@ interface SignUpFormProps {
   primaryColor?: string;
   items?: unknown[];
   variant?: "mobile" | "desktop";
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 export function SignUpForm({
   title = "Create Account",
   primaryColor = "#3b82f6",
   variant = "mobile",
+  onNavigate,
 }: SignUpFormProps) {
   const desktop = variant === "desktop";
 
@@ -72,8 +75,9 @@ export function SignUpForm({
 
       {/* CTA */}
       <button
-        className={`mt-6 w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md ${desktop ? "max-w-md" : ""}`}
+        className={`mt-6 w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-[0.98] ${desktop ? "max-w-md" : ""}`}
         style={{ backgroundColor: primaryColor }}
+        onClick={() => onNavigate?.("home_dashboard")}
       >
         Create Account
       </button>
@@ -89,7 +93,8 @@ export function SignUpForm({
         {["Google", "Apple"].map((provider) => (
           <button
             key={provider}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-gray-200 py-3 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-50 transition-colors"
+            onClick={() => onNavigate?.("home_dashboard")}
           >
             {provider}
           </button>
@@ -98,7 +103,7 @@ export function SignUpForm({
 
       <p className="mt-auto pt-4 text-center text-xs text-gray-400">
         Already have an account?{" "}
-        <span className="font-medium" style={{ color: primaryColor }}>Sign in</span>
+        <span className="font-medium cursor-pointer hover:underline" style={{ color: primaryColor }} onClick={() => onNavigate?.("login_screen")}>Sign in</span>
       </p>
     </div>
   );

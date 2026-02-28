@@ -7,6 +7,8 @@ interface OnboardingStepsProps {
   primaryColor?: string;
   items?: unknown[];
   variant?: "mobile" | "desktop";
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 const STEPS = [
@@ -31,6 +33,7 @@ export function OnboardingSteps({
   title,
   primaryColor = "#3b82f6",
   variant = "mobile",
+  onNavigate,
 }: OnboardingStepsProps) {
   const desktop = variant === "desktop";
   const currentStep = 1; // Show second step active
@@ -90,12 +93,13 @@ export function OnboardingSteps({
       {/* Buttons */}
       <div className={`mt-auto w-full pt-4 ${desktop ? "max-w-md" : ""}`}>
         <button
-          className="w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md"
+          className="w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-[0.98]"
           style={{ backgroundColor: primaryColor }}
+          onClick={() => onNavigate?.("home_dashboard")}
         >
           Next
         </button>
-        <button className="mt-2 w-full py-2 text-sm font-medium text-gray-400">
+        <button className="mt-2 w-full py-2 text-sm font-medium text-gray-400 cursor-pointer hover:text-gray-600 transition-colors" onClick={() => onNavigate?.("home_dashboard")}>
           Skip
         </button>
       </div>

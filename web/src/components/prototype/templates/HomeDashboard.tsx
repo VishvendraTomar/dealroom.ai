@@ -19,6 +19,7 @@ interface HomeDashboardProps {
   appName?: string;
   appType?: string;
   customData?: Record<string, any>;
+  onNavigate?: (target: string) => void;
 }
 
 function detectIndustry(industry?: string, projectName?: string, appName?: string): string {
@@ -46,7 +47,7 @@ function detectAppRole(appName?: string, appType?: string): string {
 }
 
 // ─── Healthcare Patient Dashboard ────────────────────────
-function HealthcarePatientDashboard({ primaryColor, customData, desktop }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean }) {
+function HealthcarePatientDashboard({ primaryColor, customData, desktop, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "Rajesh";
   const quickActions = customData?.quickActions || ["Book Appointment", "My Reports", "Buy Medicines", "SOS"];
   const upcoming = customData?.upcomingAppointment || {
@@ -71,9 +72,11 @@ function HealthcarePatientDashboard({ primaryColor, customData, desktop }: { pri
         {quickActions.slice(0, 4).map((action: string, i: number) => {
           const icons = [Stethoscope, FileText, Pill, AlertCircle];
           const colors = [primaryColor, "#f59e0b", "#10b981", "#ef4444"];
+          const targets = ["search_filter_list", "detail_profile", "search_filter_list", ""];
           const Icon = icons[i % icons.length];
           return (
-            <button key={action} className="flex flex-col items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50 py-2.5 px-1">
+            <button key={action} className="flex flex-col items-center gap-1.5 rounded-xl border border-gray-100 bg-gray-50 py-2.5 px-1 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30 active:scale-[0.97]"
+              onClick={() => targets[i] && onNavigate?.(targets[i])}>
               <div className="flex size-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${colors[i]}15` }}>
                 <Icon className="size-4" style={{ color: colors[i] }} />
               </div>
@@ -87,9 +90,9 @@ function HealthcarePatientDashboard({ primaryColor, customData, desktop }: { pri
       <div className="mt-4">
         <div className="flex items-center justify-between mb-2">
           <p className="text-sm font-semibold text-gray-900">Upcoming</p>
-          <button className="text-xs font-medium" style={{ color: primaryColor }}>See all</button>
+          <button className="text-xs font-medium cursor-pointer hover:underline" style={{ color: primaryColor }} onClick={() => onNavigate?.("appointment_list_screen")}>See all</button>
         </div>
-        <div className="rounded-xl border border-gray-100 bg-white p-3">
+        <div className="rounded-xl border border-gray-100 bg-white p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("booking_flow")}>
           <div className="flex items-start gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg text-white text-xs font-bold" style={{ backgroundColor: primaryColor }}>
               {upcoming.doctor.split(" ").pop()?.charAt(0) || "D"}
@@ -142,7 +145,7 @@ function HealthcarePatientDashboard({ primaryColor, customData, desktop }: { pri
 }
 
 // ─── Healthcare Doctor Dashboard ─────────────────────────
-function HealthcareDoctorDashboard({ primaryColor, customData, desktop }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean }) {
+function HealthcareDoctorDashboard({ primaryColor, customData, desktop, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "Dr. Sharma";
   const stats = customData?.stats || { appointments: 12, videoCalls: 3, pendingReports: 2 };
   const nextPatient = customData?.nextPatient || {
@@ -188,10 +191,10 @@ function HealthcareDoctorDashboard({ primaryColor, customData, desktop }: { prim
             </div>
           </div>
           <div className="mt-3 flex gap-2">
-            <button className="flex-1 rounded-lg py-2 text-xs font-medium text-white" style={{ backgroundColor: primaryColor }}>
+            <button className="flex-1 rounded-lg py-2 text-xs font-medium text-white cursor-pointer transition-transform active:scale-[0.97]" style={{ backgroundColor: primaryColor }} onClick={() => onNavigate?.("video_call")}>
               Start Consultation
             </button>
-            <button className="flex-1 rounded-lg border border-gray-200 py-2 text-xs font-medium text-gray-600">
+            <button className="flex-1 rounded-lg border border-gray-200 py-2 text-xs font-medium text-gray-600 cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => onNavigate?.("detail_profile")}>
               View History
             </button>
           </div>
@@ -200,8 +203,12 @@ function HealthcareDoctorDashboard({ primaryColor, customData, desktop }: { prim
 
       {/* Quick Actions */}
       <div className="mt-4 mb-2 flex gap-2">
-        {["View Schedule", "Write Rx", "Lab Results"].map((label) => (
-          <button key={label} className="flex-1 rounded-lg py-2 text-xs font-medium text-white" style={{ backgroundColor: primaryColor }}>
+        {[
+          { label: "View Schedule", target: "calendar_screen" },
+          { label: "Write Rx", target: "form_wizard" },
+          { label: "Lab Results", target: "report_screen" },
+        ].map(({ label, target }) => (
+          <button key={label} className="flex-1 rounded-lg py-2 text-xs font-medium text-white cursor-pointer transition-transform active:scale-[0.97]" style={{ backgroundColor: primaryColor }} onClick={() => onNavigate?.(target)}>
             {label}
           </button>
         ))}
@@ -211,7 +218,7 @@ function HealthcareDoctorDashboard({ primaryColor, customData, desktop }: { prim
 }
 
 // ─── E-Commerce Dashboard ────────────────────────────────
-function EcommerceDashboard({ primaryColor, customData, desktop }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean }) {
+function EcommerceDashboard({ primaryColor, customData, desktop, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "Priya";
   const orders = customData?.recentOrders || [
     { name: "Nike Air Max 270", status: "Arriving Tomorrow", price: "₹8,999", image: "N" },
@@ -224,7 +231,7 @@ function EcommerceDashboard({ primaryColor, customData, desktop }: { primaryColo
       <p className="text-xs text-gray-500">What are you looking for today?</p>
 
       {/* Search bar */}
-      <div className="mt-3 flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+      <div className="mt-3 flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 cursor-pointer hover:ring-2 hover:ring-blue-400/30 transition-all" onClick={() => onNavigate?.("search_filter_list")}>
         <ShoppingBag className="size-4 text-gray-400" />
         <span className="text-sm text-gray-400">Search products...</span>
       </div>
@@ -246,7 +253,7 @@ function EcommerceDashboard({ primaryColor, customData, desktop }: { primaryColo
       <div className="mt-4 rounded-xl p-4" style={{ background: `linear-gradient(135deg, ${primaryColor}, ${primaryColor}cc)` }}>
         <p className="text-xs text-white/80 font-medium">Limited Time</p>
         <p className="text-sm font-bold text-white mt-0.5">{customData?.dealTitle || "Up to 60% off on Electronics"}</p>
-        <button className="mt-2 rounded-lg bg-white px-3 py-1.5 text-[11px] font-semibold" style={{ color: primaryColor }}>
+        <button className="mt-2 rounded-lg bg-white px-3 py-1.5 text-[11px] font-semibold cursor-pointer transition-transform active:scale-[0.97]" style={{ color: primaryColor }} onClick={() => onNavigate?.("search_filter_list")}>
           Shop Now
         </button>
       </div>
@@ -255,11 +262,11 @@ function EcommerceDashboard({ primaryColor, customData, desktop }: { primaryColo
       <div className="mt-4">
         <div className="flex items-center justify-between mb-2">
           <p className="text-sm font-semibold text-gray-900">Recent Orders</p>
-          <button className="text-xs font-medium" style={{ color: primaryColor }}>View all</button>
+          <button className="text-xs font-medium cursor-pointer hover:underline" style={{ color: primaryColor }} onClick={() => onNavigate?.("order_history_screen")}>View all</button>
         </div>
         <div className="space-y-2">
           {orders.map((order: any, i: number) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3">
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("order_tracking_screen")}>
               <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gray-100">
                 <Package className="size-5 text-gray-400" />
               </div>
@@ -277,7 +284,7 @@ function EcommerceDashboard({ primaryColor, customData, desktop }: { primaryColo
 }
 
 // ─── Fintech Dashboard ───────────────────────────────────
-function FintechDashboard({ primaryColor, customData, desktop }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean }) {
+function FintechDashboard({ primaryColor, customData, desktop, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "Rahul";
   const balance = customData?.balance || "₹1,25,340.50";
   const transactions = customData?.recentTransactions || [
@@ -302,23 +309,26 @@ function FintechDashboard({ primaryColor, customData, desktop }: { primaryColor:
 
       {/* Quick Actions */}
       <div className="mt-4 flex gap-2">
-        {(customData?.quickActions || ["Send", "Pay", "Invest", "More"]).map((action: string, i: number) => (
-          <button key={action} className="flex flex-1 flex-col items-center gap-1 rounded-xl border border-gray-100 bg-gray-50 py-2.5">
-            <Wallet className="size-4" style={{ color: primaryColor }} />
-            <span className="text-[10px] font-medium text-gray-600">{action}</span>
-          </button>
-        ))}
+        {(customData?.quickActions || ["Send", "Pay", "Invest", "More"]).map((action: string, i: number) => {
+          const targets = ["fund_transfer_screen", "payment_screen", "investment_dashboard_screen", "search_filter_list"];
+          return (
+            <button key={action} className="flex flex-1 flex-col items-center gap-1 rounded-xl border border-gray-100 bg-gray-50 py-2.5 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30 active:scale-[0.97]" onClick={() => onNavigate?.(targets[i] || "search_filter_list")}>
+              <Wallet className="size-4" style={{ color: primaryColor }} />
+              <span className="text-[10px] font-medium text-gray-600">{action}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Recent Transactions */}
       <div className="mt-4">
         <div className="flex items-center justify-between mb-2">
           <p className="text-sm font-semibold text-gray-900">Recent</p>
-          <button className="text-xs font-medium" style={{ color: primaryColor }}>See all</button>
+          <button className="text-xs font-medium cursor-pointer hover:underline" style={{ color: primaryColor }} onClick={() => onNavigate?.("transaction_history_screen")}>See all</button>
         </div>
         <div className="space-y-2">
           {transactions.map((tx: any, i: number) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3">
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("transaction_history_screen")}>
               <div className={`flex size-8 shrink-0 items-center justify-center rounded-full ${tx.type === "credit" ? "bg-green-50" : "bg-red-50"}`}>
                 {tx.type === "credit"
                   ? <ArrowDownRight className="size-4 text-green-600" />
@@ -340,7 +350,7 @@ function FintechDashboard({ primaryColor, customData, desktop }: { primaryColor:
 }
 
 // ─── Education Dashboard ─────────────────────────────────
-function EducationDashboard({ primaryColor, customData, desktop }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean }) {
+function EducationDashboard({ primaryColor, customData, desktop, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "Arjun";
   const courses = customData?.courses || [
     { name: "Data Structures & Algorithms", instructor: "Prof. Kumar", progress: 65, next: "Lecture 12: Graphs" },
@@ -372,7 +382,7 @@ function EducationDashboard({ primaryColor, customData, desktop }: { primaryColo
         <p className="text-sm font-semibold text-gray-900 mb-2">Continue Learning</p>
         <div className="space-y-2">
           {courses.map((course: any, i: number) => (
-            <div key={i} className="rounded-xl border border-gray-100 bg-white p-3">
+            <div key={i} className="rounded-xl border border-gray-100 bg-white p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("lesson_player_screen")}>
               <div className="flex items-center gap-3">
                 <div className="flex size-10 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: `${primaryColor}15` }}>
                   <GraduationCap className="size-5" style={{ color: primaryColor }} />
@@ -399,7 +409,7 @@ function EducationDashboard({ primaryColor, customData, desktop }: { primaryColo
 }
 
 // ─── Food Dashboard ──────────────────────────────────────
-function FoodDashboard({ primaryColor, customData, desktop }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean }) {
+function FoodDashboard({ primaryColor, customData, desktop, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "Priya";
   const restaurants = customData?.nearbyRestaurants || [
     { name: "The Spice Garden", cuisine: "North Indian", rating: 4.3, time: "25 min", distance: "1.2 km" },
@@ -412,7 +422,7 @@ function FoodDashboard({ primaryColor, customData, desktop }: { primaryColor: st
       <p className="text-xs text-gray-500">What would you like to eat?</p>
 
       {/* Search */}
-      <div className="mt-3 flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
+      <div className="mt-3 flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 cursor-pointer hover:ring-2 hover:ring-blue-400/30 transition-all" onClick={() => onNavigate?.("search_filter_list")}>
         <Utensils className="size-4 text-gray-400" />
         <span className="text-sm text-gray-400">Search for food or restaurants...</span>
       </div>
@@ -438,7 +448,7 @@ function FoodDashboard({ primaryColor, customData, desktop }: { primaryColor: st
         <p className="text-sm font-semibold text-gray-900 mb-2">Near You</p>
         <div className="space-y-2">
           {restaurants.map((r: any, i: number) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3">
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("detail_profile")}>
               <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gray-100">
                 <Utensils className="size-5 text-gray-400" />
               </div>
@@ -462,7 +472,7 @@ function FoodDashboard({ primaryColor, customData, desktop }: { primaryColor: st
 }
 
 // ─── Logistics Dashboard ─────────────────────────────────
-function LogisticsDashboard({ primaryColor, customData, desktop }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean }) {
+function LogisticsDashboard({ primaryColor, customData, desktop, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "Amit";
   return (
     <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-3" : "px-5 pt-4 pb-2"}`}>
@@ -489,7 +499,7 @@ function LogisticsDashboard({ primaryColor, customData, desktop }: { primaryColo
           { id: "SH-4521", from: "Mumbai", to: "Delhi", status: "In Transit", eta: "Feb 28" },
           { id: "SH-4519", from: "Bangalore", to: "Chennai", status: "Out for Delivery", eta: "Today" },
         ]).map((s: any, i: number) => (
-          <div key={i} className="mb-2 flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3">
+          <div key={i} className="mb-2 flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("order_tracking_screen")}>
             <div className="flex size-8 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: `${primaryColor}15` }}>
               <Truck className="size-4" style={{ color: primaryColor }} />
             </div>
@@ -506,7 +516,7 @@ function LogisticsDashboard({ primaryColor, customData, desktop }: { primaryColo
 }
 
 // ─── HR Dashboard ────────────────────────────────────────
-function HRDashboard({ primaryColor, customData, desktop }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean }) {
+function HRDashboard({ primaryColor, customData, desktop, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "Neha";
   return (
     <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-3" : "px-5 pt-4 pb-2"}`}>
@@ -528,8 +538,12 @@ function HRDashboard({ primaryColor, customData, desktop }: { primaryColor: stri
       </div>
 
       <div className="mt-4 flex gap-2">
-        {["Apply Leave", "Timesheet", "Payslips"].map((label) => (
-          <button key={label} className="flex-1 rounded-lg py-2 text-xs font-medium text-white" style={{ backgroundColor: primaryColor }}>
+        {[
+          { label: "Apply Leave", target: "leave_request_screen" },
+          { label: "Timesheet", target: "timesheet_screen" },
+          { label: "Payslips", target: "payslip_screen" },
+        ].map(({ label, target }) => (
+          <button key={label} className="flex-1 rounded-lg py-2 text-xs font-medium text-white cursor-pointer transition-transform active:scale-[0.97]" style={{ backgroundColor: primaryColor }} onClick={() => onNavigate?.(target)}>
             {label}
           </button>
         ))}
@@ -547,7 +561,7 @@ function HRDashboard({ primaryColor, customData, desktop }: { primaryColor: stri
 }
 
 // ─── Generic Fallback Dashboard ──────────────────────────
-function GenericDashboard({ primaryColor, customData, desktop, items, title }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; items: any[]; title?: string }) {
+function GenericDashboard({ primaryColor, customData, desktop, items, title, onNavigate }: { primaryColor: string; customData?: Record<string, any>; desktop: boolean; items: any[]; title?: string; onNavigate?: (target: string) => void }) {
   const userName = customData?.userName || "User";
   return (
     <div className={`flex h-full flex-col overflow-y-auto ${desktop ? "px-8 pt-6 pb-3" : "px-5 pt-4 pb-2"}`}>
@@ -571,11 +585,11 @@ function GenericDashboard({ primaryColor, customData, desktop, items, title }: {
       <div className="mt-5">
         <div className="flex items-center justify-between mb-2">
           <p className="text-sm font-semibold text-gray-900">Upcoming</p>
-          <button className="text-xs font-medium" style={{ color: primaryColor }}>See all</button>
+          <button className="text-xs font-medium cursor-pointer hover:underline" style={{ color: primaryColor }} onClick={() => onNavigate?.("search_filter_list")}>See all</button>
         </div>
         <div className="space-y-2">
           {items.map((item, i) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3">
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("detail_profile")}>
               <div className="flex size-10 shrink-0 items-center justify-center rounded-lg text-white text-xs font-bold" style={{ backgroundColor: primaryColor }}>
                 {item.name?.charAt(0) || "?"}
               </div>
@@ -593,7 +607,7 @@ function GenericDashboard({ primaryColor, customData, desktop, items, title }: {
         <p className="text-sm font-semibold text-gray-900 mb-2">Quick Actions</p>
         <div className="flex gap-2">
           {(customData?.quickActions || ["Create", "Browse", "Messages"]).map((label: string) => (
-            <button key={label} className="flex-1 rounded-lg py-2 text-xs font-medium text-white" style={{ backgroundColor: primaryColor }}>
+            <button key={label} className="flex-1 rounded-lg py-2 text-xs font-medium text-white cursor-pointer transition-transform active:scale-[0.97]" style={{ backgroundColor: primaryColor }} onClick={() => onNavigate?.("search_filter_list")}>
               {label}
             </button>
           ))}
@@ -622,6 +636,7 @@ export function HomeDashboard({
   appName,
   appType,
   customData,
+  onNavigate,
 }: HomeDashboardProps) {
   const desktop = variant === "desktop";
   const detectedIndustry = detectIndustry(industry, projectName || title, appName);
@@ -630,35 +645,35 @@ export function HomeDashboard({
   // Route to domain-specific dashboard
   if (detectedIndustry === "healthcare") {
     if (appRole === "provider") {
-      return <HealthcareDoctorDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} />;
+      return <HealthcareDoctorDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} onNavigate={onNavigate} />;
     }
-    return <HealthcarePatientDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} />;
+    return <HealthcarePatientDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} onNavigate={onNavigate} />;
   }
 
   if (detectedIndustry === "ecommerce") {
-    return <EcommerceDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} />;
+    return <EcommerceDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} onNavigate={onNavigate} />;
   }
 
   if (detectedIndustry === "fintech" || detectedIndustry === "banking") {
-    return <FintechDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} />;
+    return <FintechDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} onNavigate={onNavigate} />;
   }
 
   if (detectedIndustry === "education") {
-    return <EducationDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} />;
+    return <EducationDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} onNavigate={onNavigate} />;
   }
 
   if (detectedIndustry === "food") {
-    return <FoodDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} />;
+    return <FoodDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} onNavigate={onNavigate} />;
   }
 
   if (detectedIndustry === "logistics") {
-    return <LogisticsDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} />;
+    return <LogisticsDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} onNavigate={onNavigate} />;
   }
 
   if (detectedIndustry === "hr") {
-    return <HRDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} />;
+    return <HRDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} onNavigate={onNavigate} />;
   }
 
   // Generic fallback (uses items prop for backward compat)
-  return <GenericDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} items={items} title={title} />;
+  return <GenericDashboard primaryColor={primaryColor} customData={customData} desktop={desktop} items={items} title={title} onNavigate={onNavigate} />;
 }

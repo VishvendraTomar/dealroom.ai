@@ -14,6 +14,8 @@ interface PaymentScreenProps {
   appName?: string;
   appType?: string;
   customData?: Record<string, any>;
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 function detectIndustry(industry?: string, projectName?: string): string {
@@ -92,6 +94,7 @@ export function PaymentScreen({
   projectName,
   industry,
   customData,
+  onNavigate,
 }: PaymentScreenProps) {
   const desktop = variant === "desktop";
   const detected = detectIndustry(industry, projectName);
@@ -177,8 +180,9 @@ export function PaymentScreen({
 
       {/* CTA */}
       <button
-        className="mt-auto w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md"
+        className="mt-auto w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-[0.98]"
         style={{ backgroundColor: primaryColor }}
+        onClick={() => onNavigate?.("home_dashboard")}
       >
         {payLabel}
       </button>

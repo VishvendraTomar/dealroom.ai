@@ -47,6 +47,7 @@ import {
   type LucideIcon,
   PanelLeftClose,
   PanelLeft,
+  ChevronLeft,
 } from "lucide-react";
 
 import { useTheme } from "@/components/ThemeProvider";
@@ -176,6 +177,8 @@ const DEFAULT_SCREENS: ScreenConfig[] = [
 
 // ─── Component ──────────────────────────────────────────
 
+const WEB_BACK_TOKEN = "__back__";
+
 export function WebPrototypeRenderer({
   config,
   enabledFeatureIds,
@@ -189,6 +192,8 @@ export function WebPrototypeRenderer({
   const dark = theme === "dark";
   const [activeScreenId, setActiveScreenId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  // Navigation state
+  const [navigationHistory, setNavigationHistory] = useState<string[]>([]);
 
   const primaryColor = config?.primaryColor || "#3b82f6";
 
@@ -246,6 +251,36 @@ export function WebPrototypeRenderer({
       .map((s) => ({ section: s, items: sections[s] }));
   }, [visibleScreens]);
 
+  // ─── Navigation helpers ──────────────────────────────
+  const resolveScreen = (templateOrId: string) =>
+    visibleScreens.find((s) => s.template === templateOrId || s.id === templateOrId);
+
+  const handleBack = () => {
+    if (navigationHistory.length === 0) return;
+    const prev = navigationHistory[navigationHistory.length - 1];
+    setNavigationHistory((h) => h.slice(0, -1));
+    setActiveScreenId(prev);
+  };
+
+  const handleNavigate = (target: string) => {
+    if (target === WEB_BACK_TOKEN) {
+      handleBack();
+      return;
+    }
+    const targetScreen = resolveScreen(target);
+    if (!targetScreen) return;
+    const currentId = activeScreenId || visibleScreens[0]?.id;
+    if (currentId) {
+      setNavigationHistory((prev) => [...prev, currentId]);
+    }
+    setActiveScreenId(targetScreen.id);
+  };
+
+  const handleSidebarClick = (screenId: string) => {
+    setActiveScreenId(screenId);
+    setNavigationHistory([]);
+  };
+
   // Current active screen
   const currentScreen = useMemo(() => {
     if (activeScreenId) {
@@ -254,6 +289,10 @@ export function WebPrototypeRenderer({
     }
     return visibleScreens[0] ?? null;
   }, [activeScreenId, visibleScreens]);
+
+  const screenIndex = currentScreen
+    ? visibleScreens.findIndex((s) => s.id === currentScreen.id)
+    : 0;
 
   const ScreenComponent = currentScreen ? TEMPLATE_MAP[currentScreen.template] : null;
 
@@ -307,7 +346,7 @@ export function WebPrototypeRenderer({
                   return (
                     <button
                       key={screen.id}
-                      onClick={() => setActiveScreenId(screen.id)}
+                      onClick={() => handleSidebarClick(screen.id)}
                       className={`flex w-full items-center gap-2.5 px-3 py-2 text-sm transition-colors ${
                         collapsed ? "justify-center" : ""
                       } ${
@@ -336,29 +375,48 @@ export function WebPrototypeRenderer({
         </div>
 
         {/* Main content area */}
-        <div className="flex-1 overflow-hidden">
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={currentScreen?.id || "empty"}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2, ease: "easeInOut" }}
-              className="h-full"
-            >
-              {ScreenComponent ? (
-                <ScreenComponent
-                  {...(currentScreen?.props as Record<string, unknown>)}
-                  primaryColor={primaryColor}
-                  variant="desktop"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-sm text-gray-400">
-                  Select a screen from the sidebar
-                </div>
-              )}
-            </motion.div>
-          </AnimatePresence>
+        <div className="flex-1 overflow-hidden flex flex-col">
+          {/* Back breadcrumb (when navigating deeper) */}
+          {navigationHistory.length > 0 && (
+            <div className={`shrink-0 flex items-center gap-2 px-4 py-2 border-b ${dark ? "border-slate-700" : "border-gray-100"}`}>
+              <button
+                onClick={handleBack}
+                className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+              >
+                <ChevronLeft className="size-3" />
+                Back
+              </button>
+              <span className={`ml-auto text-[10px] ${dark ? "text-slate-500" : "text-gray-400"}`}>
+                {screenIndex + 1} of {visibleScreens.length}
+              </span>
+            </div>
+          )}
+
+          <div className="flex-1 overflow-hidden">
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div
+                key={currentScreen?.id || "empty"}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2, ease: "easeInOut" }}
+                className="h-full"
+              >
+                {ScreenComponent ? (
+                  <ScreenComponent
+                    {...(currentScreen?.props as Record<string, unknown>)}
+                    primaryColor={primaryColor}
+                    variant="desktop"
+                    onNavigate={handleNavigate}
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm text-gray-400">
+                    Select a screen from the sidebar
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </div>
         </div>
       </div>
     </BrowserFrame>

@@ -7,6 +7,8 @@ interface MapViewProps {
   primaryColor?: string;
   items?: { name: string; distance: string; rating: number; type: string }[];
   variant?: "mobile" | "desktop";
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 const DEFAULT_ITEMS = [
@@ -20,6 +22,7 @@ export function MapView({
   primaryColor = "#3b82f6",
   items = DEFAULT_ITEMS,
   variant = "mobile",
+  onNavigate,
 }: MapViewProps) {
   const desktop = variant === "desktop";
 
@@ -109,7 +112,7 @@ export function MapView({
         </div>
         <div className="space-y-2">
           {items.slice(0, desktop ? 4 : 2).map((item, i) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-2.5">
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white p-2.5 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("detail_profile")}>
               <div
                 className="flex size-9 shrink-0 items-center justify-center rounded-lg text-white text-xs font-bold"
                 style={{ backgroundColor: primaryColor }}

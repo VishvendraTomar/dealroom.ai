@@ -14,6 +14,8 @@ interface DetailProfileProps {
   appName?: string;
   appType?: string;
   customData?: Record<string, any>;
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 function detectIndustry(industry?: string, projectName?: string): string {
@@ -127,6 +129,7 @@ export function DetailProfile({
   projectName,
   industry,
   customData,
+  onNavigate,
 }: DetailProfileProps) {
   const desktop = variant === "desktop";
   const detected = detectIndustry(industry, projectName);
@@ -222,7 +225,7 @@ export function DetailProfile({
         {/* Services */}
         <div className="mt-4 space-y-2">
           {services.map((service: any) => (
-            <div key={service.name} className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 p-3">
+            <div key={service.name} className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 p-3 cursor-pointer transition-all hover:ring-2 hover:ring-blue-400/30" onClick={() => onNavigate?.("booking_flow")}>
               <div>
                 <p className="text-sm font-medium text-gray-900">{service.name}</p>
                 {service.duration && <p className="text-[11px] text-gray-500">{service.duration}</p>}
@@ -241,8 +244,9 @@ export function DetailProfile({
       {/* CTA */}
       <div className={`mt-auto shrink-0 border-t border-gray-100 bg-white ${desktop ? "px-8 py-4" : "px-5 py-3"}`}>
         <button
-          className="w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md"
+          className="w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-[0.98]"
           style={{ backgroundColor: primaryColor }}
+          onClick={() => onNavigate?.("booking_flow")}
         >
           {cta}
         </button>

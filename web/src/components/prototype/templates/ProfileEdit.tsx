@@ -7,6 +7,8 @@ interface ProfileEditProps {
   primaryColor?: string;
   items?: unknown[];
   variant?: "mobile" | "desktop";
+  onNavigate?: (target: string) => void;
+  [key: string]: unknown;
 }
 
 const FIELDS = [
@@ -21,6 +23,7 @@ export function ProfileEdit({
   title = "Edit Profile",
   primaryColor = "#3b82f6",
   variant = "mobile",
+  onNavigate,
 }: ProfileEditProps) {
   const desktop = variant === "desktop";
 
@@ -76,12 +79,13 @@ export function ProfileEdit({
       {/* Save button */}
       <div className={`mt-auto pt-4 ${desktop ? "max-w-lg mx-auto w-full" : ""}`}>
         <button
-          className="w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md"
+          className="w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md cursor-pointer transition-transform active:scale-[0.98]"
           style={{ backgroundColor: primaryColor }}
+          onClick={() => onNavigate?.("home_dashboard")}
         >
           Save Changes
         </button>
-        <button className="mt-2 w-full py-2 text-sm font-medium text-gray-400">
+        <button className="mt-2 w-full py-2 text-sm font-medium text-gray-400 cursor-pointer hover:text-gray-600 transition-colors" onClick={() => onNavigate?.("__back__")}>
           Cancel
         </button>
       </div>
