@@ -1,95 +1,102 @@
 "use client";
 
-import { Heart, Target, Bell, ChevronRight } from "lucide-react";
+import { Heart, Shield, Zap } from "lucide-react";
 
 interface OnboardingStepsProps {
   title?: string;
   primaryColor?: string;
+  items?: unknown[];
+  variant?: "mobile" | "desktop";
 }
 
 const STEPS = [
   {
     icon: Heart,
-    title: "Your Wellness Goals",
-    description: "Tell us what matters most to you — fitness, nutrition, mental health, or all of the above.",
+    title: "Personalized for You",
+    description: "Tell us your preferences and we'll tailor the experience just for you.",
   },
   {
-    icon: Target,
-    title: "Personalize Experience",
-    description: "We'll match you with the best providers and programs based on your preferences.",
+    icon: Shield,
+    title: "Your Data is Safe",
+    description: "We use bank-level encryption to protect your personal information.",
   },
   {
-    icon: Bell,
-    title: "Stay on Track",
-    description: "Get reminders, progress updates, and recommendations tailored just for you.",
+    icon: Zap,
+    title: "Get Started Instantly",
+    description: "No lengthy setup — start using all features right away.",
   },
 ];
 
 export function OnboardingSteps({
-  title = "Get Started",
+  title,
   primaryColor = "#3b82f6",
+  variant = "mobile",
 }: OnboardingStepsProps) {
-  const activeStep = 0;
+  const desktop = variant === "desktop";
+  const currentStep = 1; // Show second step active
 
   return (
-    <div className="flex h-full flex-col px-6 pt-8">
-      {/* Step indicator */}
-      <div className="flex items-center gap-2 mb-6">
+    <div className={`flex h-full flex-col items-center ${desktop ? "px-10 pt-8 pb-4" : "px-6 pt-8 pb-4"}`}>
+      {/* Step dots */}
+      <div className="flex items-center gap-2 mb-8">
         {STEPS.map((_, i) => (
           <div
             key={i}
-            className="h-1 flex-1 rounded-full transition-colors"
+            className={`rounded-full transition-all ${
+              i === currentStep ? "w-6 h-2" : "size-2"
+            }`}
             style={{
-              backgroundColor: i <= activeStep ? primaryColor : "#e5e7eb",
+              backgroundColor: i === currentStep ? primaryColor : i < currentStep ? primaryColor : "#d1d5db",
+              opacity: i === currentStep ? 1 : i < currentStep ? 0.5 : 0.3,
             }}
           />
         ))}
       </div>
 
-      {/* Active step content */}
-      <div className="flex flex-col items-center text-center flex-1">
-        <div
-          className="flex size-16 items-center justify-center rounded-2xl mb-6"
-          style={{ backgroundColor: `${primaryColor}15` }}
-        >
-          {(() => {
-            const Icon = STEPS[activeStep].icon;
-            return <Icon className="size-8" style={{ color: primaryColor }} />;
-          })()}
-        </div>
-
-        <h1 className="text-xl font-bold text-gray-900">
-          {STEPS[activeStep].title}
-        </h1>
-        <p className="mt-2 text-sm text-gray-500 leading-relaxed max-w-[260px]">
-          {STEPS[activeStep].description}
-        </p>
-
-        {/* Preview dots */}
-        <div className="flex gap-2 mt-8">
-          {STEPS.map((_, i) => (
-            <div
-              key={i}
-              className="size-2 rounded-full transition-colors"
-              style={{
-                backgroundColor: i === activeStep ? primaryColor : "#d1d5db",
-              }}
-            />
-          ))}
-        </div>
+      {/* Icon */}
+      <div
+        className="flex size-20 items-center justify-center rounded-2xl mb-6"
+        style={{ backgroundColor: `${primaryColor}15` }}
+      >
+        {(() => {
+          const StepIcon = STEPS[currentStep].icon;
+          return <StepIcon className="size-10" style={{ color: primaryColor }} />;
+        })()}
       </div>
 
-      {/* Bottom buttons */}
-      <div className="flex gap-3 mb-8">
-        <button className="flex-1 rounded-xl border border-gray-200 py-3.5 text-sm font-medium text-gray-600">
-          Skip
-        </button>
+      {/* Content */}
+      <h1 className={`font-bold text-center text-gray-900 ${desktop ? "text-2xl" : "text-xl"}`}>
+        {title || STEPS[currentStep].title}
+      </h1>
+      <p className={`mt-3 text-center text-gray-500 leading-relaxed ${desktop ? "text-base max-w-lg" : "text-sm"}`}>
+        {STEPS[currentStep].description}
+      </p>
+
+      {/* Feature highlights */}
+      <div className={`mt-8 w-full space-y-3 ${desktop ? "max-w-md" : ""}`}>
+        {["Smart recommendations", "Real-time notifications", "24/7 support"].map((item, i) => (
+          <div key={i} className="flex items-center gap-3 rounded-xl bg-gray-50 px-4 py-3">
+            <div
+              className="flex size-6 items-center justify-center rounded-full text-white text-[10px] font-bold"
+              style={{ backgroundColor: primaryColor }}
+            >
+              ✓
+            </div>
+            <span className="text-sm text-gray-700">{item}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Buttons */}
+      <div className={`mt-auto w-full pt-4 ${desktop ? "max-w-md" : ""}`}>
         <button
-          className="flex flex-1 items-center justify-center gap-1 rounded-xl py-3.5 text-sm font-semibold text-white"
+          className="w-full rounded-xl py-3.5 text-sm font-semibold text-white shadow-md"
           style={{ backgroundColor: primaryColor }}
         >
           Next
-          <ChevronRight className="size-4" />
+        </button>
+        <button className="mt-2 w-full py-2 text-sm font-medium text-gray-400">
+          Skip
         </button>
       </div>
     </div>

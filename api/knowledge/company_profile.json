@@ -1,0 +1,34 @@
+{
+  "name": "dealroom.ai",
+  "tagline": "AI-Powered Presales Automation",
+  "description": "We transform static RFP-to-proposal workflows into interactive, intelligent experiences. Our AI-driven platform analyzes requirements, generates proposals, and delivers interactive deliverables that clients can explore and customize in real-time.",
+  "founded": "2024",
+  "team_size": "50+",
+  "headquarters": "San Francisco, CA",
+  "specialties": [
+    "AI/ML Solutions",
+    "Full-Stack Development",
+    "Cloud Architecture",
+    "Mobile Applications",
+    "Enterprise Integration"
+  ],
+  "tech_capabilities": [
+    "React / Next.js",
+    "Python / FastAPI",
+    "AWS / GCP / Azure",
+    "PostgreSQL / MongoDB",
+    "React Native / Flutter",
+    "LangChain / LangGraph"
+  ],
+  "key_stats": [
+    { "label": "Projects Delivered", "value": "200+" },
+    { "label": "Client Retention", "value": "95%" },
+    { "label": "Avg. Delivery Speed", "value": "30% faster" },
+    { "label": "Team Members", "value": "50+" }
+  ],
+  "certifications": [
+    "ISO 27001",
+    "SOC 2 Type II",
+    "AWS Advanced Partner"
+  ]
+}

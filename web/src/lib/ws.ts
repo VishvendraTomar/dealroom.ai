@@ -1,5 +1,16 @@
 const WS_BASE = process.env.NEXT_PUBLIC_WS_URL || "ws://localhost:8000";
 
+// Ngrok free tier may require skipping browser warning via query param
+// (WebSocket API doesn't support custom headers)
+const wsUrl = (path: string) => {
+  const base = `${WS_BASE}${path}`;
+  if (WS_BASE.includes("ngrok")) {
+    const sep = base.includes("?") ? "&" : "?";
+    return `${base}${sep}ngrok-skip-browser-warning=1`;
+  }
+  return base;
+};
+
 type MessageHandler = (data: Record<string, unknown>) => void;
 
 /**
@@ -18,7 +29,7 @@ export function createReconnectingWS(
 
   function connect() {
     if (closed) return;
-    ws = new WebSocket(`${WS_BASE}${path}`);
+    ws = new WebSocket(wsUrl(path));
 
     ws.onopen = () => {
       onOpen?.();
@@ -70,7 +81,7 @@ export function createWebSocket(
   onOpen?: () => void,
   onClose?: () => void
 ): WebSocket {
-  const ws = new WebSocket(`${WS_BASE}${path}`);
+  const ws = new WebSocket(wsUrl(path));
 
   ws.onopen = () => {
     onOpen?.();

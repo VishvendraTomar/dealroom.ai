@@ -36,12 +36,20 @@ export interface CostBreakdown {
   buffer: number;
 }
 
+export interface TeamComposition {
+  frontend: number;
+  backend: number;
+  qa: number;
+  pm: number;
+}
+
 export interface Totals {
   total_cost: number;
   timeline_weeks: number;
   team_size: number;
   dev_hours: number;
   cost_breakdown: CostBreakdown;
+  team_composition?: TeamComposition;
 }
 
 export interface Strategy {
@@ -72,6 +80,65 @@ export interface WinProbability {
   factors: Record<string, number>;
 }
 
+export interface CaseStudy {
+  id: string;
+  title: string;
+  domain: string;
+  relevance_summary?: string;
+  key_features?: string[];
+  tech_stack?: string[];
+  budget_range?: string;
+  timeline_weeks?: number;
+}
+
+export interface Requirement {
+  description?: string;
+  text?: string;
+  name?: string;
+  id?: string;
+  priority?: string;
+  category?: string;
+  type?: string;
+  [key: string]: unknown;
+}
+
+export interface ComplianceNeed {
+  standard: string;
+  requirements?: string[];
+  details?: string;
+  [key: string]: unknown;
+}
+
+export interface Risk {
+  description?: string;
+  text?: string;
+  message?: string;
+  severity: string;
+  id?: string;
+  page_ref?: number;
+  [key: string]: unknown;
+}
+
+export interface ProjectUnderstanding {
+  requirements_count?: number;
+  requirements_summary?: Requirement[];
+  compliance_needs?: ComplianceNeed[];
+  risks?: Risk[];
+  [key: string]: unknown;
+}
+
+export interface TechnicalApproach {
+  tech_stack: Record<string, string>;
+  architecture_notes: string | string[];
+  modules_overview: { name: string; description: string }[];
+}
+
+export interface TimelinePhase {
+  phase: string;
+  weeks: number;
+  features: string[];
+}
+
 export interface BudgetScenario {
   budget: number;
   removed_features: string[];
@@ -81,6 +148,12 @@ export interface BudgetScenario {
   cons: string[];
   risk_assessment: string;
 }
+
+export interface KeyFactor {
+  category: string;
+  factors: string[];
+}
+
 
 export interface ProposalData {
   client_name: string;
@@ -96,7 +169,13 @@ export interface ProposalData {
   discussions: DiscussionMessage[];
   win_probability?: WinProbability | null;
   devils_advocate?: Record<string, unknown> | null;
+  case_studies?: CaseStudy[];
+  executive_summary?: string;
+  project_understanding?: ProjectUnderstanding;
+  technical_approach?: TechnicalApproach;
+  timeline_phases?: TimelinePhase[];
   budget_scenarios?: BudgetScenario[];
+  key_factors?: KeyFactor[];
 }
 
 // ─── Hook ───────────────────────────────────────────────

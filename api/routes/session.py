@@ -30,6 +30,10 @@ async def start_analysis(
     if not proposal:
         raise HTTPException(status_code=404, detail="Session not found")
 
+    # Check if analysis is already complete
+    if proposal.status in ("analyzed", "ready"):
+        return {"status": "already_analyzed", "session_id": session_id}
+
     if is_running(session_id):
         return {"status": "already_running"}
 
@@ -107,12 +111,6 @@ async def intervene(session_id: str, body: InterventionRequest):
     return {"status": "intervention_received", "value": body.value}
 
 
-@router.post("/api/session/{session_id}/ask-back")
-async def ask_back(session_id: str):
-    """Answer an agent's ambiguity question."""
-    return {"status": "not_implemented"}
-
-
 @router.get("/api/session/{session_id}/intel")
 async def get_intel(session_id: str):
     """Get client intelligence brief."""
@@ -140,3 +138,181 @@ async def get_state(
         "prototype_config": state.prototype_config,
         "agent_messages": state.agent_messages,
     }
+
+
+@router.get("/api/session/{session_id}/analysis-summary")
+async def get_analysis_summary(
+    session_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Get a summary of completed analysis for display without re-running agents."""
+    # Check proposal status
+    stmt = select(Proposal).where(Proposal.id == session_id)
+    row = await db.execute(stmt)
+    proposal = row.scalar_one_or_none()
+    if not proposal:
+        raise HTTPException(status_code=404, detail="Session not found")
+
+    if proposal.status not in ("analyzed", "ready"):
+        return {"status": "not_analyzed", "proposal_status": proposal.status}
+
+    # Get analysis state
+    stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id)
+    row = await db.execute(stmt)
+    state = row.scalar_one_or_none()
+    if not state:
+        return {"status": "no_analysis_state"}
+
+    # Reconstruct display events from saved agent_messages
+    events = []
+    agent_order = ["analyst", "architect", "estimator"]
+    status_labels = {
+        "analyst": "Analyzing...",
+        "architect": "Designing solution...",
+        "estimator": "Calculating estimates...",
+    }
+    done_labels = {
+        "analyst": "Analysis complete",
+        "architect": "Architecture complete",
+        "estimator": "Estimates complete",
+    }
+
+    for agent_data in (state.agent_messages or []):
+        agent = agent_data.get("agent", "")
+        result = agent_data.get("result", {})
+
+        if agent not in agent_order:
+            continue
+
+        # Agent start
+        events.append({
+            "event": "agent_start",
+            "agent": agent,
+            "status": status_labels.get(agent, "Processing..."),
+        })
+
+        display = result.get("display", {})
+
+        if display:
+            # Emit individual display blocks (matches live stream format)
+            for point in display.get("points", []):
+                events.append({
+                    "event": "agent_point",
+                    "agent": agent,
+                    "data": point,
+                })
+
+            for risk in display.get("risks", []):
+                events.append({
+                    "event": "agent_risk",
+                    "agent": agent,
+                    "data": risk,
+                })
+
+            # Good to know (new format)
+            for note in display.get("good_to_know", []):
+                events.append({
+                    "event": "agent_note",
+                    "agent": agent,
+                    "data": note,
+                })
+
+            # Backward compat: old data with "missing" key → emit as agent_note
+            if not display.get("good_to_know") and display.get("missing"):
+                for item in display["missing"]:
+                    events.append({
+                        "event": "agent_note",
+                        "agent": agent,
+                        "data": {
+                            "id": item.get("id", ""),
+                            "note": item.get("question", ""),
+                            "context": item.get("context", ""),
+                        },
+                    })
+
+            confidence = display.get("confidence", 0.75)
+        else:
+            # Fallback for old data without display block
+            fallback_text = _fallback_insight(agent, result)
+            if fallback_text:
+                events.append({
+                    "event": "agent_point",
+                    "agent": agent,
+                    "data": {"text": fallback_text, "page_ref": None},
+                })
+
+            # Emit top-level risks as agent_risk
+            for risk in result.get("risks", [])[:3]:
+                events.append({
+                    "event": "agent_risk",
+                    "agent": agent,
+                    "data": {
+                        "id": risk.get("id", ""),
+                        "severity": risk.get("severity", "medium"),
+                        "text": risk.get("description", str(risk)),
+                        "page_ref": risk.get("page"),
+                    },
+                })
+
+            confidence = 0.5
+
+        # Agent done
+        events.append({
+            "event": "agent_done",
+            "agent": agent,
+            "status": done_labels.get(agent, "Complete"),
+            "data": {"confidence": confidence},
+            "result": result,
+        })
+
+    # Add confidence scores
+    if state.confidence_scores:
+        events.append({
+            "event": "confidence_update",
+            "scores": state.confidence_scores,
+        })
+
+    # Phase complete
+    events.append({"event": "phase_complete", "phase": "war_room"})
+
+    return {
+        "status": "analyzed",
+        "events": events,
+        "confidence_scores": state.confidence_scores or {},
+        "strategies": state.strategies or {},
+    }
+
+
+def _fallback_insight(agent: str, result: dict) -> str:
+    """Generate a fallback insight block from raw result when insight_text is missing."""
+    if agent == "analyst":
+        reqs = result.get("requirements", [])
+        bullets = []
+        if reqs:
+            bullets.append(f"Extracted {len(reqs)} requirements across multiple categories")
+        compliance = result.get("compliance_needs", [])
+        if compliance:
+            bullets.append(f"Compliance: {', '.join(str(c) for c in compliance[:3])}")
+        lines = ["Requirements Analysis"] + [f"- {b}" for b in bullets]
+        return "\n".join(lines)
+    elif agent == "architect":
+        tech = result.get("tech_stack", {})
+        modules = result.get("modules", [])
+        bullets = []
+        if tech:
+            bullets.append(f"Tech stack: {tech.get('frontend', 'N/A')} + {tech.get('backend', 'N/A')}")
+        if modules:
+            bullets.append(f"Designed {len(modules)} modules")
+        lines = ["Solution Architecture"] + [f"- {b}" for b in bullets]
+        return "\n".join(lines)
+    elif agent == "estimator":
+        strategies = result.get("strategies", {})
+        bullets = []
+        balanced = strategies.get("balanced", {})
+        if balanced:
+            cost = balanced.get("total_cost", 0)
+            cost_str = f"${cost:,}" if isinstance(cost, (int, float)) else str(cost)
+            bullets.append(f"Balanced: {cost_str} over {balanced.get('timeline_weeks', '?')} weeks")
+        lines = ["Cost Estimation"] + [f"- {b}" for b in bullets]
+        return "\n".join(lines)
+    return ""

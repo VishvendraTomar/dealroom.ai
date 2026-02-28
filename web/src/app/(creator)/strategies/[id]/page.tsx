@@ -25,14 +25,23 @@ import { ShareDialog } from "@/components/ShareDialog";
 import { apiFetch } from "@/lib/api";
 
 // ─── Types ──────────────────────────────────────────────
+interface TeamComposition {
+  frontend: number;
+  backend: number;
+  qa: number;
+  pm: number;
+}
+
 interface Strategy {
   name: string;
   description: string;
   total_cost: number;
   timeline_weeks: number;
   team_size: number;
+  team_composition?: TeamComposition;
   features_included: string[];
   risk_level: string;
+  ideal_for?: string;
 }
 
 interface ConfidenceScores {
@@ -334,16 +343,27 @@ export default function StrategiesPage() {
                         value={`${s.timeline_weeks} wks`}
                       />
                       <StatItem
-                        icon={Users}
-                        label="Team"
-                        value={`${s.team_size} people`}
-                      />
-                      <StatItem
                         icon={Layers}
                         label="Features"
                         value={`${s.features_included?.length || 0}`}
                       />
                     </div>
+
+                    {/* Team Composition */}
+                    {s.team_composition && (
+                      <div className="pt-3 border-t border-slate-600/50 mt-2">
+                        <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                          <Users className="size-3" />
+                          Team Composition
+                        </p>
+                        <div className="grid grid-cols-4 gap-2">
+                          <TeamBadge label="FE" value={s.team_composition.frontend} color="text-blue-400" />
+                          <TeamBadge label="BE" value={s.team_composition.backend} color="text-emerald-400" />
+                          <TeamBadge label="QA" value={s.team_composition.qa} color="text-amber-400" />
+                          <TeamBadge label="PM" value={s.team_composition.pm} color="text-purple-400" />
+                        </div>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               </motion.div>
@@ -464,6 +484,27 @@ function StatItem({
         </p>
         <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{value}</p>
       </div>
+    </div>
+  );
+}
+
+function TeamBadge({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number;
+  color: string;
+}) {
+  return (
+    <div className="text-center">
+      <p className={`text-sm font-semibold ${color}`}>
+        {value % 1 === 0 ? value : value.toFixed(1)}
+      </p>
+      <p className="text-[9px] text-slate-500 uppercase tracking-wide">
+        {label}
+      </p>
     </div>
   );
 }

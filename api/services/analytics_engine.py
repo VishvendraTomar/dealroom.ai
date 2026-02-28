@@ -1,6 +1,4 @@
-import json
-
-from services.agents._llm import call_llm
+from services.agents._llm import call_llm, extract_json
 
 
 async def generate_insights(proposal_id: str, events: list[dict]) -> dict:
@@ -15,9 +13,8 @@ async def generate_insights(proposal_id: str, events: list[dict]) -> dict:
     for t in toggles:
         data = t.get("event_data", {})
         action = "enabled" if data.get("enabled") else "disabled"
-        toggle_summary.append(
-            f"- {action} '{data.get('feature_id', 'unknown')}'"
-        )
+        name = data.get("feature_name", data.get("feature_id", "unknown"))
+        toggle_summary.append(f"- {action} '{name}'")
 
     discussion_summary = []
     for d in discussions:
@@ -49,33 +46,36 @@ async def generate_insights(proposal_id: str, events: list[dict]) -> dict:
 
     try:
         raw = await call_llm(system_prompt, context)
-        # Try to parse JSON from the response
-        # Strip markdown code fences if present
-        cleaned = raw.strip()
-        if cleaned.startswith("```"):
-            cleaned = cleaned.split("\n", 1)[1] if "\n" in cleaned else cleaned[3:]
-            if cleaned.endswith("```"):
-                cleaned = cleaned[:-3]
-            cleaned = cleaned.strip()
-
-        result = json.loads(cleaned)
+        result = extract_json(raw)
         return {
             "summary": result.get("summary", ""),
             "key_observations": result.get("key_observations", []),
             "recommendations": result.get("recommendations", []),
         }
     except Exception:
-        # Fallback with static insight
+        # Build a useful fallback using actual event data
+        observations = [
+            f"Visited the proposal {total_views} time(s)",
+            f"Made {len(toggles)} feature toggle(s)",
+            f"Asked {len(discussions)} question(s)",
+        ]
+        disabled = [t for t in toggles if not t.get("event_data", {}).get("enabled")]
+        for d in disabled[:3]:
+            name = d["event_data"].get("feature_name", d["event_data"].get("feature_id", ""))
+            if name:
+                observations.append(f"Disabled '{name}'")
+        enabled = [t for t in toggles if t.get("event_data", {}).get("enabled")]
+        for e in enabled[:3]:
+            name = e["event_data"].get("feature_name", e["event_data"].get("feature_id", ""))
+            if name:
+                observations.append(f"Enabled '{name}'")
+
         return {
             "summary": (
                 "Client has engaged with the proposal. "
                 "Review the toggle history and questions for detailed patterns."
             ),
-            "key_observations": [
-                f"Visited the proposal {total_views} time(s)",
-                f"Made {len(toggles)} feature toggle(s)",
-                f"Asked {len(discussions)} question(s)",
-            ],
+            "key_observations": observations,
             "recommendations": [
                 "Follow up on any disabled features to understand concerns",
                 "Address questions raised in the discussion thread",
