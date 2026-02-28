@@ -12,12 +12,17 @@ router = APIRouter()
 async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
     """Get engagement analytics data."""
 
-    # Verify proposal exists
+    # Verify proposal exists — try by id first, then by slug
     stmt = select(Proposal).where(Proposal.id == proposal_id)
     row = await db.execute(stmt)
     proposal = row.scalar_one_or_none()
     if not proposal:
+        stmt = select(Proposal).where(Proposal.slug == proposal_id)
+        row = await db.execute(stmt)
+        proposal = row.scalar_one_or_none()
+    if not proposal:
         raise HTTPException(status_code=404, detail="Proposal not found")
+    proposal_id = proposal.id
 
     # Fetch all analytics events
     evt_stmt = (
@@ -175,12 +180,17 @@ async def get_analytics(proposal_id: str, db: AsyncSession = Depends(get_db)):
 async def get_insights(proposal_id: str, db: AsyncSession = Depends(get_db)):
     """Get AI-generated engagement insights."""
 
-    # Verify proposal exists
+    # Verify proposal exists — try by id first, then by slug
     stmt = select(Proposal).where(Proposal.id == proposal_id)
     row = await db.execute(stmt)
     proposal = row.scalar_one_or_none()
     if not proposal:
+        stmt = select(Proposal).where(Proposal.slug == proposal_id)
+        row = await db.execute(stmt)
+        proposal = row.scalar_one_or_none()
+    if not proposal:
         raise HTTPException(status_code=404, detail="Proposal not found")
+    proposal_id = proposal.id
 
     # Fetch events
     evt_stmt = (

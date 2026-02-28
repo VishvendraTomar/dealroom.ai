@@ -37,6 +37,7 @@ class Proposal(Base):
     rfp_pages = Column(JSON, default=list)
     client_name = Column(String, default="")
     client_intel = Column(JSON, default=dict)
+    content_hash = Column(String, default="")
     status = Column(String, default="draft")  # draft, parsing, analyzed, ready, shared
     selected_strategy = Column(String, nullable=True)
     living_proposal_data = Column(JSON, nullable=True)

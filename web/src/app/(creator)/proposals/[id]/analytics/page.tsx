@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, use } from "react";
-import { motion } from "motion/react";
+import { useEffect, useRef, useState, use } from "react";
+import { motion, AnimatePresence } from "motion/react";
 import {
   Eye,
   Clock,
@@ -17,6 +17,9 @@ import {
   Loader2,
   ExternalLink,
   Share2,
+  Wifi,
+  WifiOff,
+  Activity,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ShareDialog } from "@/components/ShareDialog";
 import { apiFetch } from "@/lib/api";
+import { createReconnectingWS } from "@/lib/ws";
 
 // ─── Types ──────────────────────────────────────────────
 
@@ -59,6 +63,22 @@ interface InsightsData {
   summary: string;
   key_observations: string[];
   recommendations: string[];
+}
+
+interface LiveEvent {
+  id: string;
+  event: string;
+  timestamp: string;
+  // toggle
+  feature_name?: string;
+  enabled?: boolean;
+  cost_impact?: string;
+  new_total?: string;
+  // question
+  message?: string;
+  ai_response?: string;
+  // section_view
+  section?: string;
 }
 
 // ─── Mock Data ──────────────────────────────────────────
@@ -155,6 +175,12 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
+  // Live feed state
+  const [clientOnline, setClientOnline] = useState(false);
+  const [liveEvents, setLiveEvents] = useState<LiveEvent[]>([]);
+  const liveEventCounter = useRef(0);
+  const [wsSlug, setWsSlug] = useState<string | null>(null);
+
   // Fetch analytics data
   useEffect(() => {
     async function load() {
@@ -163,6 +189,7 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
           `/api/proposals/${proposalId}/analytics`
         );
         setAnalytics(data);
+        if (data.slug) setWsSlug(data.slug);
 
         // If no real data, fall back to mock
         if (data.total_views === 0 && data.total_toggles === 0) {
@@ -200,6 +227,53 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
     }
     if (!loading) loadInsights();
   }, [proposalId, loading, usingMock]);
+
+  // WebSocket connection for real-time team updates
+  useEffect(() => {
+    if (!wsSlug) return;
+    const slug = wsSlug;
+
+    const ws = createReconnectingWS(
+      `/ws/proposal/${slug}/team`,
+      (msg) => {
+        const event = msg.event as string;
+
+        if (event === "client_connected" || event === "client_heartbeat") {
+          setClientOnline(true);
+        } else if (event === "client_disconnected") {
+          setClientOnline(false);
+        } else if (event === "client_status") {
+          setClientOnline(!!(msg as Record<string, unknown>).online);
+        } else if (event === "toggle" || event === "question" || event === "section_view") {
+          const id = `live-${++liveEventCounter.current}`;
+          const liveEvt: LiveEvent = {
+            id,
+            event,
+            timestamp: (msg.timestamp as string) || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            feature_name: msg.feature_name as string | undefined,
+            enabled: msg.enabled as boolean | undefined,
+            cost_impact: msg.cost_impact as string | undefined,
+            new_total: msg.new_total as string | undefined,
+            message: msg.message as string | undefined,
+            ai_response: msg.ai_response as string | undefined,
+            section: msg.section as string | undefined,
+          };
+          setLiveEvents((prev) => [liveEvt, ...prev].slice(0, 50));
+
+          // Optimistically update stats
+          if (event === "toggle") {
+            setAnalytics((prev) => prev ? { ...prev, total_toggles: prev.total_toggles + 1 } : prev);
+          } else if (event === "question") {
+            setAnalytics((prev) => prev ? { ...prev, total_questions: prev.total_questions + 1 } : prev);
+          }
+        }
+      },
+    );
+
+    return () => {
+      ws.close();
+    };
+  }, [wsSlug]);
 
   if (loading) {
     return (
@@ -247,6 +321,30 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {/* Client online status */}
+            <Badge
+              variant="outline"
+              className={clientOnline
+                ? "border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                : "border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500"
+              }
+            >
+              {clientOnline ? (
+                <>
+                  <Wifi className="size-3 mr-1" />
+                  <span className="relative flex size-1.5 mr-1">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full size-1.5 bg-emerald-500" />
+                  </span>
+                  Client viewing
+                </>
+              ) : (
+                <>
+                  <WifiOff className="size-3 mr-1" />
+                  Client offline
+                </>
+              )}
+            </Badge>
             <Button
               variant="outline"
               size="sm"
@@ -303,6 +401,85 @@ export default function AnalyticsPage({ params }: { params: Promise<{ id: string
             );
           })}
         </div>
+
+        {/* ── Live Feed ─────────────────────────────────── */}
+        <AnimatePresence>
+          {liveEvents.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+            >
+              <Card className="bg-white dark:bg-[#1e293b] border-slate-200 dark:border-slate-700 border-l-2 border-l-emerald-500">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Activity className="size-4 text-emerald-500" />
+                    <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      Live Activity
+                    </h2>
+                    <span className="relative flex size-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full size-2 bg-emerald-500" />
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto">
+                    {liveEvents.slice(0, 10).map((evt) => (
+                      <motion.div
+                        key={evt.id}
+                        initial={{ opacity: 0, x: -10 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        className="flex items-center gap-3 text-sm rounded-md bg-slate-50 dark:bg-slate-800/40 px-3 py-2"
+                      >
+                        <span className="shrink-0 text-xs font-mono text-slate-400 dark:text-slate-500 w-12">
+                          {evt.timestamp}
+                        </span>
+                        {evt.event === "toggle" && (
+                          <>
+                            {evt.enabled ? (
+                              <div className="shrink-0 flex items-center justify-center size-5 rounded-full bg-emerald-100 dark:bg-emerald-500/15">
+                                <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
+                              </div>
+                            ) : (
+                              <div className="shrink-0 flex items-center justify-center size-5 rounded-full bg-red-100 dark:bg-red-500/15">
+                                <X className="size-3 text-red-600 dark:text-red-400" />
+                              </div>
+                            )}
+                            <span className="text-xs text-slate-600 dark:text-slate-300">
+                              Toggled <strong>{evt.feature_name}</strong> {evt.enabled ? "ON" : "OFF"}
+                            </span>
+                            <span className={`ml-auto text-xs font-mono ${evt.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+                              {evt.cost_impact}
+                            </span>
+                          </>
+                        )}
+                        {evt.event === "question" && (
+                          <>
+                            <div className="shrink-0 flex items-center justify-center size-5 rounded-full bg-amber-100 dark:bg-amber-500/15">
+                              <MessageSquare className="size-3 text-amber-600 dark:text-amber-400" />
+                            </div>
+                            <span className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                              Asked: &ldquo;{evt.message?.slice(0, 60)}{(evt.message?.length ?? 0) > 60 ? "..." : ""}&rdquo;
+                            </span>
+                          </>
+                        )}
+                        {evt.event === "section_view" && (
+                          <>
+                            <div className="shrink-0 flex items-center justify-center size-5 rounded-full bg-blue-100 dark:bg-blue-500/15">
+                              <Eye className="size-3 text-blue-600 dark:text-blue-400" />
+                            </div>
+                            <span className="text-xs text-slate-600 dark:text-slate-300">
+                              Viewing <strong>{evt.section}</strong>
+                            </span>
+                          </>
+                        )}
+                      </motion.div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* ── Middle Row: Heatmap + Toggle History ──────── */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

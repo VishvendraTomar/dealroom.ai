@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { createReconnectingWS } from "@/lib/ws";
 
 // ─── Types ──────────────────────────────────────────────
 
@@ -89,6 +90,32 @@ export function useLiveProposal(slug: string) {
   const [discussions, setDiscussions] = useState<DiscussionMessage[]>([]);
   const [discussing, setDiscussing] = useState(false);
   const impactTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wsRef = useRef<{ close: () => void; send: (d: Record<string, unknown>) => void } | null>(null);
+
+  // WebSocket connection + heartbeat
+  useEffect(() => {
+    const ws = createReconnectingWS(
+      `/ws/proposal/${slug}/client`,
+      () => {}, // Client doesn't need to handle incoming messages
+    );
+    wsRef.current = ws;
+
+    // Heartbeat every 10 seconds
+    const hb = setInterval(() => {
+      ws.send({ event: "ping" });
+    }, 10000);
+
+    return () => {
+      clearInterval(hb);
+      ws.close();
+      wsRef.current = null;
+    };
+  }, [slug]);
+
+  // Send section_view via WebSocket (called by IntersectionObserver in the page)
+  const sendSectionView = useCallback((sectionName: string) => {
+    wsRef.current?.send({ event: "section_view", section: sectionName });
+  }, []);
 
   // Fetch proposal on mount
   useEffect(() => {
@@ -208,5 +235,6 @@ export function useLiveProposal(slug: string) {
     discussions,
     sendMessage,
     discussing,
+    sendSectionView,
   };
 }

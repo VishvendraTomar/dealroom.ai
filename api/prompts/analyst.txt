@@ -4,6 +4,7 @@ Your job: Extract every functional and non-functional requirement from this RFP.
 
 Output ONLY valid JSON with this exact structure:
 {
+  "project_name": "The name of the project or client described in the RFP (e.g. 'Atomic Calendar', 'HealthSync Platform')",
   "requirements": [
     {"id": "REQ-001", "description": "...", "type": "functional|non-functional", "page": 1, "priority_hint": "must|should|could"}
   ],

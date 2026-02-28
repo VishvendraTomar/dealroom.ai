@@ -1,11 +1,12 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import case, func, select
+from sqlalchemy import case, delete as sql_delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.database import (
+    AnalysisState,
     AnalyticsEvent,
     Discussion,
     Proposal,
@@ -90,12 +91,34 @@ async def list_proposals(
     for row in disc_rows:
         disc_map[row.proposal_id] = row.questions or 0
 
-    # ── 4. Merge into response ─────────────────────────────
+    # ── 4. Batch load analysis states for cost fallback ─────
+    analysis_stmt = (
+        select(AnalysisState.proposal_id, AnalysisState.strategies)
+        .where(AnalysisState.proposal_id.in_(ids))
+    )
+    analysis_rows = await db.execute(analysis_stmt)
+    analysis_map: dict[str, dict] = {}
+    for row in analysis_rows:
+        analysis_map[row.proposal_id] = row.strategies or {}
+
+    # ── 5. Merge into response ─────────────────────────────
     result = []
     for p in proposals:
         lpd = p.living_proposal_data or {}
-        total_cost = lpd.get("total_cost") or lpd.get("totalCost")
-        timeline = lpd.get("timeline_weeks") or lpd.get("timelineWeeks")
+        totals = lpd.get("totals", {})
+        total_cost = totals.get("total_cost")
+        timeline = totals.get("timeline_weeks")
+
+        # Fallback for "analyzed" proposals: read from strategies
+        if total_cost is None:
+            strategies = analysis_map.get(p.id, {})
+            strat_key = p.selected_strategy or "balanced"
+            strat = strategies.get(strat_key) or strategies.get("balanced") or {}
+            if not strat and strategies:
+                strat = next(iter(strategies.values()), {})
+            total_cost = strat.get("total_cost") if isinstance(strat, dict) else None
+            timeline = timeline or (strat.get("timeline_weeks") if isinstance(strat, dict) else None)
+
         strategy = p.selected_strategy
 
         eng = analytics_map.get(p.id, {"views": 0, "toggles": 0})
@@ -133,6 +156,10 @@ async def share_proposal(
     row = await db.execute(stmt)
     proposal = row.scalar_one_or_none()
     if not proposal:
+        stmt = select(Proposal).where(Proposal.slug == proposal_id)
+        row = await db.execute(stmt)
+        proposal = row.scalar_one_or_none()
+    if not proposal:
         raise HTTPException(status_code=404, detail="Proposal not found")
 
     proposal.status = "shared"
@@ -140,3 +167,53 @@ async def share_proposal(
     await db.commit()
 
     return {"status": "shared", "shared_at": proposal.shared_at.isoformat()}
+
+
+@router.delete("/api/proposals/cleanup")
+async def cleanup_stale(db: AsyncSession = Depends(get_db)):
+    """Remove stale draft/analyzing proposals older than 1 hour."""
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=1)
+    stale_statuses = ["draft", "parsing", "analyzing", "analyzed"]
+
+    stmt = select(Proposal).where(
+        Proposal.status.in_(stale_statuses),
+        Proposal.created_at < cutoff,
+    )
+    rows = await db.execute(stmt)
+    stale = rows.scalars().all()
+
+    deleted = 0
+    for p in stale:
+        await db.execute(sql_delete(AnalyticsEvent).where(AnalyticsEvent.proposal_id == p.id))
+        await db.execute(sql_delete(Discussion).where(Discussion.proposal_id == p.id))
+        await db.execute(sql_delete(AnalysisState).where(AnalysisState.proposal_id == p.id))
+        await db.delete(p)
+        deleted += 1
+
+    await db.commit()
+    return {"status": "ok", "deleted": deleted}
+
+
+@router.delete("/api/proposals/{proposal_id}")
+async def delete_proposal(
+    proposal_id: str, db: AsyncSession = Depends(get_db)
+):
+    """Delete a proposal and all related records."""
+    stmt = select(Proposal).where(Proposal.id == proposal_id)
+    row = await db.execute(stmt)
+    proposal = row.scalar_one_or_none()
+    if not proposal:
+        stmt = select(Proposal).where(Proposal.slug == proposal_id)
+        row = await db.execute(stmt)
+        proposal = row.scalar_one_or_none()
+    if not proposal:
+        raise HTTPException(status_code=404, detail="Proposal not found")
+
+    pid = proposal.id
+    await db.execute(sql_delete(AnalyticsEvent).where(AnalyticsEvent.proposal_id == pid))
+    await db.execute(sql_delete(Discussion).where(Discussion.proposal_id == pid))
+    await db.execute(sql_delete(AnalysisState).where(AnalysisState.proposal_id == pid))
+    await db.delete(proposal)
+    await db.commit()
+
+    return {"status": "deleted", "id": pid}
