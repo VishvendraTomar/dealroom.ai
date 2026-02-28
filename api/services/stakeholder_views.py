@@ -128,7 +128,7 @@ def _cfo_view(proposal_data, totals, feature_tree, confidence, total_cost, timel
                 "title": "Financial Risk Assessment",
                 "priority": 3,
                 "content_type": "risk_financial",
-                "buffer_amount": round(total_cost * 0.1),
+                "buffer_amount": round(total_cost * 0.3),
             },
             {
                 "id": "comparison",

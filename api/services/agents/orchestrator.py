@@ -14,6 +14,7 @@ from services.agents.architect import run_architect, challenge_analyst, respond_
 from services.agents.estimator import run_estimator, challenge_architect
 from services.agents.devils_advocate import run_devils_advocate
 from services.estimation_validator import enrich_module_features
+from services.feasibility_checker import check_feasibility
 from services.win_probability import calculate_win_probability
 
 CACHE_DIR = API_DIR / "data" / "demo_cache"
@@ -22,6 +23,13 @@ CACHE_DIR = API_DIR / "data" / "demo_cache"
 _analysis_events: dict[str, list[dict]] = {}
 _interventions: dict[str, list[dict]] = {}
 _running: dict[str, bool] = {}
+
+# Ask-back mechanism: pipeline pause/resume
+_ask_back_events: dict[str, asyncio.Event] = {}
+_ask_back_responses: dict[str, dict] = {}
+_ask_back_pending: dict[str, list[dict]] = {}
+
+ASK_BACK_TIMEOUT = 300  # 5 minutes
 
 
 def get_events(session_id: str) -> list[dict]:
@@ -34,6 +42,28 @@ def add_intervention(session_id: str, intervention: dict):
 
 def is_running(session_id: str) -> bool:
     return _running.get(session_id, False)
+
+
+def submit_ask_back_response(session_id: str, response: dict):
+    """Called by the API endpoint when user responds to an ask-back question."""
+    _ask_back_responses.setdefault(session_id, {})
+    qid = response.get("question_id", "")
+    _ask_back_responses[session_id][qid] = response.get("answer")
+
+    # Check if all pending questions have been answered
+    pending = _ask_back_pending.get(session_id, [])
+    answered_ids = set(_ask_back_responses.get(session_id, {}).keys())
+    pending_ids = {q["question_id"] for q in pending}
+
+    if pending_ids and pending_ids.issubset(answered_ids):
+        event = _ask_back_events.get(session_id)
+        if event:
+            event.set()
+
+
+def get_pending_ask_backs(session_id: str) -> list[dict]:
+    """Return unanswered ask-back questions for a session (for SSE reconnect recovery)."""
+    return _ask_back_pending.get(session_id, [])
 
 
 def _rfp_hash(rfp_text: str) -> str:
@@ -77,11 +107,51 @@ def _save_cache(rfp_text: str, data: dict):
         pass  # Non-critical — caching is best-effort
 
 
+async def _wait_for_ask_back(
+    session_id: str,
+    questions: list[dict],
+    events: list[dict],
+) -> dict:
+    """Emit ask-back SSE events and wait for user responses.
+
+    Returns dict mapping question_id -> answer.
+    Raises asyncio.TimeoutError if user doesn't respond in time.
+    """
+    _ask_back_events[session_id] = asyncio.Event()
+    _ask_back_responses.setdefault(session_id, {})
+    _ask_back_pending[session_id] = questions
+
+    # Emit SSE events for each question
+    for q in questions:
+        events.append({
+            "event": "ask_back",
+            "agent": "system",
+            "question_id": q["question_id"],
+            "question_type": q["type"],
+            "question": q["question"],
+            "context": q.get("context", ""),
+            "options": q.get("options", []),
+        })
+
+    try:
+        await asyncio.wait_for(
+            _ask_back_events[session_id].wait(),
+            timeout=ASK_BACK_TIMEOUT,
+        )
+        return _ask_back_responses.get(session_id, {})
+    finally:
+        _ask_back_events.pop(session_id, None)
+        _ask_back_pending.pop(session_id, None)
+
+
 async def _replay_cached(session_id: str, cached: dict):
     """Replay cached events with small delays for a realistic War Room feel."""
     events = _analysis_events[session_id]
 
     for evt in cached.get("events", []):
+        # Skip ask-back events during replay (already answered)
+        if evt.get("event") == "ask_back":
+            continue
         events.append(evt)
         # Small delay to make the stream feel real in the UI
         event_type = evt.get("event", "")
@@ -315,6 +385,243 @@ async def run_analysis(session_id: str):
                 "text": f"Feature enrichment skipped: {e}",
             })
 
+        # ── Feasibility Gateway ─────────────────────────────
+        feasibility_data = None
+        try:
+            enriched_for_check = architect_result.get("_enriched_modules", [])
+            if enriched_for_check:
+                feasibility_result = check_feasibility(enriched_for_check, analyst_result)
+                mvp = feasibility_result.mvp_floor
+
+                # Emit MVP floor insight
+                if mvp.feature_count > 0:
+                    events.append({
+                        "event": "agent_insight",
+                        "agent": "system",
+                        "text": (
+                            f"MVP floor: {mvp.feature_count} must-have features across "
+                            f"{mvp.module_count} modules = {mvp.must_have_hours:.0f}h "
+                            f"→ ${mvp.must_have_cost:,.0f} / "
+                            f"{mvp.must_have_weeks:.1f} weeks ({mvp.team_size} team)"
+                        ),
+                    })
+
+                # Step A: Handle missing constraints
+                if feasibility_result.missing_constraints:
+                    ask_back_questions = []
+
+                    if "budget" in feasibility_result.missing_constraints:
+                        ask_back_questions.append({
+                            "question_id": "budget_constraint",
+                            "type": "budget",
+                            "question": "No budget was specified in the RFP. What is the client's approximate budget range?",
+                            "context": (
+                                f"Based on scope ({mvp.feature_count} must-have features), "
+                                f"the minimum viable cost is ${mvp.must_have_cost:,.0f}."
+                            ),
+                            "options": [
+                                {"id": "under_mvp", "label": f"Under ${mvp.must_have_cost * 0.5:,.0f}", "value": {"low": 0, "high": mvp.must_have_cost * 0.5}},
+                                {"id": "around_mvp", "label": f"${mvp.must_have_cost * 0.5:,.0f} – ${mvp.must_have_cost:,.0f}", "value": {"low": mvp.must_have_cost * 0.5, "high": mvp.must_have_cost}},
+                                {"id": "comfortable", "label": f"${mvp.must_have_cost:,.0f} – ${mvp.must_have_cost * 1.5:,.0f}", "value": {"low": mvp.must_have_cost, "high": mvp.must_have_cost * 1.5}},
+                                {"id": "flexible", "label": f"Over ${mvp.must_have_cost * 1.5:,.0f}", "value": {"low": mvp.must_have_cost * 1.5, "high": mvp.must_have_cost * 2.5}},
+                                {"id": "no_constraint", "label": "Unknown / Skip", "value": None},
+                            ],
+                        })
+
+                    if "timeline" in feasibility_result.missing_constraints:
+                        ask_back_questions.append({
+                            "question_id": "timeline_constraint",
+                            "type": "timeline",
+                            "question": "No timeline was specified in the RFP. What is the expected delivery timeframe?",
+                            "context": (
+                                f"The minimum viable timeline for must-have features is "
+                                f"{mvp.must_have_weeks:.1f} weeks with a {mvp.team_size} team."
+                            ),
+                            "options": [
+                                {"id": "very_tight", "label": f"Under {max(2, int(mvp.must_have_weeks * 0.5))} weeks", "value": {"weeks_low": 0, "weeks_high": max(2, mvp.must_have_weeks * 0.5)}},
+                                {"id": "tight", "label": f"{int(mvp.must_have_weeks * 0.5)}–{int(mvp.must_have_weeks)} weeks", "value": {"weeks_low": mvp.must_have_weeks * 0.5, "weeks_high": mvp.must_have_weeks}},
+                                {"id": "standard", "label": f"{int(mvp.must_have_weeks)}–{int(mvp.must_have_weeks * 1.5)} weeks", "value": {"weeks_low": mvp.must_have_weeks, "weeks_high": mvp.must_have_weeks * 1.5}},
+                                {"id": "comfortable", "label": f"Over {int(mvp.must_have_weeks * 1.5)} weeks", "value": {"weeks_low": mvp.must_have_weeks * 1.5, "weeks_high": mvp.must_have_weeks * 2.5}},
+                                {"id": "no_constraint", "label": "No deadline / Skip", "value": None},
+                            ],
+                        })
+
+                    if ask_back_questions:
+                        try:
+                            responses = await _wait_for_ask_back(session_id, ask_back_questions, events)
+
+                            # Incorporate budget response
+                            budget_answer = responses.get("budget_constraint")
+                            if budget_answer and isinstance(budget_answer, dict):
+                                feasibility_result.budget_constraint.detection_type = "explicit"
+                                feasibility_result.budget_constraint.amount_low = budget_answer.get("low")
+                                feasibility_result.budget_constraint.amount_high = budget_answer.get("high")
+                                feasibility_result.budget_constraint.confidence = 1.0
+                                high = budget_answer.get("high")
+                                if high is not None and mvp.must_have_cost > 0:
+                                    feasibility_result.budget_feasible = high >= mvp.must_have_cost * 0.6
+                                    feasibility_result.budget_gap = high - mvp.must_have_cost
+
+                            # Incorporate timeline response
+                            timeline_answer = responses.get("timeline_constraint")
+                            if timeline_answer and isinstance(timeline_answer, dict):
+                                feasibility_result.timeline_constraint.detection_type = "explicit"
+                                feasibility_result.timeline_constraint.weeks_low = timeline_answer.get("weeks_low")
+                                feasibility_result.timeline_constraint.weeks_high = timeline_answer.get("weeks_high")
+                                feasibility_result.timeline_constraint.confidence = 1.0
+                                high_w = timeline_answer.get("weeks_high")
+                                if high_w is not None and mvp.must_have_weeks > 0:
+                                    feasibility_result.timeline_feasible = high_w >= mvp.must_have_weeks * 0.5
+                                    feasibility_result.timeline_gap = high_w - mvp.must_have_weeks
+
+                            events.append({
+                                "event": "agent_insight",
+                                "agent": "system",
+                                "text": "Constraints received. Rechecking feasibility…",
+                            })
+                        except asyncio.TimeoutError:
+                            events.append({
+                                "event": "agent_insight",
+                                "agent": "system",
+                                "text": "No response within timeout. Proceeding without budget/timeline constraints.",
+                            })
+
+                # Step B: Handle infeasibility
+                is_infeasible = (
+                    feasibility_result.budget_feasible is False
+                    or feasibility_result.timeline_feasible is False
+                )
+
+                if is_infeasible:
+                    alert_parts = []
+                    if feasibility_result.budget_feasible is False:
+                        bh = feasibility_result.budget_constraint.amount_high
+                        alert_parts.append(
+                            f"Budget ${bh:,.0f} vs MVP minimum ${mvp.must_have_cost:,.0f} "
+                            f"(shortfall: ${abs(feasibility_result.budget_gap or 0):,.0f})"
+                        )
+                    if feasibility_result.timeline_feasible is False:
+                        th = feasibility_result.timeline_constraint.weeks_high
+                        alert_parts.append(
+                            f"Timeline {th:.0f}w vs MVP minimum {mvp.must_have_weeks:.1f}w "
+                            f"(shortfall: {abs(feasibility_result.timeline_gap or 0):.1f}w)"
+                        )
+
+                    events.append({
+                        "event": "infeasible_alert",
+                        "agent": "system",
+                        "alerts": alert_parts,
+                        "mvp_cost": mvp.must_have_cost,
+                        "mvp_weeks": mvp.must_have_weeks,
+                        "mvp_features": mvp.feature_count,
+                        "recommendations": feasibility_result.recommendations,
+                    })
+
+                    # Ask user how to proceed
+                    try:
+                        decision_responses = await _wait_for_ask_back(
+                            session_id,
+                            [{
+                                "question_id": "feasibility_decision",
+                                "type": "feasibility_decision",
+                                "question": "The stated constraints are below the minimum viable project. How would you like to proceed?",
+                                "context": " | ".join(alert_parts),
+                                "options": [
+                                    {"id": "proceed_anyway", "label": "Proceed Anyway", "description": "Generate strategies acknowledging constraints may not be met"},
+                                    {"id": "reduce_scope", "label": "Reduce Scope to MVP", "description": "Focus estimator on must-have features only"},
+                                    {"id": "ignore_constraints", "label": "Ignore Constraints", "description": "Remove budget/timeline limits and estimate full scope"},
+                                ],
+                            }],
+                            events,
+                        )
+
+                        decision = decision_responses.get("feasibility_decision", "proceed_anyway")
+                        if decision == "reduce_scope":
+                            _interventions.setdefault(session_id, []).append({
+                                "type": "preset",
+                                "value": "Focus on MVP features only, defer nice-to-haves to Phase 2",
+                            })
+                            events.append({
+                                "event": "agent_insight",
+                                "agent": "system",
+                                "text": "Scope reduced to MVP. Estimator will focus on must-have features only.",
+                            })
+                        elif decision == "ignore_constraints":
+                            events.append({
+                                "event": "agent_insight",
+                                "agent": "system",
+                                "text": "Budget/timeline constraints removed. Estimating full scope.",
+                            })
+                        else:
+                            events.append({
+                                "event": "agent_insight",
+                                "agent": "system",
+                                "text": "Proceeding with full estimation. Strategies will note constraint gaps.",
+                            })
+                    except asyncio.TimeoutError:
+                        events.append({
+                            "event": "agent_insight",
+                            "agent": "system",
+                            "text": "No decision received. Proceeding with standard estimation.",
+                        })
+                else:
+                    # Feasible or no constraints — brief confirmation
+                    if feasibility_result.budget_feasible is True or feasibility_result.timeline_feasible is True:
+                        parts = []
+                        if feasibility_result.budget_feasible is True:
+                            parts.append("budget")
+                        if feasibility_result.timeline_feasible is True:
+                            parts.append("timeline")
+                        events.append({
+                            "event": "agent_insight",
+                            "agent": "system",
+                            "text": f"Feasibility check passed: {' and '.join(parts)} constraints are achievable.",
+                        })
+
+                    # Emit warnings for tight constraints
+                    for rec in feasibility_result.recommendations:
+                        events.append({
+                            "event": "agent_flag",
+                            "agent": "system",
+                            "type": "constraint_warning",
+                            "severity": "medium",
+                            "message": rec,
+                        })
+
+                # Store feasibility data for downstream use
+                feasibility_data = {
+                    "mvp_cost": mvp.must_have_cost,
+                    "mvp_weeks": mvp.must_have_weeks,
+                    "mvp_features": mvp.feature_count,
+                    "budget_feasible": feasibility_result.budget_feasible,
+                    "timeline_feasible": feasibility_result.timeline_feasible,
+                    "budget_status": feasibility_result.budget_status,
+                    "timeline_status": feasibility_result.timeline_status,
+                    "budget_gap": feasibility_result.budget_gap,
+                    "timeline_gap": feasibility_result.timeline_gap,
+                }
+                architect_result["_feasibility"] = feasibility_data
+
+                # Evolution trail
+                evolution_trail.append({
+                    "phase": "feasibility",
+                    "agent": "system",
+                    "key_changes": [
+                        {
+                            "field": "mvp_floor",
+                            "value": f"${mvp.must_have_cost:,.0f} / {mvp.must_have_weeks:.1f}w",
+                            "reason": "Minimum viable project from enriched features",
+                        },
+                    ],
+                })
+
+        except Exception as e:
+            events.append({
+                "event": "agent_insight",
+                "agent": "system",
+                "text": f"Feasibility check skipped: {e}",
+            })
+
         interventions = _interventions.get(session_id, [])
 
         # ── Agent 3: Estimator ───────────────────────────────
@@ -453,6 +760,9 @@ async def run_analysis(session_id: str):
     finally:
         _running[session_id] = False
         _interventions.pop(session_id, None)
+        _ask_back_events.pop(session_id, None)
+        _ask_back_responses.pop(session_id, None)
+        _ask_back_pending.pop(session_id, None)
 
 
 async def _save_to_db(

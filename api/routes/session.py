@@ -8,11 +8,14 @@ from sse_starlette.sse import EventSourceResponse
 
 from models.database import AnalysisState, Proposal, get_db
 from models.schemas import InterventionRequest
+from models.schemas import AskBackResponse
 from services.agents.orchestrator import (
     add_intervention,
     get_events,
+    get_pending_ask_backs,
     is_running,
     run_analysis,
+    submit_ask_back_response,
 )
 
 router = APIRouter()
@@ -117,6 +120,26 @@ async def intervene(session_id: str, body: InterventionRequest):
     """Submit a preset intervention to inject into the agent context."""
     add_intervention(session_id, {"type": body.type, "value": body.value})
     return {"status": "intervention_received", "value": body.value}
+
+
+@router.post("/api/session/{session_id}/ask-back")
+async def respond_to_ask_back(session_id: str, body: AskBackResponse):
+    """Submit a response to an ask-back question from the feasibility gateway."""
+    if not is_running(session_id):
+        raise HTTPException(status_code=400, detail="No analysis running for this session")
+
+    submit_ask_back_response(session_id, {
+        "question_id": body.question_id,
+        "answer": body.answer,
+    })
+
+    return {"status": "response_received", "question_id": body.question_id}
+
+
+@router.get("/api/session/{session_id}/ask-backs")
+async def get_ask_backs(session_id: str):
+    """Get pending ask-back questions for a session (for SSE reconnect recovery)."""
+    return {"pending": get_pending_ask_backs(session_id)}
 
 
 @router.get("/api/session/{session_id}/intel")

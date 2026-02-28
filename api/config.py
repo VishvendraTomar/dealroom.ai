@@ -9,8 +9,8 @@ UPLOADS_DIR = API_DIR / "uploads"
 PROMPTS_DIR = API_DIR / "prompts"
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-MODEL_MAIN = "openai/gpt-4o"
-MODEL_FAST = "openai/gpt-4o-mini"
+MODEL_MAIN = "anthropic/claude-sonnet-4"
+MODEL_FAST = "openai/gpt-4.1-mini"
 
 
 class Settings(BaseSettings):

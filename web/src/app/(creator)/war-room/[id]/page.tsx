@@ -56,6 +56,21 @@ interface AgentMessage {
   recommendation?: string;
 }
 
+interface AskBackOption {
+  id: string;
+  label: string;
+  description?: string;
+  value?: unknown;
+}
+
+interface AskBackQuestion {
+  question_id: string;
+  question_type: "budget" | "timeline" | "feasibility_decision";
+  question: string;
+  context: string;
+  options: AskBackOption[];
+}
+
 interface ConfidenceScores {
   requirements: number;
   tech_stack: number;
@@ -173,6 +188,7 @@ export default function WarRoomPage() {
   const [started, setStarted] = useState(false);
   const [isReplay, setIsReplay] = useState(false);
   const [interventionSent, setInterventionSent] = useState<string | null>(null);
+  const [askBackQuestions, setAskBackQuestions] = useState<AskBackQuestion[]>([]);
   const [sseStatus, setSseStatus] = useState<"connected" | "reconnecting" | "failed">("connected");
   const sseErrorCount = useRef(0);
   const sseHadSuccess = useRef(false);
@@ -297,6 +313,24 @@ export default function WarRoomPage() {
             area: evt.area as string,
             recommendation: evt.recommendation as string,
           });
+        // ── Feasibility: Ask-back & Infeasibility ────────
+        } else if (eventName === "ask_back") {
+          const q: AskBackQuestion = {
+            question_id: evt.question_id as string,
+            question_type: evt.question_type as AskBackQuestion["question_type"],
+            question: evt.question as string,
+            context: (evt.context as string) || "",
+            options: (evt.options as AskBackOption[]) || [],
+          };
+          setAskBackQuestions((prev) => [...prev, q]);
+        } else if (eventName === "infeasible_alert") {
+          const alerts = (evt.alerts as string[]) || [];
+          addMessage({
+            agent: "analyst",
+            type: "flag",
+            text: alerts.join(" | "),
+            severity: "critical",
+          });
         // ── Innovation: Win Probability ─────────────────
         } else if (eventName === "win_probability") {
           setWinProbability({
@@ -380,6 +414,17 @@ export default function WarRoomPage() {
       });
       setInterventionSent(value);
       setTimeout(() => setInterventionSent(null), 2000);
+    },
+    [sessionId]
+  );
+
+  const submitAskBack = useCallback(
+    async (questionId: string, answer: unknown) => {
+      await apiFetch(`/api/session/${sessionId}/ask-back`, {
+        method: "POST",
+        body: JSON.stringify({ question_id: questionId, answer }),
+      });
+      setAskBackQuestions((prev) => prev.filter((q) => q.question_id !== questionId));
     },
     [sessionId]
   );
@@ -722,6 +767,91 @@ export default function WarRoomPage() {
                 <AnimatePresence initial={false}>
                   {messages.map((msg) => renderMessage(msg))}
                 </AnimatePresence>
+
+                {/* Ask-back cards (feasibility gateway) */}
+                <AnimatePresence>
+                  {askBackQuestions.map((q) => (
+                    <motion.div
+                      key={q.question_id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className={`rounded-lg border-2 p-4 ${
+                        q.question_type === "feasibility_decision"
+                          ? "border-red-500/40 bg-red-50 dark:bg-red-500/10"
+                          : "border-amber-500/40 bg-amber-50 dark:bg-amber-500/10"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <AlertTriangle
+                          className={`size-4 ${
+                            q.question_type === "feasibility_decision"
+                              ? "text-red-500 dark:text-red-400"
+                              : "text-amber-500 dark:text-amber-400"
+                          }`}
+                        />
+                        <Badge
+                          className={`text-[10px] px-1.5 py-0 ${
+                            q.question_type === "feasibility_decision"
+                              ? "bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30"
+                              : "bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                          }`}
+                        >
+                          {q.question_type === "feasibility_decision"
+                            ? "DECISION REQUIRED"
+                            : "INPUT NEEDED"}
+                        </Badge>
+                      </div>
+                      <p className="text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+                        {q.question}
+                      </p>
+                      {q.context && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                          {q.context}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {q.options.map((opt) => (
+                          <Button
+                            key={opt.id}
+                            variant="outline"
+                            size="sm"
+                            className={`transition-colors ${
+                              q.question_type === "feasibility_decision"
+                                ? opt.id === "reduce_scope"
+                                  ? "border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20"
+                                  : opt.id === "ignore_constraints"
+                                  ? "border-slate-400/50 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
+                                  : "border-blue-500/50 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/20"
+                                : "border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/20"
+                            }`}
+                            onClick={() =>
+                              submitAskBack(q.question_id, opt.value ?? opt.id)
+                            }
+                          >
+                            {opt.label}
+                          </Button>
+                        ))}
+                      </div>
+                      {q.question_type === "feasibility_decision" && (
+                        <div className="mt-2 flex flex-col gap-1">
+                          {q.options
+                            .filter((o) => o.description)
+                            .map((o) => (
+                              <p
+                                key={o.id}
+                                className="text-[10px] text-slate-400 dark:text-slate-500"
+                              >
+                                <span className="font-medium">{o.label}:</span>{" "}
+                                {o.description}
+                              </p>
+                            ))}
+                        </div>
+                      )}
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+
                 <div ref={streamEndRef} />
               </div>
             </ScrollArea>

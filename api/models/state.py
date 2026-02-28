@@ -9,8 +9,8 @@ class ProposalState(TypedDict, total=False):
     compliance_needs: list[str]
     ambiguities: list[dict]
     contradictions: list[dict]
-    budget_signals: list[str]
-    timeline_signals: list[str]
+    budget_signals: dict
+    timeline_signals: dict
     user_interventions: list[dict]
     confirmed_assumptions: list[dict]
     tech_stack: dict
@@ -27,6 +27,9 @@ class ProposalState(TypedDict, total=False):
     prototype_config: dict
     current_phase: str
     agent_messages: list[dict]
+    # Innovation: Feasibility Gateway
+    feasibility_result: dict
+    ask_back_responses: dict
     # Innovation: Adversarial debate
     debate_history: list[dict]
     # Innovation: Devil's Advocate

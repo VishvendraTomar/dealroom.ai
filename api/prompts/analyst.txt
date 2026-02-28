@@ -87,6 +87,45 @@ SOC2:  "security audit", "enterprise security", "penetration testing", "SOC2", "
 If detected, add the compliance standard to the compliance_needs array. This triggers additional hours in the estimation.
 
 ═══════════════════════════════════════════════════════════
+BUDGET & TIMELINE DETECTION (CRITICAL — DO NOT SKIP)
+═══════════════════════════════════════════════════════════
+
+You MUST carefully scan the entire RFP for budget and timeline information.
+This is one of the most important things you do. Getting this wrong wastes
+everyone's time — we might generate a $50K proposal for a client with $15K.
+
+BUDGET DETECTION — Search for:
+- Explicit dollar amounts: "$50,000", "50K budget", "budget of fifty thousand"
+- Budget ranges: "$40K-60K", "between 40 and 60 thousand"
+- Indirect signals: "cost-effective", "budget-conscious", "limited budget",
+  "startup budget", "enterprise budget", "well-funded"
+- Comparative signals: "competitive pricing", "within industry standards"
+- Negative signals: "cost is not a primary concern", "quality over cost"
+- Phase budgets: "Phase 1 budget of $30K"
+
+TIMELINE DETECTION — Search for:
+- Explicit dates: "launch by June 2026", "go-live Q3 2026"
+- Duration mentions: "3 months", "12 weeks", "by end of quarter"
+- Urgency signals: "ASAP", "urgent", "fast-track", "tight deadline"
+- Phase timelines: "MVP in 8 weeks, full launch in 6 months"
+- Event-driven: "before the conference in September", "ahead of season"
+- Indirect signals: "phased approach acceptable", "no rush", "flexible timeline"
+
+OUTPUT RULES FOR detection_type:
+- "explicit" → You found specific numbers/dates/durations in the RFP.
+  Extract amount_low/amount_high (budget) or weeks_low/weeks_high (timeline).
+  Example: "$40K-$60K" → detection_type: "explicit", amount_low: 40000, amount_high: 60000
+  Example: "MVP in 3 months" → detection_type: "explicit", weeks_low: 10, weeks_high: 14
+- "indirect" → You found qualitative signals but NO specific numbers.
+  Set amounts to null, use estimated_range/urgency to indicate level.
+  Example: "cost-effective solution" → detection_type: "indirect", estimated_range: "mid-range"
+- "missing" → You found NOTHING about budget or timeline. Set detected: false.
+
+THIS IS CRITICAL: If you find nothing, set detection_type to "missing" and
+detected to false. Do NOT guess or assume. The system will PAUSE and ask the
+presales user to provide this information.
+
+═══════════════════════════════════════════════════════════
 OUTPUT FORMAT — EXACT JSON STRUCTURE
 ═══════════════════════════════════════════════════════════
 
@@ -136,13 +175,23 @@ OUTPUT FORMAT — EXACT JSON STRUCTURE
   ],
   "budget_signals": {
     "detected": true,
-    "indicators": ["Page 12 mentions 'cost-effective solution'", "Emphasis on phased delivery suggests budget constraints"],
-    "estimated_range": "mid-range"
+    "detection_type": "explicit",
+    "indicators": ["Page 12: 'Budget is approximately $50,000'", "Page 15: 'Phase 1 budget cap of $35K'"],
+    "amount_low": 35000,
+    "amount_high": 50000,
+    "currency": "USD",
+    "estimated_range": "mid-range",
+    "notes": "Client explicitly stated ~$50K total budget with $35K Phase 1 cap"
   },
   "timeline_signals": {
     "detected": true,
-    "indicators": ["Page 2: 'MVP within 3 months'"],
-    "urgency": "high"
+    "detection_type": "explicit",
+    "indicators": ["Page 2: 'MVP within 3 months'", "Page 8: 'Go-live before Q3 2026'"],
+    "deadline_date": "2026-09-01",
+    "weeks_low": 10,
+    "weeks_high": 14,
+    "urgency": "high",
+    "notes": "3-month MVP deadline with possible Phase 2 after"
   },
   "total_modules": 8,
   "total_features": 34,
@@ -182,4 +231,7 @@ Before you output, verify:
 □ Are module names EXACTLY matching the 14 known modules? (Critical for downstream matching)
 □ Is the priority distribution reasonable? (Not >70% must_have)
 □ Did I check for HIPAA/GDPR/SOC2 keywords?
+□ Did I thoroughly scan for budget amounts AND timeline/deadline mentions?
+□ Is budget_signals.detection_type set correctly (explicit/indirect/missing)?
+□ Is timeline_signals.detection_type set correctly (explicit/indirect/missing)?
 □ Is my output valid JSON with no markdown formatting?

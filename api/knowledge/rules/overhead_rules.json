@@ -9,7 +9,7 @@
     "7. Documentation = 40h * $20 (fixed)",
     "8. UAT = 50% dev team * 10 days * 8h * $20",
     "9. DevOps = $80 fixed (web) / $60 fixed (mobile)",
-    "10. Buffer = 10% of subtotal",
+    "10. Buffer = 30% of subtotal",
     "11. Total = sum of all above"
   ],
   "simplified_additive": {
