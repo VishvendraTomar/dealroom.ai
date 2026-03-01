@@ -12,6 +12,5 @@ openpyxl
 sse-starlette
 websockets
 httpx
-weasyprint
 pydantic
 pydantic-settings
