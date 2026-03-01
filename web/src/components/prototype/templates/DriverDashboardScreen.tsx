@@ -61,7 +61,7 @@ export function DriverDashboardScreen({
       {/* Today's stats */}
       <div className="mt-4">
         <p className="text-sm font-semibold text-gray-900 mb-2">Today&apos;s Stats</p>
-        <div className={`grid gap-2 ${desktop ? "grid-cols-4" : "grid-cols-4"}`}>
+        <div className="grid gap-2 grid-cols-4">
           {[
             { label: "Deliveries", value: "12", icon: Truck, color: primaryColor },
             { label: "Earnings", value: "₹1,840", icon: CircleDot, color: "#10b981" },

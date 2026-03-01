@@ -6,31 +6,33 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
 const COMPANY = {
-  name: "dealroom.ai",
-  tagline: "AI-Powered Presales Automation",
+  name: "GeekyAnts",
+  tagline: "Design-Driven Product Development",
   description:
-    "We transform static RFP-to-proposal workflows into interactive, intelligent experiences. Our AI-driven platform analyzes requirements, generates proposals, and delivers interactive deliverables that clients can explore and customize in real-time.",
+    "GeekyAnts is a product development studio that builds web and mobile applications for startups and enterprises. With deep expertise in React Native, Next.js, and cloud-native architectures, we transform ideas into production-grade digital products with a focus on design quality and engineering excellence.",
   specialties: [
-    "AI/ML Solutions",
-    "Full-Stack Development",
-    "Cloud Architecture",
-    "Mobile Applications",
-    "Enterprise Integration",
+    "React Native & Cross-Platform Mobile",
+    "Next.js & React Web Applications",
+    "Cloud Architecture (AWS/GCP)",
+    "AI/ML Integration",
+    "Enterprise Solutions",
+    "UI/UX Design Systems",
   ],
   tech_capabilities: [
     "React / Next.js",
-    "Python / FastAPI",
-    "AWS / GCP / Azure",
-    "PostgreSQL / MongoDB",
     "React Native / Flutter",
+    "Node.js / Python / Go",
+    "AWS / GCP / Azure",
+    "PostgreSQL / MongoDB / Redis",
+    "AI/ML / LangChain",
   ],
   key_stats: [
-    { label: "Projects Delivered", value: "200+" },
-    { label: "Client Retention", value: "95%" },
-    { label: "Avg. Delivery Speed", value: "30% faster" },
-    { label: "Team Members", value: "50+" },
+    { label: "Projects Delivered", value: "500+" },
+    { label: "Years in Business", value: "18+" },
+    { label: "Team Members", value: "400+" },
+    { label: "Countries Served", value: "20+" },
   ],
-  certifications: ["ISO 27001", "SOC 2 Type II", "AWS Advanced Partner"],
+  certifications: ["ISO 27001", "SOC 2 Type II", "AWS Advanced Partner", "Google Cloud Partner"],
 };
 
 export function AboutUs() {

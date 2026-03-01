@@ -1,6 +1,10 @@
 # Prototype mapper service
 # Maps RFP modules to screen templates and validates template IDs
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 VALID_TEMPLATES = {
     # Core / Auth
     "splash_screen",
@@ -280,7 +284,7 @@ async def map_modules_to_screens(modules: list[dict]) -> dict:
     Uses the module names and feature names to infer appropriate templates.
     This is a fallback when the LLM doesn't provide prototype_mapping directly.
     """
-    from api.services.dependency_engine import _FEATURE_SCREEN_MAP
+    from services.dependency_engine import _FEATURE_SCREEN_MAP
 
     screens = []
     seen_templates: set[str] = set()

@@ -2,16 +2,20 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR, MODEL_FAST
-from services.agents._llm import call_llm_streaming, extract_json
+from services.agents._llm import call_llm, call_llm_streaming, extract_json
 from services.knowledge_loader import get_knowledge_summary_for_estimator
 from services.validation_layer import validate_module_names, validate_estimates
 from services.calculation_engine import calculate_total_project, generate_three_strategies
-from services.estimation_validator import process_estimator_output
+from services.estimation_validator import process_estimator_output, validate_feature_hours
 
 logger = logging.getLogger(__name__)
+
+# Hard timeout for the LLM streaming call (seconds)
+_LLM_TIMEOUT = 120
 
 # Progress hints emitted at token thresholds so the UI shows activity
 _PROGRESS_HINTS = [
@@ -26,13 +30,378 @@ def _load_prompt() -> str:
     return (PROMPTS_DIR / "estimator.txt").read_text()
 
 
+# ═══════════════════════════════════════════════════════════
+# DETERMINISTIC PATH — builds strategies from enriched modules instantly
+# ═══════════════════════════════════════════════════════════
+
+def _extract_flat_hours(hour_range, key: str = "avg") -> int:
+    """Extract a flat int from a {min, avg, max} range dict or a scalar."""
+    if isinstance(hour_range, dict):
+        return int(hour_range.get(key, hour_range.get("avg", 0)))
+    return int(hour_range or 0)
+
+
+def build_deterministic_estimates(
+    enriched_modules: list[dict],
+    architect_result: dict,
+    analyst_result: dict,
+) -> dict:
+    """Build systems/features/strategies from enriched modules without any LLM call.
+
+    The enriched modules already contain KB-validated hours (min/avg/max ranges).
+    This function:
+    1. Groups modules into systems (using architect metadata or single-system fallback)
+    2. Assigns strategy flags from MoSCoW priority
+    3. Builds the systems array in the exact shape _build_tree_from_systems expects
+    4. Calls process_estimator_output() to get costed strategies
+    5. Computes confidence scores from KB match rates
+    """
+    # ── Step 1: Determine system grouping ──
+    arch_modules = architect_result.get("modules", [])
+    arch_systems = architect_result.get("systems", architect_result.get("apps", []))
+
+    # Build module→system mapping from architect metadata
+    module_system_map: dict[str, dict] = {}
+    if arch_systems and isinstance(arch_systems, list):
+        for sys in arch_systems:
+            sys_name = sys.get("name", sys.get("app_name", "Main Application"))
+            sys_type = sys.get("type", sys.get("app_type", "mobile"))
+            for mod in sys.get("modules", []):
+                mod_name = mod.get("name", "")
+                if mod_name:
+                    module_system_map[mod_name.lower()] = {"name": sys_name, "type": sys_type}
+    else:
+        # Check individual modules for app_id/app_name fields
+        for mod in arch_modules:
+            app_name = mod.get("app_name", "")
+            app_id = mod.get("app_id", "")
+            if app_name or app_id:
+                module_system_map[mod.get("name", "").lower()] = {
+                    "name": app_name or app_id,
+                    "type": mod.get("app_type", "mobile"),
+                }
+
+    # Fallback system name from project
+    project_name = analyst_result.get("project_name", "Application")
+    default_system = {"name": project_name or "Main Application", "type": "mobile"}
+
+    # ── Step 2: Build systems array with flat hours and strategy flags ──
+    systems_dict: dict[str, dict] = {}  # system_name → {name, type, modules: {mod_name → {features}}}
+    flat_features: list[dict] = []
+
+    for enriched_mod in enriched_modules:
+        mod_name = enriched_mod.get("module_name", "Unknown Module")
+        sys_info = module_system_map.get(mod_name.lower(), default_system)
+        sys_name = sys_info["name"]
+        sys_type = sys_info["type"]
+
+        if sys_name not in systems_dict:
+            systems_dict[sys_name] = {"name": sys_name, "type": sys_type, "modules": {}}
+
+        mod_features: list[dict] = []
+        for feat in enriched_mod.get("features", []):
+            priority = feat.get("priority", feat.get("default_priority", "should_have")).lower()
+
+            # Strategy flags from MoSCoW
+            in_conservative = priority in ("must_have", "must")
+            in_balanced = priority in ("must_have", "must", "should_have", "should")
+            in_aggressive = True  # aggressive includes everything
+
+            # Phase assignment
+            phase = 1 if priority in ("must_have", "must", "should_have", "should") else 2
+
+            # Extract flat hours (avg)
+            fe = _extract_flat_hours(feat.get("hours_frontend", 0))
+            be = _extract_flat_hours(feat.get("hours_backend", 0))
+            integ = _extract_flat_hours(feat.get("hours_integration", 0))
+
+            # Generate stable feature ID
+            feat_id = f"{sys_name}-{mod_name}-{feat['name']}".lower().replace(" ", "-").replace("/", "-").replace("&", "and")
+
+            feature_dict = {
+                "id": feat_id,
+                "name": feat["name"],
+                "priority": priority,
+                "complexity": feat.get("complexity", "medium"),
+                "hours_frontend": fe,
+                "hours_backend": be,
+                "hours_integration": integ,
+                "total_hours": fe + be + integ,
+                "confidence": feat.get("confidence", 0.7),
+                "in_conservative": in_conservative,
+                "in_balanced": in_balanced,
+                "in_aggressive": in_aggressive,
+                "phase": phase,
+                "source": feat.get("source", "unknown"),
+                "system": sys_name,
+                "system_type": sys_type,
+                "module": mod_name,
+            }
+
+            mod_features.append(feature_dict)
+            flat_features.append(feature_dict)
+
+        systems_dict[sys_name]["modules"][mod_name] = mod_features
+
+    # Convert systems_dict to the array format expected by _build_tree_from_systems
+    systems: list[dict] = []
+    for sys_name, sys_data in systems_dict.items():
+        modules_arr = []
+        for mod_name, feats in sys_data["modules"].items():
+            modules_arr.append({"name": mod_name, "features": feats})
+        systems.append({
+            "name": sys_data["name"],
+            "type": sys_data["type"],
+            "modules": modules_arr,
+        })
+
+    # ── Step 3: Conservative system scoping ──
+    # Identify "core" systems — those containing must_have features
+    core_systems = set()
+    for feat in flat_features:
+        if feat["in_conservative"]:
+            core_systems.add(feat["system"])
+
+    # If conservative would include ALL systems, limit to systems with the most must_haves
+    if len(core_systems) == len(systems) and len(systems) > 3:
+        must_counts = {}
+        for feat in flat_features:
+            if feat["in_conservative"]:
+                must_counts[feat["system"]] = must_counts.get(feat["system"], 0) + 1
+        sorted_systems = sorted(must_counts.items(), key=lambda x: x[1], reverse=True)
+        core_systems = {s[0] for s in sorted_systems[:max(2, len(sorted_systems) // 2)]}
+
+    # Update conservative flags: only features in core systems
+    for feat in flat_features:
+        if feat["system"] not in core_systems:
+            feat["in_conservative"] = False
+
+    # ── Step 4: Build stub strategies and call process_estimator_output ──
+    estimator_json = {
+        "systems": systems,
+        "features": flat_features,
+        "strategies": {
+            "conservative": {
+                "name": "Conservative",
+                "description": "",
+                "risk_level": "low",
+                "features_included": [f["id"] for f in flat_features if f["in_conservative"]],
+            },
+            "balanced": {
+                "name": "Balanced",
+                "description": "",
+                "risk_level": "medium",
+                "features_included": [f["id"] for f in flat_features if f["in_balanced"]],
+            },
+            "aggressive": {
+                "name": "Aggressive",
+                "description": "",
+                "risk_level": "high",
+                "features_included": [f["id"] for f in flat_features if f["in_aggressive"]],
+            },
+        },
+        "confidence_scores": {},
+    }
+
+    # process_estimator_output does the costing via calculation engine
+    validated = process_estimator_output(estimator_json, enriched_modules)
+
+    # ── Step 5: Compute confidence scores from KB match rates ──
+    kb_count = sum(1 for f in flat_features if f.get("source") in ("knowledge_base", "knowledge_base_auto_added"))
+    total_count = len(flat_features) or 1
+    kb_rate = kb_count / total_count
+
+    # Weighted confidence: KB features = 0.85, LLM-estimated = 0.5
+    avg_confidence = sum(f.get("confidence", 0.5) for f in flat_features) / total_count
+
+    confidence_scores = {
+        "requirements": min(0.95, 0.7 + kb_rate * 0.2),
+        "tech_stack": 0.80,
+        "estimates": round(avg_confidence, 2),
+        "timeline": round(avg_confidence * 0.9, 2),
+        "overall": round(0.6 + kb_rate * 0.25, 2),
+    }
+
+    result = {
+        "systems": systems,
+        "features": flat_features,
+        "strategies": validated.get("strategies", {}),
+        "confidence_scores": confidence_scores,
+        "risks": [],
+        "summary": "",
+    }
+
+    return result
+
+
+async def generate_estimate_narrative(
+    deterministic_result: dict,
+    analyst_result: dict,
+) -> dict:
+    """Lightweight LLM call (~1024 tokens) that generates ONLY narrative content.
+
+    Returns strategy descriptions, risks, and summary. No features or hours.
+    """
+    prompt = (PROMPTS_DIR / "estimator_narrative.txt").read_text()
+
+    strategies = deterministic_result.get("strategies", {})
+    systems = deterministic_result.get("systems", [])
+    system_names = [s["name"] for s in systems]
+
+    # Build minimal context for the LLM — just enough for narratives
+    strategy_summary = {}
+    for key in ("conservative", "balanced", "aggressive"):
+        s = strategies.get(key, {})
+        strategy_summary[key] = {
+            "feature_count": s.get("feature_count", 0),
+            "total_cost": s.get("total_cost", 0),
+            "timeline_weeks": s.get("timeline_weeks", 0),
+            "team_size": s.get("team_size", 0),
+            "risk_level": s.get("risk_level", key),
+        }
+
+    user_content = (
+        f"Systems: {', '.join(system_names)}\n"
+        f"Conservative: {strategy_summary['conservative']['feature_count']} features, "
+        f"${strategy_summary['conservative']['total_cost']:,.0f}, "
+        f"{strategy_summary['conservative']['timeline_weeks']} weeks\n"
+        f"Balanced: {strategy_summary['balanced']['feature_count']} features, "
+        f"${strategy_summary['balanced']['total_cost']:,.0f}, "
+        f"{strategy_summary['balanced']['timeline_weeks']} weeks\n"
+        f"Aggressive: {strategy_summary['aggressive']['feature_count']} features, "
+        f"${strategy_summary['aggressive']['total_cost']:,.0f}, "
+        f"{strategy_summary['aggressive']['timeline_weeks']} weeks\n"
+        f"Compliance: {', '.join(analyst_result.get('compliance_needs', [])) or 'None'}\n"
+        f"Known risks: {len(analyst_result.get('risks', []))}\n"
+        f"Top analyst risks: {json.dumps(analyst_result.get('risks', [])[:3], default=str)}"
+    )
+
+    try:
+        response = await call_llm(
+            prompt, user_content,
+            model=MODEL_FAST, max_tokens=1024, json_mode=True,
+        )
+        return extract_json(response)
+    except Exception as e:
+        logger.warning("Narrative LLM call failed: %s", e)
+        return {
+            "strategies": {
+                "conservative": {"description": "MVP-focused strategy with core systems only."},
+                "balanced": {"description": "Recommended strategy covering all systems with essential features."},
+                "aggressive": {"description": "Full-scope strategy including all features and systems."},
+            },
+            "risks": [],
+            "summary": f"{len(system_names)} systems analyzed across 3 strategies.",
+        }
+
+
 async def run_estimator(
     rfp_text: str,
     analyst_result: dict,
     architect_result: dict,
     interventions: list[dict] | None = None,
 ) -> AsyncGenerator[dict, None]:
-    """Run The Estimator agent. Yields SSE-compatible event dicts."""
+    """Run The Estimator agent. Yields SSE-compatible event dicts.
+
+    PRIMARY PATH: When enriched modules are available (from the architect's KB
+    enrichment step), builds strategies deterministically — instant, no LLM call.
+    A lightweight LLM call generates only narrative content (descriptions, risks).
+
+    FALLBACK PATH: Full LLM streaming call (existing behavior) when enriched
+    modules are not available.
+    """
+
+    enriched_modules = architect_result.get("_enriched_modules")
+
+    if enriched_modules:
+        # ══════════════════════════════════════════════════════
+        # PRIMARY PATH: Deterministic (instant strategies)
+        # ══════════════════════════════════════════════════════
+        yield {"event": "agent_start", "agent": "estimator", "status": "Calculating estimates..."}
+
+        t_start = time.monotonic()
+
+        try:
+            result = build_deterministic_estimates(enriched_modules, architect_result, analyst_result)
+
+            n_features = len(result.get("features", []))
+            n_systems = len(result.get("systems", []))
+
+            yield {
+                "event": "agent_insight",
+                "agent": "estimator",
+                "text": f"Analyzing {n_features} features across {n_systems} systems...",
+            }
+
+            yield {
+                "event": "agent_insight",
+                "agent": "estimator",
+                "text": "Computing strategy costs with knowledge-base pricing...",
+            }
+
+            # Lightweight LLM for narratives (descriptions, risks, summary)
+            narrative = await generate_estimate_narrative(result, analyst_result)
+
+            # Merge narrative into result
+            for key in ("conservative", "balanced", "aggressive"):
+                desc = narrative.get("strategies", {}).get(key, {}).get("description", "")
+                if desc and key in result.get("strategies", {}):
+                    result["strategies"][key]["description"] = desc
+            result["risks"] = narrative.get("risks", [])
+            result["summary"] = narrative.get("summary", "")
+
+            # Emit strategy validation insight
+            strategies = result.get("strategies", {})
+            costs = [
+                strategies[k]["total_cost"]
+                for k in ("conservative", "balanced", "aggressive")
+                if k in strategies and strategies[k].get("total_cost", 0) > 0
+            ]
+            if costs:
+                feature_counts = [
+                    strategies[k].get("feature_count", 0)
+                    for k in ("conservative", "balanced", "aggressive")
+                    if k in strategies
+                ]
+                yield {
+                    "event": "agent_insight",
+                    "agent": "estimator",
+                    "text": f"Strategies validated: {'/'.join(str(c) for c in feature_counts)} features, "
+                            f"${min(costs):,.0f}–${max(costs):,.0f} range (deterministic pricing)",
+                }
+
+            # Emit insights
+            for insight in _build_insights(result):
+                yield {"event": "agent_insight", "agent": "estimator", "text": insight}
+
+            if result.get("confidence_scores"):
+                yield {"event": "confidence_update", "scores": result["confidence_scores"]}
+
+            t_total = time.monotonic() - t_start
+            logger.info("Estimator (deterministic): %.1fs, %d features, %d systems", t_total, n_features, n_systems)
+            yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete", "result": result}
+
+        except Exception as exc:
+            logger.warning("Deterministic estimator failed: %s — falling back to LLM", exc)
+            # Fall through to LLM path
+            async for evt in _run_estimator_llm(rfp_text, analyst_result, architect_result, enriched_modules, interventions):
+                yield evt
+    else:
+        # ══════════════════════════════════════════════════════
+        # FALLBACK PATH: Full LLM streaming (existing behavior)
+        # ══════════════════════════════════════════════════════
+        async for evt in _run_estimator_llm(rfp_text, analyst_result, architect_result, enriched_modules, interventions):
+            yield evt
+
+
+async def _run_estimator_llm(
+    rfp_text: str,
+    analyst_result: dict,
+    architect_result: dict,
+    enriched_modules: list[dict] | None,
+    interventions: list[dict] | None,
+) -> AsyncGenerator[dict, None]:
+    """Full LLM streaming path — the original estimator logic."""
 
     system_prompt = _load_prompt()
 
@@ -40,10 +409,7 @@ async def run_estimator(
     knowledge_context = get_knowledge_summary_for_estimator()
     system_prompt += f"\n\n{knowledge_context}"
 
-    # Prefer enriched modules (from estimation_validator enrichment step) over raw
-    enriched_modules = architect_result.get("_enriched_modules")
     if enriched_modules:
-        # Build a simplified view of enriched modules for the LLM
         modules_for_llm = []
         for em in enriched_modules:
             mod_features = []
@@ -74,39 +440,53 @@ async def run_estimator(
         constraints = "\n".join(f"- {i['value']}" for i in interventions)
         user_content += f"\n\nUser constraints to consider:\n{constraints}"
 
-    logger.info("Estimator: user_content length=%d chars", len(user_content))
+    logger.info("Estimator (LLM fallback): user_content length=%d chars", len(user_content))
 
     yield {"event": "agent_start", "agent": "estimator", "status": "Calculating estimates..."}
 
     full_response = ""
     char_count = 0
     hint_idx = 0
+    t_start = time.monotonic()
     try:
-        async for chunk in call_llm_streaming(system_prompt, user_content, model=MODEL_FAST, max_tokens=16384, json_mode=True):
+        async for chunk in call_llm_streaming(system_prompt, user_content, model=MODEL_FAST, max_tokens=8192, json_mode=True):
             full_response += chunk
             char_count += len(chunk)
             yield {"event": "agent_stream", "agent": "estimator", "chunk": chunk}
 
-            # Emit progress hints at character thresholds
             while hint_idx < len(_PROGRESS_HINTS) and char_count >= _PROGRESS_HINTS[hint_idx][0]:
                 yield {"event": "agent_insight", "agent": "estimator", "text": _PROGRESS_HINTS[hint_idx][1]}
                 hint_idx += 1
+
+            if time.monotonic() - t_start > _LLM_TIMEOUT:
+                logger.warning("Estimator: hard timeout after %ds (%d chars)", _LLM_TIMEOUT, char_count)
+                yield {"event": "agent_insight", "agent": "estimator", "text": "Completing estimation..."}
+                break
     except Exception as e:
         yield {"event": "agent_insight", "agent": "estimator", "text": f"Estimation encountered an issue: {e}"}
         yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete (partial)", "result": {"raw": full_response}}
         return
 
+    t_llm = time.monotonic() - t_start
+    logger.info("Estimator: LLM streaming done in %.1fs (%d chars)", t_llm, char_count)
+
     try:
         parsed = _extract_json(full_response)
 
-        # ── Normalize: flatten systems → features if new format ──
         systems = parsed.get("systems", [])
         if systems and not parsed.get("features"):
             flat_features = _flatten_systems_to_features(systems)
             parsed["features"] = flat_features
             logger.info("Estimator: flattened %d systems → %d features", len(systems), len(flat_features))
 
-        # ── LAYER 2: Validate module names against knowledge base ──
+        for feat in parsed.get("features", []):
+            if "total_hours" not in feat:
+                feat["total_hours"] = (
+                    feat.get("hours_frontend", 0)
+                    + feat.get("hours_backend", 0)
+                    + feat.get("hours_integration", 0)
+                )
+
         validation_notes = []
         feature_estimates = parsed.get("feature_estimates", [])
         for mod_est in feature_estimates:
@@ -139,7 +519,6 @@ async def run_estimator(
                 "text": f"Validation: {'; '.join(validation_notes[:3])}",
             }
 
-        # ── LAYER 3: Use estimation validator + calculation engine for final numbers ──
         validator_used = False
         try:
             validated = process_estimator_output(parsed, enriched_modules)
@@ -168,7 +547,6 @@ async def run_estimator(
         except Exception as val_err:
             logger.warning("Estimation validator failed: %s", val_err)
 
-        # Fallback: calculation engine directly
         if not validator_used:
             parsed = _compute_costs_from_llm_hours(parsed)
             yield {
@@ -177,15 +555,15 @@ async def run_estimator(
                 "text": "Costs computed using LLM feature hours with knowledge-base pricing rules ($20/hr dev, QA/BA/TL overhead)",
             }
 
-        # Emit confidence update
         scores = parsed.get("confidence_scores", {})
         if scores:
             yield {"event": "confidence_update", "scores": scores}
 
-        # Emit clean human-readable insights
         for insight in _build_insights(parsed):
             yield {"event": "agent_insight", "agent": "estimator", "text": insight}
 
+        t_total = time.monotonic() - t_start
+        logger.info("Estimator: total time %.1fs (LLM: %.1fs, processing: %.1fs)", t_total, t_llm, t_total - t_llm)
         yield {"event": "agent_done", "agent": "estimator", "status": "Estimates complete", "result": parsed}
     except Exception as exc:
         logger.warning(
@@ -410,11 +788,29 @@ def _compute_costs_from_llm_hours(parsed: dict) -> dict:
         if dev_hours <= 0:
             continue
 
-        team_size = determine_team_size(dev_hours)
+        # Strategy-specific team sizing
+        _TEAM_ORDER = ["small", "medium", "large"]
+        auto_team = determine_team_size(dev_hours)
+        auto_idx = _TEAM_ORDER.index(auto_team)
+
+        if key == "conservative":
+            team_size = _TEAM_ORDER[max(0, auto_idx - 1)]
+        elif key == "aggressive":
+            team_size = _TEAM_ORDER[min(auto_idx + 1, len(_TEAM_ORDER) - 1)]
+        else:
+            team_size = auto_team
+
         cost_result = calculate_module_cost(dev_hours, team_size, key)
         timeline = calculate_timeline(cost_result["total_hours"], team_size)
 
-        strategies[key]["total_cost"] = cost_result["cost"]
+        # Aggressive: coordination overhead for larger team
+        total_cost = cost_result["cost"]
+        if key == "aggressive":
+            coordination = round(total_cost * 0.15, 2)
+            total_cost = round(total_cost + coordination, 2)
+            cost_result["cost_breakdown"]["coordination_overhead"] = coordination
+
+        strategies[key]["total_cost"] = total_cost
         strategies[key]["total_hours"] = cost_result["total_hours"]
         strategies[key]["timeline_weeks"] = timeline["weeks"]
         strategies[key]["team_size"] = timeline["team"]["size"]

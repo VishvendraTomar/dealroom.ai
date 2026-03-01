@@ -50,7 +50,7 @@ export function WarehouseScreen({
       </div>
 
       {/* Inventory stats */}
-      <div className={`mt-4 grid gap-2 ${desktop ? "grid-cols-3" : "grid-cols-3"}`}>
+      <div className="mt-4 grid gap-2 grid-cols-3">
         {[
           { label: "Total SKUs", value: "2,450", icon: Package, color: primaryColor },
           { label: "Low Stock", value: "23", icon: AlertTriangle, color: "#ef4444" },

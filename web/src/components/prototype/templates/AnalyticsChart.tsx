@@ -61,7 +61,7 @@ export function AnalyticsChart({
       </div>
 
       {/* KPI cards */}
-      <div className={`grid gap-2 mb-4 ${desktop ? "grid-cols-3" : "grid-cols-3"}`}>
+      <div className="grid gap-2 mb-4 grid-cols-3">
         {KPI_DATA.map((kpi) => (
           <div key={kpi.label} className="rounded-xl border border-gray-100 bg-gray-50 p-3">
             <p className="text-[10px] text-gray-500 mb-1">{kpi.label}</p>

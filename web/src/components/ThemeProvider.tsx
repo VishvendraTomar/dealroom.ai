@@ -33,17 +33,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   // On mount: read localStorage, override if found
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "light" || saved === "dark") {
-      setTheme(saved);
-    }
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === "light" || saved === "dark") {
+        setTheme(saved);
+      }
+    } catch { /* localStorage unavailable */ }
   }, []);
 
   // On route change: apply route-specific default if no stored preference
   useEffect(() => {
-    if (!localStorage.getItem(STORAGE_KEY)) {
-      setTheme(routeDefault);
-    }
+    try {
+      if (!localStorage.getItem(STORAGE_KEY)) {
+        setTheme(routeDefault);
+      }
+    } catch { /* localStorage unavailable */ }
   }, [routeDefault]);
 
   // Sync dark class to <html>
@@ -54,7 +58,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === "dark" ? "light" : "dark";
-      localStorage.setItem(STORAGE_KEY, next);
+      try { localStorage.setItem(STORAGE_KEY, next); } catch { /* localStorage unavailable */ }
       return next;
     });
   }, []);

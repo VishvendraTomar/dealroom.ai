@@ -68,7 +68,7 @@ function HealthcarePatientDashboard({ primaryColor, customData, desktop, onNavig
       <p className="text-xs text-gray-500">How are you feeling today?</p>
 
       {/* Quick Actions */}
-      <div className={`mt-4 grid gap-2 ${desktop ? "grid-cols-4" : "grid-cols-4"}`}>
+      <div className="mt-4 grid gap-2 grid-cols-4">
         {quickActions.slice(0, 4).map((action: string, i: number) => {
           const icons = [Stethoscope, FileText, Pill, AlertCircle];
           const colors = [primaryColor, "#f59e0b", "#10b981", "#ef4444"];

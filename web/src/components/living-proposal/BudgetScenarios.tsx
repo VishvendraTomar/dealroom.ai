@@ -192,7 +192,7 @@ export function BudgetScenarios({
                           Removes
                         </p>
                         <p className="text-xs text-gray-500 dark:text-slate-400 mb-4 line-clamp-2">
-                          {scenario.removed_feature_names.join(", ")}
+                          {(scenario.removed_feature_names ?? []).join(", ")}
                         </p>
 
                         {/* Apply button */}

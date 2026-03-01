@@ -15,6 +15,7 @@ import {
   ExecutiveSummary,
   AboutUs,
   ProjectUnderstanding,
+  ScopeMindmap,
   ScopeConfigurator,
   TechnicalApproach,
   InvestmentSummary,
@@ -234,6 +235,22 @@ export default function LivingProposalPage({
         <AboutUs />
 
         <ProjectUnderstanding data={data.project_understanding} />
+
+        <ScopeMindmap
+          featureTree={data.feature_tree ?? []}
+          projectName={data.client_name}
+          totalCost={totals.total_cost}
+          onFeatureClick={(featureId) => {
+            const el = document.getElementById(`feature-${featureId}`);
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "center" });
+              el.classList.add("ring-2", "ring-yellow-400", "rounded-lg");
+              setTimeout(() => {
+                el.classList.remove("ring-2", "ring-yellow-400", "rounded-lg");
+              }, 1500);
+            }
+          }}
+        />
 
         {/* ── Scope + Investment: Side by Side ──────── */}
         <section id="scope" className="mb-12 scroll-mt-8">

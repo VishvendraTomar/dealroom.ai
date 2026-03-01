@@ -60,7 +60,7 @@ export function PropertyDetailScreen({
         </div>
 
         {/* Details row */}
-        <div className={`mt-4 grid gap-2 ${desktop ? "grid-cols-4" : "grid-cols-4"}`}>
+        <div className="mt-4 grid gap-2 grid-cols-4">
           {[
             { icon: Bed, value: "3", label: "Beds" },
             { icon: Bath, value: "2", label: "Baths" },

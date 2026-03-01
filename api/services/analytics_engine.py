@@ -1,4 +1,8 @@
+import logging
+
 from services.agents._llm import call_llm, extract_json
+
+logger = logging.getLogger(__name__)
 
 
 async def generate_insights(proposal_id: str, events: list[dict]) -> dict:
@@ -52,7 +56,8 @@ async def generate_insights(proposal_id: str, events: list[dict]) -> dict:
             "key_observations": result.get("key_observations", []),
             "recommendations": result.get("recommendations", []),
         }
-    except Exception:
+    except Exception as exc:
+        logger.warning("Analytics insight generation failed: %s", exc)
         # Build a useful fallback using actual event data
         observations = [
             f"Visited the proposal {total_views} time(s)",

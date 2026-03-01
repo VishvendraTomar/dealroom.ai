@@ -203,6 +203,7 @@ export function useLiveProposal(slug: string) {
   const [appliedScenarioIdx, setAppliedScenarioIdx] = useState<number | null>(null);
   const impactTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wsRef = useRef<{ close: () => void; send: (d: Record<string, unknown>) => void } | null>(null);
+  const togglingRef = useRef(false); // Serialization guard — prevents concurrent toggles
 
   // WebSocket connection + heartbeat
   useEffect(() => {
@@ -245,15 +246,32 @@ export function useLiveProposal(slug: string) {
     load();
   }, [slug]);
 
-  // Toggle feature
+  // Toggle feature — optimistic update + serialized to prevent race conditions
   const toggleFeature = useCallback(
     async (featureId: string, enabled: boolean) => {
-      setTogglingFeature(featureId);
-      setLastImpactNote(null);
-      setLastToggledId(null);
-      if (impactTimer.current) clearTimeout(impactTimer.current);
+      // Serialize: drop the request if another toggle is already in-flight.
+      if (togglingRef.current) return;
 
       try {
+        togglingRef.current = true;
+        setTogglingFeature(featureId);
+        setLastImpactNote(null);
+        setLastToggledId(null);
+        if (impactTimer.current) clearTimeout(impactTimer.current);
+
+        // Optimistic update: flip the feature locally for instant UI feedback.
+        setProposal((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            feature_tree: prev.feature_tree.map((mod) => ({
+              ...mod,
+              features: mod.features.map((f) =>
+                f.feature_id === featureId ? { ...f, enabled } : f
+              ),
+            })),
+          };
+        });
         const result = await apiFetch<{
           totals: Totals;
           feature_tree: Module[];
@@ -264,6 +282,7 @@ export function useLiveProposal(slug: string) {
           body: JSON.stringify({ feature_id: featureId, enabled }),
         });
 
+        // Replace with authoritative backend state (includes cascades + recalculated totals)
         setProposal((prev) =>
           prev
             ? {
@@ -286,7 +305,21 @@ export function useLiveProposal(slug: string) {
         }
       } catch (err) {
         console.error("Toggle failed:", err);
+        // Revert optimistic update on failure
+        setProposal((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            feature_tree: prev.feature_tree.map((mod) => ({
+              ...mod,
+              features: mod.features.map((f) =>
+                f.feature_id === featureId ? { ...f, enabled: !enabled } : f
+              ),
+            })),
+          };
+        });
       } finally {
+        togglingRef.current = false;
         setTogglingFeature(null);
       }
     },

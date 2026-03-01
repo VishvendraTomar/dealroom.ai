@@ -95,6 +95,7 @@ const AGENT_META: Record<
   AgentName,
   {
     label: string;
+    role: string;
     icon: typeof Microscope;
     color: string;
     textColor: string;
@@ -105,7 +106,8 @@ const AGENT_META: Record<
   }
 > = {
   analyst: {
-    label: "The Analyst",
+    label: "Fahmi",
+    role: "The Analyst",
     icon: Microscope,
     color: "text-blue-600 dark:text-blue-400",
     textColor: "text-blue-500 dark:text-blue-300",
@@ -115,7 +117,8 @@ const AGENT_META: Record<
     msgBorder: "border-l-blue-500",
   },
   architect: {
-    label: "The Architect",
+    label: "Pushkar",
+    role: "The Architect",
     icon: HardHat,
     color: "text-purple-600 dark:text-purple-400",
     textColor: "text-purple-500 dark:text-purple-300",
@@ -125,7 +128,8 @@ const AGENT_META: Record<
     msgBorder: "border-l-purple-500",
   },
   estimator: {
-    label: "The Estimator",
+    label: "Manav",
+    role: "The Estimator",
     icon: DollarSign,
     color: "text-amber-600 dark:text-amber-400",
     textColor: "text-amber-500 dark:text-amber-300",
@@ -135,7 +139,8 @@ const AGENT_META: Record<
     msgBorder: "border-l-amber-500",
   },
   devils_advocate: {
-    label: "Devil's Advocate",
+    label: "Client's Advocate",
+    role: "",
     icon: Skull,
     color: "text-red-600 dark:text-red-400",
     textColor: "text-red-500 dark:text-red-300",
@@ -185,6 +190,7 @@ export default function WarRoomPage() {
   const [evolutionTrail, setEvolutionTrail] = useState<EvolutionStep[]>([]);
   const [showEvolution, setShowEvolution] = useState(false);
   const [phaseComplete, setPhaseComplete] = useState(false);
+  const [strategiesReady, setStrategiesReady] = useState(false);
   const [started, setStarted] = useState(false);
   const [isReplay, setIsReplay] = useState(false);
   const [interventionSent, setInterventionSent] = useState<string | null>(null);
@@ -255,6 +261,9 @@ export default function WarRoomPage() {
           }
         } else if (eventName === "agent_done" && agent) {
           setAgentStatuses((prev) => ({ ...prev, [agent]: "done" }));
+          if (agent === "estimator") {
+            setStrategiesReady(true);
+          }
           const doneKey = `done:${agent}:${evt.status as string}`;
           if (!seenMessages.current.has(doneKey)) {
             seenMessages.current.add(doneKey);
@@ -271,7 +280,6 @@ export default function WarRoomPage() {
         // ── Innovation: Debate events ───────────────────
         } else if (eventName === "agent_challenge") {
           const from = evt.from as AgentName;
-          const to = evt.to as AgentName;
           addMessage({
             agent: from,
             type: "challenge",
@@ -365,7 +373,6 @@ export default function WarRoomPage() {
         }
 
         sseErrorCount.current++;
-        console.warn(`[WarRoom] SSE error #${sseErrorCount.current}`);
 
         // If all agents are done, the stream closed because analysis
         // finished — treat as phase_complete, not a connection failure.
@@ -721,18 +728,21 @@ export default function WarRoomPage() {
                     transition={{ delay: idx * 0.1 }}
                   >
                     <Card
-                      className={`bg-white dark:bg-[#1e293b] border-t-2 ${meta.border} border-slate-200 dark:border-slate-700 transition-shadow duration-300 ${
+                      className={`h-full bg-white dark:bg-[#1e293b] border-t-2 ${meta.border} border-slate-200 dark:border-slate-700 transition-shadow duration-300 ${
                         isActive ? meta.glow : ""
                       }`}
                     >
                       <CardContent className="flex items-center gap-3 py-3 px-4">
-                        <div className={`rounded-lg p-2 ${meta.bg}`}>
+                        <div className={`rounded-lg p-2 shrink-0 ${meta.bg}`}>
                           <Icon className={`size-5 ${meta.color}`} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
+                          <p className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate" title={meta.label}>
                             {meta.label}
                           </p>
+                          {meta.role && (
+                            <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">{meta.role}</p>
+                          )}
                           <p className="text-xs text-slate-400 dark:text-slate-500">
                             {status === "speaking" ? (
                               <span className="flex items-center gap-1 text-green-600 dark:text-green-400">
@@ -856,38 +866,6 @@ export default function WarRoomPage() {
               </div>
             </ScrollArea>
 
-            {/* Intervention buttons */}
-            <div className="flex flex-wrap gap-2">
-              {INTERVENTIONS.map((i) => {
-                const Icon = i.icon;
-                return (
-                  <Button
-                    key={i.value}
-                    variant="outline"
-                    size="sm"
-                    className="border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white hover:border-slate-400 dark:hover:border-slate-500 transition-colors"
-                    onClick={() => sendIntervention(i.value)}
-                    disabled={phaseComplete}
-                  >
-                    <Icon className="size-3.5" />
-                    {i.label}
-                  </Button>
-                );
-              })}
-              <AnimatePresence>
-                {interventionSent && (
-                  <motion.span
-                    initial={{ opacity: 0, x: 10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400"
-                  >
-                    <CheckCircle2 className="size-3" />
-                    Intervention sent
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </div>
           </div>
 
           {/* ── Right sidebar ──────────────────────────── */}
@@ -1011,10 +989,31 @@ export default function WarRoomPage() {
               </Card>
             )}
 
-            {/* Phase complete CTA */}
+            {/* Strategy CTA — early access after estimator, full after phase complete */}
             <AnimatePresence>
+              {strategiesReady && !phaseComplete && (
+                <motion.div
+                  key="early-cta"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  className="flex flex-col gap-2"
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push(`/strategies/${sessionId}`)}
+                    className="w-full border-emerald-500/50 py-5 text-sm font-semibold text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-400"
+                    size="lg"
+                  >
+                    View Strategies
+                    <span className="ml-1 text-xs font-normal text-slate-400">(analysis continuing...)</span>
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </motion.div>
+              )}
               {phaseComplete && (
                 <motion.div
+                  key="full-cta"
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   className="flex flex-col gap-2"

@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import time
 from pathlib import Path
 
 from sqlalchemy import select
@@ -19,6 +20,8 @@ from services.agents.devils_advocate import run_devils_advocate
 from services.estimation_validator import enrich_module_features
 from services.feasibility_checker import check_feasibility
 from services.win_probability import calculate_win_probability
+
+logger = logging.getLogger(__name__)
 
 CACHE_DIR = API_DIR / "data" / "demo_cache"
 
@@ -243,6 +246,9 @@ async def run_analysis(session_id: str):
     evolution_trail: list[dict] = []
     debate_history: list[dict] = []
 
+    t_pipeline = time.monotonic()
+    logger.info("[PIPELINE] START session=%s", session_id)
+
     try:
         # Load RFP text from DB (parsing is now synchronous — text should always be present)
         rfp_text = ""
@@ -306,11 +312,17 @@ async def run_analysis(session_id: str):
         interventions = _interventions.get(session_id, [])
 
         # ── Agent 1: Analyst ─────────────────────────────────
+        t_step = time.monotonic()
         analyst_result = {}
         async for evt in run_analyst(rfp_text, interventions):
             events.append(evt)
             if evt.get("event") == "agent_done":
                 analyst_result = evt.get("result", {})
+
+        logger.info("[ANALYST] DONE: %.1fs | reqs=%d risks=%d",
+                    time.monotonic() - t_step,
+                    len(analyst_result.get("requirements", [])),
+                    len(analyst_result.get("risks", [])))
 
         # Override analyst budget/timeline signals with user-provided constraints
         if user_budget:
@@ -351,11 +363,16 @@ async def run_analysis(session_id: str):
         interventions = _interventions.get(session_id, [])
 
         # ── Agent 2: Architect ───────────────────────────────
+        t_step = time.monotonic()
         architect_result = {}
         async for evt in run_architect(rfp_text, analyst_result, interventions):
             events.append(evt)
             if evt.get("event") == "agent_done":
                 architect_result = evt.get("result", {})
+
+        logger.info("[ARCHITECT] DONE: %.1fs | modules=%d",
+                    time.monotonic() - t_step,
+                    len(architect_result.get("modules", [])))
 
         # Evolution: Architect phase
         tech = architect_result.get("tech_stack", {})
@@ -368,19 +385,28 @@ async def run_analysis(session_id: str):
             ],
         })
 
-        # ── DEBATE: Architect challenges Analyst ─────────────
-        try:
-            challenge = await challenge_analyst(analyst_result, architect_result)
-            if challenge:
-                round_history = await _run_debate_round(
-                    events, "architect", challenge, "analyst",
-                    analyst_respond, analyst_result, evolution_trail,
-                )
-                debate_history.extend(round_history)
-        except Exception as e:
-            events.append({"event": "agent_insight", "agent": "architect", "text": f"Debate skipped: {e}"})
+        # ── DEBATE: Architect challenges Analyst (BACKGROUND) ─
+        # Runs in parallel with enrichment+feasibility+estimator.
+        # Debate result is NOT consumed by the estimator — it only
+        # produces events + evolution_trail entries.
+        t_debate = time.monotonic()
+        debate_buffer: list[dict] = []
 
-        # Intermediate confidence after architect + debate
+        async def _run_analyst_debate():
+            try:
+                _challenge = await challenge_analyst(analyst_result, architect_result)
+                if _challenge:
+                    round_history = await _run_debate_round(
+                        debate_buffer, "architect", _challenge, "analyst",
+                        analyst_respond, analyst_result, evolution_trail,
+                    )
+                    debate_history.extend(round_history)
+            except Exception as exc:
+                debate_buffer.append({"event": "agent_insight", "agent": "architect", "text": f"Debate skipped: {exc}"})
+
+        analyst_debate_task = asyncio.create_task(_run_analyst_debate())
+
+        # Intermediate confidence after architect
         events.append({
             "event": "confidence_update",
             "scores": {
@@ -393,6 +419,7 @@ async def run_analysis(session_id: str):
         })
 
         # ── Feature Enrichment (between Architect and Estimator) ──
+        t_enrich = time.monotonic()
         try:
             enriched_modules = []
             for module in architect_result.get("modules", []):
@@ -417,6 +444,7 @@ async def run_analysis(session_id: str):
                 "agent": "system",
                 "text": f"Feature enrichment skipped: {e}",
             })
+        logger.info("[ENRICHMENT] DONE: %.1fs", time.monotonic() - t_enrich)
 
         # ── Feasibility Gateway ─────────────────────────────
         feasibility_data = None
@@ -579,11 +607,26 @@ async def run_analysis(session_id: str):
         interventions = _interventions.get(session_id, [])
 
         # ── Agent 3: Estimator ───────────────────────────────
+        t_step = time.monotonic()
+        enriched = architect_result.get("_enriched_modules")
+        logger.info("[ESTIMATOR] START | enriched_modules=%s count=%d",
+                    enriched is not None,
+                    len(enriched) if enriched else 0)
         estimator_result = {}
         async for evt in run_estimator(rfp_text, analyst_result, architect_result, interventions):
             events.append(evt)
             if evt.get("event") == "agent_done":
                 estimator_result = evt.get("result", {})
+        logger.info("[ESTIMATOR] DONE: %.1fs | path=%s",
+                    time.monotonic() - t_step,
+                    "deterministic" if enriched else "llm")
+
+        # ── Collect Architect→Analyst debate ──────────────────
+        await analyst_debate_task
+        for evt in debate_buffer:
+            events.append(evt)
+        logger.info("[DEBATE] Architect→Analyst: %.1fs, %d events",
+                    time.monotonic() - t_debate, len(debate_buffer))
 
         # Evolution: Estimator phase
         strategies = estimator_result.get("strategies", {})
@@ -597,28 +640,53 @@ async def run_analysis(session_id: str):
             ],
         })
 
-        # ── DEBATE: Estimator challenges Architect ───────────
-        try:
-            est_challenge = await challenge_architect(architect_result, estimator_result)
-            if est_challenge:
+        # ── PARALLEL: Challenge + Devil's Advocate ─────────────
+        t_step = time.monotonic()
+        # Run challenge_architect and devil's advocate concurrently
+        # to save 30-60s (whichever finishes first runs "for free").
+
+        async def _run_challenge_task():
+            try:
+                return await challenge_architect(architect_result, estimator_result)
+            except Exception as e:
+                logger.warning("Challenge architect failed: %s", e)
+                return None
+
+        async def _collect_devils_advocate():
+            da_events = []
+            da_result = {}
+            try:
+                async for evt in run_devils_advocate(analyst_result, architect_result, estimator_result):
+                    da_events.append(evt)
+                    if evt.get("event") == "agent_done":
+                        da_result = evt.get("result", {})
+            except Exception as e:
+                da_events.append({"event": "agent_insight", "agent": "devils_advocate", "text": f"Stress test skipped: {e}"})
+                da_events.append({"event": "agent_done", "agent": "devils_advocate", "status": "Stress test skipped", "result": {}})
+            return da_events, da_result
+
+        challenge_task = asyncio.create_task(_run_challenge_task())
+        da_task = asyncio.create_task(_collect_devils_advocate())
+
+        # Await challenge first (usually faster), then run debate round if needed
+        est_challenge = await challenge_task
+        if est_challenge:
+            try:
                 round_history = await _run_debate_round(
                     events, "estimator", est_challenge, "architect",
                     architect_respond, architect_result, evolution_trail,
                 )
                 debate_history.extend(round_history)
-        except Exception as e:
-            events.append({"event": "agent_insight", "agent": "estimator", "text": f"Debate skipped: {e}"})
+            except Exception as e:
+                events.append({"event": "agent_insight", "agent": "estimator", "text": f"Debate skipped: {e}"})
 
-        # ── Agent 4: Devil's Advocate ────────────────────────
-        devils_advocate_result = {}
-        try:
-            async for evt in run_devils_advocate(analyst_result, architect_result, estimator_result):
-                events.append(evt)
-                if evt.get("event") == "agent_done":
-                    devils_advocate_result = evt.get("result", {})
-        except Exception as e:
-            events.append({"event": "agent_insight", "agent": "devils_advocate", "text": f"Stress test skipped: {e}"})
-            events.append({"event": "agent_done", "agent": "devils_advocate", "status": "Stress test skipped", "result": {}})
+        # Then await devil's advocate and emit its buffered events
+        da_events, devils_advocate_result = await da_task
+        for evt in da_events:
+            events.append(evt)
+
+        logger.info("[POST-ESTIMATOR] DONE: %.1fs (Challenge+DA parallel)",
+                    time.monotonic() - t_step)
 
         # Evolution: Devil's Advocate phase
         objections = devils_advocate_result.get("objections", [])
@@ -707,6 +775,7 @@ async def run_analysis(session_id: str):
             pass  # Caching is best-effort
 
         # ── Phase complete (ALWAYS emitted) ───────────────────
+        logger.info("[PIPELINE] TOTAL: %.1fs session=%s", time.monotonic() - t_pipeline, session_id)
         events.append({"event": "phase_complete", "phase": "war_room"})
 
     except Exception as e:

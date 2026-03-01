@@ -92,15 +92,21 @@ async def list_proposals(
     for row in disc_rows:
         disc_map[row.proposal_id] = row.questions or 0
 
-    # ── 4. Batch load analysis states for cost fallback ─────
+    # ── 4. Batch load analysis states for cost fallback + agent progress ─
     analysis_stmt = (
-        select(AnalysisState.proposal_id, AnalysisState.strategies)
+        select(
+            AnalysisState.proposal_id,
+            AnalysisState.strategies,
+            AnalysisState.agent_messages,
+        )
         .where(AnalysisState.proposal_id.in_(ids))
     )
     analysis_rows = await db.execute(analysis_stmt)
     analysis_map: dict[str, dict] = {}
+    agent_msgs_map: dict[str, list] = {}
     for row in analysis_rows:
         analysis_map[row.proposal_id] = row.strategies or {}
+        agent_msgs_map[row.proposal_id] = row.agent_messages or []
 
     # ── 5. Batch count deal sources ─────────────────────────
     source_stmt = (
@@ -139,6 +145,34 @@ async def list_proposals(
         eng = analytics_map.get(p.id, {"views": 0, "toggles": 0})
         questions = disc_map.get(p.id, 0)
 
+        # Build strategies summary (cost + timeline for each strategy)
+        all_strategies = analysis_map.get(p.id, {})
+        strategies_summary = {}
+        for skey in ("conservative", "balanced", "aggressive"):
+            s = all_strategies.get(skey)
+            if isinstance(s, dict) and s.get("total_cost") is not None:
+                strategies_summary[skey] = {
+                    "total_cost": s.get("total_cost"),
+                    "timeline_weeks": s.get("timeline_weeks"),
+                }
+
+        # Build agent progress from agent_messages
+        msgs = agent_msgs_map.get(p.id, [])
+        completed_agents: list[str] = []
+        active_agent: str | None = None
+        for msg in msgs:
+            agent = msg.get("agent", "")
+            event = msg.get("event", "")
+            if event == "agent_complete" and agent not in completed_agents:
+                completed_agents.append(agent)
+            elif event == "agent_start":
+                active_agent = agent
+
+        # Count features from living proposal data
+        feature_count = 0
+        for mod in (lpd.get("feature_tree") or []):
+            feature_count += len(mod.get("features", []))
+
         result.append(
             {
                 "id": p.id,
@@ -149,9 +183,15 @@ async def list_proposals(
                 "status": p.status,
                 "deal_stage": getattr(p, "deal_stage", None),
                 "source_count": source_map.get(p.id, 0),
+                "feature_count": feature_count,
                 "selected_strategy": strategy,
                 "total_cost": total_cost,
                 "timeline_weeks": timeline,
+                "strategies_summary": strategies_summary if strategies_summary else None,
+                "agent_progress": {
+                    "completed": completed_agents,
+                    "active": active_agent,
+                } if completed_agents or active_agent else None,
                 "created_at": (p.created_at.isoformat() + "Z") if p.created_at else None,
                 "shared_at": (p.shared_at.isoformat() + "Z") if p.shared_at else None,
                 "engagement": {

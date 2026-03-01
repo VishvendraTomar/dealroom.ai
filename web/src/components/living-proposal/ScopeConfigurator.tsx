@@ -238,7 +238,7 @@ function ModuleAccordion({
                 <FeatureRow
                   key={feat.feature_id}
                   feature={feat}
-                  isToggling={togglingFeature === feat.feature_id}
+                  isToggling={togglingFeature !== null}
                   showImpact={lastToggledId === feat.feature_id}
                   impactNote={
                     lastToggledId === feat.feature_id
@@ -283,7 +283,7 @@ function FeatureRow({
     PRIORITY_STYLE[feature.priority] || PRIORITY_STYLE.could;
 
   return (
-    <div>
+    <div id={`feature-${feature.feature_id}`} className="transition-all duration-300">
       <div className="flex items-center justify-between gap-3 py-1.5">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <span className="text-sm truncate text-gray-800 dark:text-slate-200">

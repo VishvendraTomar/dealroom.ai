@@ -5,7 +5,7 @@ import { CalendarDays } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import type { TimelinePhase } from "@/hooks/useLiveProposal";
 
-interface TimelinesProps {
+interface TimelinePhasesProps {
   phases?: TimelinePhase[];
   totalWeeks: number;
 }
@@ -18,7 +18,7 @@ const PHASE_COLORS = [
   "bg-fuchsia-500",
 ];
 
-export function TimelinePhases({ phases, totalWeeks }: TimelinesProps) {
+export function TimelinePhases({ phases, totalWeeks }: TimelinePhasesProps) {
   if (!phases || phases.length === 0) {
     return <section id="timeline" className="scroll-mt-8" />;
   }

@@ -1,6 +1,9 @@
 import json
+import logging
 
 from services.agents._llm import call_llm
+
+logger = logging.getLogger(__name__)
 
 
 async def generate_impact_notes(modules: list[dict]) -> list[dict]:
@@ -39,6 +42,7 @@ async def generate_impact_notes(modules: list[dict]) -> list[dict]:
             lines = [l for l in lines if not l.strip().startswith("```")]
             text = "\n".join(lines)
         return json.loads(text)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Impact note generation failed: %s", exc)
         # Graceful fallback — empty impact notes
         return []
