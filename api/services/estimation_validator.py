@@ -398,28 +398,45 @@ def process_estimator_output(estimator_json: dict, enriched_modules: list[dict] 
                     included = True
 
             if included:
-                # Try to get enriched hours first
-                # Use "balanced" (avg) hours for all strategies so cost ordering
-                # is driven by feature scope, not per-feature hour variation.
-                # Conservative < Balanced < Aggressive in cost because of feature count.
+                # Strategy-specific hour keys:
+                # conservative→max (pessimistic), balanced→avg, aggressive→min (optimistic)
                 enriched = enriched_lookup.get(feat.get("name", "").lower())
                 if enriched:
-                    validated = validate_feature_hours(enriched, "balanced")
+                    validated = validate_feature_hours(enriched, strategy_key)
                 else:
                     wrapped = _wrap_llm_feature_for_validation(feat)
-                    validated = validate_feature_hours(wrapped, "balanced")
+                    validated = validate_feature_hours(wrapped, strategy_key)
                 validated["priority"] = priority
                 strategy_features.append(validated)
 
         # Sum dev hours
         total_dev_hours = sum(f["total_hours"] for f in strategy_features)
 
-        # Auto-select team size
-        team_size = determine_team_size(total_dev_hours)
+        # Strategy-specific team sizing:
+        # Conservative: smaller team → longer timeline, deliberate pace
+        # Balanced: auto-determined from hours
+        # Aggressive: larger team → parallel workstreams, shorter timeline
+        _TEAM_ORDER = ["small", "medium", "large"]
+        auto_team = determine_team_size(total_dev_hours)
+        auto_idx = _TEAM_ORDER.index(auto_team)
+
+        if strategy_key == "conservative":
+            team_size = _TEAM_ORDER[max(0, auto_idx - 1)]
+        elif strategy_key == "aggressive":
+            team_size = _TEAM_ORDER[min(auto_idx + 1, len(_TEAM_ORDER) - 1)]
+        else:
+            team_size = auto_team
 
         # Calculate full cost using calculation engine
         cost_result = calculate_module_cost(total_dev_hours, team_size, strategy_key)
         timeline = calculate_timeline(cost_result["total_hours"], team_size)
+
+        # Aggressive: coordination overhead for larger team (Brooks's Law)
+        total_cost = cost_result["cost"]
+        if strategy_key == "aggressive":
+            coordination = round(total_cost * 0.15, 2)
+            total_cost = round(total_cost + coordination, 2)
+            cost_result["cost_breakdown"]["coordination_overhead"] = coordination
 
         results[strategy_key] = {
             "name": strategy_data.get("name", strategy_key.title()),
@@ -428,7 +445,7 @@ def process_estimator_output(estimator_json: dict, enriched_modules: list[dict] 
             "features_included": [f["name"] for f in strategy_features],
             "feature_count": len(strategy_features),
             "risk_level": strategy_data.get("risk_level", {"conservative": "low", "balanced": "medium", "aggressive": "high"}[strategy_key]),
-            "total_cost": cost_result["cost"],
+            "total_cost": total_cost,
             "total_hours": cost_result["total_hours"],
             "dev_hours": cost_result["dev_hours"],
             "timeline_weeks": timeline["weeks"],
@@ -436,6 +453,24 @@ def process_estimator_output(estimator_json: dict, enriched_modules: list[dict] 
             "cost_breakdown": cost_result["cost_breakdown"],
             "phase_split": strategy_data.get("phase_split", {}),
         }
+
+    # ── Enforce strategy ordering (safety net) ──
+    con = results.get("conservative")
+    bal = results.get("balanced")
+    agg = results.get("aggressive")
+
+    if con and bal and agg:
+        # Timeline: conservative >= balanced >= aggressive
+        if agg["timeline_weeks"] >= bal["timeline_weeks"]:
+            agg["timeline_weeks"] = round(bal["timeline_weeks"] * 0.75, 1)
+        if con["timeline_weeks"] <= bal["timeline_weeks"]:
+            con["timeline_weeks"] = round(bal["timeline_weeks"] * 1.3, 1)
+
+        # Cost: conservative <= balanced <= aggressive
+        if agg["total_cost"] <= bal["total_cost"]:
+            agg["total_cost"] = round(bal["total_cost"] * 1.15, 2)
+        if con["total_cost"] >= bal["total_cost"]:
+            con["total_cost"] = round(bal["total_cost"] * 0.75, 2)
 
     return {
         "strategies": results,

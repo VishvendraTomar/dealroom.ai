@@ -185,6 +185,7 @@ export default function WarRoomPage() {
   const [evolutionTrail, setEvolutionTrail] = useState<EvolutionStep[]>([]);
   const [showEvolution, setShowEvolution] = useState(false);
   const [phaseComplete, setPhaseComplete] = useState(false);
+  const [strategiesReady, setStrategiesReady] = useState(false);
   const [started, setStarted] = useState(false);
   const [isReplay, setIsReplay] = useState(false);
   const [interventionSent, setInterventionSent] = useState<string | null>(null);
@@ -255,6 +256,9 @@ export default function WarRoomPage() {
           }
         } else if (eventName === "agent_done" && agent) {
           setAgentStatuses((prev) => ({ ...prev, [agent]: "done" }));
+          if (agent === "estimator") {
+            setStrategiesReady(true);
+          }
           const doneKey = `done:${agent}:${evt.status as string}`;
           if (!seenMessages.current.has(doneKey)) {
             seenMessages.current.add(doneKey);
@@ -857,7 +861,7 @@ export default function WarRoomPage() {
             </ScrollArea>
 
             {/* Intervention buttons */}
-            <div className="flex flex-wrap gap-2">
+            {/* <div className="flex flex-wrap gap-2">
               {INTERVENTIONS.map((i) => {
                 const Icon = i.icon;
                 return (
@@ -887,7 +891,7 @@ export default function WarRoomPage() {
                   </motion.span>
                 )}
               </AnimatePresence>
-            </div>
+            </div> */}
           </div>
 
           {/* ── Right sidebar ──────────────────────────── */}
@@ -1011,10 +1015,31 @@ export default function WarRoomPage() {
               </Card>
             )}
 
-            {/* Phase complete CTA */}
+            {/* Strategy CTA — early access after estimator, full after phase complete */}
             <AnimatePresence>
+              {strategiesReady && !phaseComplete && (
+                <motion.div
+                  key="early-cta"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  className="flex flex-col gap-2"
+                >
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push(`/strategies/${sessionId}`)}
+                    className="w-full border-emerald-500/50 py-5 text-sm font-semibold text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-400"
+                    size="lg"
+                  >
+                    View Strategies
+                    <span className="ml-1 text-xs font-normal text-slate-400">(analysis continuing...)</span>
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </motion.div>
+              )}
               {phaseComplete && (
                 <motion.div
+                  key="full-cta"
                   initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1 }}
                   className="flex flex-col gap-2"

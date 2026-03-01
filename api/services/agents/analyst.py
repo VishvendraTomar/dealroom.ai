@@ -25,7 +25,7 @@ async def run_analyst(rfp_text: str, interventions: list[dict] | None = None) ->
     system_prompt += f"\n\n{knowledge_context}"
 
     # Inject interventions if any
-    user_content = f"Here is the RFP document to analyze:\n\n{rfp_text}"
+    user_content = f"Here is the RFP document to analyze:\n\n{rfp_text[:50000]}"
     if interventions:
         constraints = "\n".join(f"- {i['value']}" for i in interventions)
         user_content += f"\n\nUser constraints to consider:\n{constraints}"

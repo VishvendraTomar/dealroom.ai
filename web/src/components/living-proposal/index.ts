@@ -4,6 +4,7 @@ export { ExecutiveSummary } from "./ExecutiveSummary";
 export { AboutUs } from "./AboutUs";
 export { ProjectUnderstanding } from "./ProjectUnderstanding";
 export { ScopeConfigurator } from "./ScopeConfigurator";
+export { ScopeMindmap } from "./ScopeMindmap";
 export { TechnicalApproach } from "./TechnicalApproach";
 export { InvestmentSummary, InvestmentMobileSummary } from "./InvestmentSummary";
 export { BudgetOptions } from "./BudgetOptions";

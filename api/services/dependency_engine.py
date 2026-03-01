@@ -675,30 +675,56 @@ async def toggle_feature(
 
     # Find the target feature and its module
     target_module_name = None
+    target_module = None
     target_feature = None
     for mod in feature_tree:
         for feat in mod.get("features", []):
             if feat.get("feature_id") == feature_id:
                 target_module_name = mod.get("module_name", "")
+                target_module = mod
                 target_feature = feat
                 break
+        if target_feature:
+            break  # Break outer loop too
 
-    # Check toggle validation from knowledge base
+    # Module-level validation from knowledge base.
+    # Only applies when the toggle would change the module's overall
+    # enabled/disabled state — e.g. disabling the LAST enabled feature
+    # effectively disables the module and should be checked against
+    # toggle_blocks / hard_dependencies.  Individual feature toggles
+    # within a module that stays enabled should never be blocked.
     impact_note = ""
     cascade_disabled = []
-    if target_module_name:
-        enabled_modules = _get_enabled_module_names(feature_tree)
-        validation = validate_toggle(target_module_name, enabled, enabled_modules)
-        if not validation["allowed"]:
-            return {
-                "feature_tree": feature_tree,
-                "totals": calculate_totals(feature_tree, strategy),
-                "prototype_screens": build_prototype_screens(
-                    feature_tree, prototype_mapping=prototype_mapping, project_context=project_context,
-                ),
-                "error": validation["reason"],
-            }
-        cascade_disabled = validation.get("cascade_disable", [])
+    if target_module_name and target_module:
+        # Determine if this toggle would change the module's enabled state
+        would_affect_module = False
+        if not enabled:
+            # Disabling: would this leave zero enabled features in the module?
+            remaining_enabled = sum(
+                1 for f in target_module.get("features", [])
+                if f.get("enabled") and f.get("feature_id") != feature_id
+            )
+            would_affect_module = (remaining_enabled == 0)
+        else:
+            # Enabling: is the module currently fully disabled?
+            any_currently_enabled = any(
+                f.get("enabled") for f in target_module.get("features", [])
+            )
+            would_affect_module = not any_currently_enabled
+
+        if would_affect_module:
+            enabled_modules = _get_enabled_module_names(feature_tree)
+            validation = validate_toggle(target_module_name, enabled, enabled_modules)
+            if not validation["allowed"]:
+                return {
+                    "feature_tree": feature_tree,
+                    "totals": calculate_totals(feature_tree, strategy),
+                    "prototype_screens": build_prototype_screens(
+                        feature_tree, prototype_mapping=prototype_mapping, project_context=project_context,
+                    ),
+                    "error": validation["reason"],
+                }
+            cascade_disabled = validation.get("cascade_disable", [])
 
         # Get impact note from knowledge base
         cascade_impact = get_cascade_impact(target_module_name)

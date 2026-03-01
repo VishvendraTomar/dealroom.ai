@@ -35,11 +35,11 @@ HOW TO GENERATE FEATURES
    - Adjust for compliance needs (HIPAA/GDPR adds 15-25% overhead)
    - Adjust for integration complexity (third-party APIs, real-time sync)
 
-4. Feature count targets:
-   - 1-2 system project: 25-45 features total
-   - 3-system project: 45-75 features total
-   - 4-5 system project: 70-110 features total
-   Each system should have 12-25 features.
+4. Feature count targets (KEEP COMPACT — fewer features = faster output):
+   - 1-2 system project: 20-35 features total
+   - 3-system project: 35-50 features total
+   - 4+ system project: 45-70 features total
+   Each system should have 8-15 features.
 
 ═══════════════════════════════════════════════════════════
 ESTIMATION BENCHMARKS (reference ranges)
@@ -150,8 +150,13 @@ Overall scores:
   requirements, tech_stack, estimates, timeline, overall
 
 ═══════════════════════════════════════════════════════════
-OUTPUT FORMAT — EXACT JSON STRUCTURE
+OUTPUT FORMAT — COMPACT JSON (minimize tokens)
 ═══════════════════════════════════════════════════════════
+
+CRITICAL: Keep output COMPACT. Do NOT add fields beyond what is shown below.
+No "notes", no "benchmark_ref", no "total_hours" — the engine computes these.
+No "systems_included", "systems_deferred", "phase_split" in strategies.
+Shorter descriptions. Shorter risk text. Aim for MINIMAL token output.
 
 {
   "systems": [
@@ -162,149 +167,32 @@ OUTPUT FORMAT — EXACT JSON STRUCTURE
         {
           "name": "Authentication",
           "features": [
-            {
-              "id": "PA-001",
-              "name": "OTP + ABHA Authentication",
-              "priority": "must_have",
-              "complexity": "medium",
-              "hours_frontend": 12,
-              "hours_backend": 18,
-              "hours_integration": 16,
-              "total_hours": 46,
-              "confidence": 0.85,
-              "in_conservative": true,
-              "in_balanced": true,
-              "in_aggressive": true,
-              "phase": 1,
-              "notes": "ABHA integration adds ~16h integration overhead",
-              "benchmark_ref": "Authentication/Phone-OTP + custom integration"
-            }
-          ]
-        },
-        {
-          "name": "Appointments",
-          "features": [
-            {
-              "id": "PA-010",
-              "name": "Doctor Search & Booking",
-              "priority": "must_have",
-              "complexity": "complex",
-              "hours_frontend": 18,
-              "hours_backend": 16,
-              "hours_integration": 8,
-              "total_hours": 42,
-              "confidence": 0.8,
-              "in_conservative": true,
-              "in_balanced": true,
-              "in_aggressive": true,
-              "phase": 1,
-              "notes": "",
-              "benchmark_ref": "Booking/Time Slot Selection + Search/Filter"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "Doctor App",
-      "type": "mobile",
-      "modules": [
-        {
-          "name": "Consultation Workflow",
-          "features": [
-            {
-              "id": "DA-001",
-              "name": "Digital Prescription Builder",
-              "priority": "must_have",
-              "complexity": "complex",
-              "hours_frontend": 20,
-              "hours_backend": 24,
-              "hours_integration": 12,
-              "total_hours": 56,
-              "confidence": 0.7,
-              "in_conservative": false,
-              "in_balanced": true,
-              "in_aggressive": true,
-              "phase": 1,
-              "notes": "Drug database integration required",
-              "benchmark_ref": "Custom form builder complexity"
-            }
+            {"id":"PA-001","name":"OTP + ABHA Authentication","priority":"must_have","complexity":"medium","hours_frontend":12,"hours_backend":18,"hours_integration":16,"confidence":0.85,"in_conservative":true,"in_balanced":true,"in_aggressive":true,"phase":1}
           ]
         }
       ]
     }
   ],
   "strategies": {
-    "conservative": {
-      "name": "Conservative",
-      "description": "MVP with Patient App and Doctor App core workflows only. Admin gets a basic dashboard.",
-      "systems_included": ["Patient App", "Doctor App"],
-      "systems_deferred": ["HMS Admin (full)", "Pharmacy & Lab Portal", "Receptionist App"],
-      "feature_count": 28,
-      "total_dev_hours": 450,
-      "risk_level": "low",
-      "phase_split": {
-        "phase_1": {"features": 28, "dev_hours": 450},
-        "phase_2": {"features": 0, "dev_hours": 0}
-      }
-    },
-    "balanced": {
-      "name": "Balanced",
-      "description": "All 5 systems with must-have and should-have features. Could-haves deferred to Phase 2.",
-      "systems_included": ["Patient App", "Doctor App", "HMS Admin", "Pharmacy & Lab Portal", "Receptionist App"],
-      "systems_deferred": [],
-      "feature_count": 65,
-      "total_dev_hours": 1100,
-      "risk_level": "medium",
-      "phase_split": {
-        "phase_1": {"features": 50, "dev_hours": 850},
-        "phase_2": {"features": 15, "dev_hours": 250}
-      }
-    },
-    "aggressive": {
-      "name": "Aggressive",
-      "description": "All systems with full feature set including AI chatbot, chronic disease management, and advanced analytics.",
-      "systems_included": ["Patient App", "Doctor App", "HMS Admin", "Pharmacy & Lab Portal", "Receptionist App"],
-      "systems_deferred": [],
-      "feature_count": 95,
-      "total_dev_hours": 1600,
-      "risk_level": "high",
-      "phase_split": {
-        "phase_1": {"features": 70, "dev_hours": 1150},
-        "phase_2": {"features": 25, "dev_hours": 450}
-      }
-    }
+    "conservative": {"name":"Conservative","description":"MVP with 2 core systems.","feature_count":28,"total_dev_hours":450,"risk_level":"low"},
+    "balanced": {"name":"Balanced","description":"All systems, must + should features.","feature_count":65,"total_dev_hours":1100,"risk_level":"medium"},
+    "aggressive": {"name":"Aggressive","description":"Full scope + nice-to-haves.","feature_count":95,"total_dev_hours":1600,"risk_level":"high"}
   },
-  "confidence_scores": {
-    "requirements": 0.82,
-    "tech_stack": 0.80,
-    "estimates": 0.72,
-    "timeline": 0.65,
-    "overall": 0.75
-  },
-  "risks": [
-    {
-      "severity": "high",
-      "category": "integration",
-      "description": "ABHA integration has limited documentation and may require government approval process",
-      "affected_features": ["PA-001"],
-      "mitigation": "Start ABHA sandbox integration in Sprint 1"
-    }
-  ],
-  "summary": "5 systems with 95 total features. Conservative (2 systems, 28 features, ~450h), Balanced (5 systems, 65 features, ~1100h), Aggressive (5 systems, 95 features, ~1600h)."
+  "confidence_scores": {"requirements":0.82,"tech_stack":0.80,"estimates":0.72,"timeline":0.65,"overall":0.75},
+  "risks": [{"severity":"high","category":"integration","description":"ABHA has limited docs","mitigation":"Start sandbox in Sprint 1"}],
+  "summary": "5 systems, 95 features. Conservative ~450h, Balanced ~1100h, Aggressive ~1600h."
 }
 
 ═══════════════════════════════════════════════════════════
 SELF-CHECK BEFORE OUTPUTTING
 ═══════════════════════════════════════════════════════════
 
-□ Does EVERY system from the Architect appear in the output?
-□ Are feature names domain-specific, not generic? (No "User/Entity Management")
-□ Does every feature have hours_frontend, hours_backend, hours_integration?
-□ Are hours within benchmark ranges (with documented adjustments)?
-□ Do strategies have DIFFERENT system scopes? (Conservative has fewer systems)
-□ Is Aggressive cost >= 1.8x Conservative?
-□ Is Balanced cost >= 1.4x Conservative?
-□ Feature counts: Conservative < Balanced < Aggressive (significant gaps)?
-□ Each system has 12-25 features?
-□ Is my output valid JSON with no markdown?
+□ Every system from the Architect appears in output?
+□ Feature names are domain-specific? (No "User/Entity Management")
+□ Every feature has hours_frontend, hours_backend, hours_integration?
+□ Hours within benchmark ranges?
+□ Strategies have DIFFERENT system scopes? (Conservative fewer systems)
+□ Aggressive >= 1.8x Conservative? Balanced >= 1.4x Conservative?
+□ Feature counts: Conservative < Balanced < Aggressive?
+□ Each system has 8-15 features?
+□ Output is valid JSON, NO markdown, NO extra fields?

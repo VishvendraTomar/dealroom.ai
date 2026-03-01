@@ -487,7 +487,14 @@ export function PrototypeRenderer({
       );
     }
 
-    return screens;
+    // Deduplicate by screen id — backend can produce duplicates when
+    // multiple features map to the same screen template
+    const seen = new Set<string>();
+    return screens.filter((s) => {
+      if (seen.has(s.id)) return false;
+      seen.add(s.id);
+      return true;
+    });
   }, [config, enabledFeatureIds]);
 
   // Dynamic tabs from visible screens

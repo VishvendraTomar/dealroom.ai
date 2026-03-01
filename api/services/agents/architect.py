@@ -34,15 +34,13 @@ async def run_architect(
         user_content = (
             f"RFP Summary:\n{analyst_result.get('summary', '')}\n\n"
             f"Analyst's Module/Feature Breakdown:\n{json.dumps(analyst_modules, indent=2)}\n\n"
-            f"Compliance Needs: {analyst_result.get('compliance_needs', [])}\n\n"
-            f"Full RFP Text:\n{rfp_text[:8000]}"
+            f"Compliance Needs: {analyst_result.get('compliance_needs', [])}"
         )
     else:
         user_content = (
             f"RFP Summary:\n{analyst_result.get('summary', '')}\n\n"
             f"Extracted Requirements:\n{json.dumps(analyst_result.get('requirements', []), indent=2)}\n\n"
-            f"Compliance Needs: {analyst_result.get('compliance_needs', [])}\n\n"
-            f"Full RFP Text:\n{rfp_text[:8000]}"
+            f"Compliance Needs: {analyst_result.get('compliance_needs', [])}"
         )
     if interventions:
         constraints = "\n".join(f"- {i['value']}" for i in interventions)

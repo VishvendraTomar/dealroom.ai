@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import time
 from typing import AsyncGenerator
 
 import httpx
@@ -199,11 +200,12 @@ async def call_llm_streaming(
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 
+    prompt_chars = len(system_prompt) + len(user_content)
     logger.info(
-        "LLM call: model=%s max_tokens=%d json_mode=%s prompt_len=%d user_len=%d",
-        model, max_tokens, json_mode, len(system_prompt), len(user_content),
+        "[LLM] START model=%s max_tokens=%d json_mode=%s input_chars=%d (~%d tokens)",
+        model, max_tokens, json_mode, prompt_chars, prompt_chars // 4,
     )
-
+    t_llm = time.monotonic()
 
     timeout = httpx.Timeout(connect=15, read=120, write=15, pool=15)
     async with httpx.AsyncClient(timeout=timeout) as client:
@@ -228,3 +230,7 @@ async def call_llm_streaming(
                         yield content
                 except Exception:
                     continue
+    logger.info(
+        "[LLM] DONE model=%s | %.1fs",
+        model, time.monotonic() - t_llm,
+    )
