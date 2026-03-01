@@ -1,16 +1,15 @@
-import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings
 
-API_DIR = Path(os.path.dirname(os.path.abspath(__file__)))
+API_DIR = Path(__file__).resolve().parent
 DB_PATH = API_DIR / "proposalforge.db"
 UPLOADS_DIR = API_DIR / "uploads"
 PROMPTS_DIR = API_DIR / "prompts"
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-MODEL_MAIN = "openai/gpt-4.1-mini"
-MODEL_FAST = "openai/gpt-4.1-mini"
+MODEL_MAIN = "openai/gpt-4.1"
+MODEL_FAST = "openai/gpt-4.1"
 
 
 class Settings(BaseSettings):

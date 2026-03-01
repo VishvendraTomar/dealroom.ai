@@ -191,8 +191,7 @@ export default function StrategiesPage() {
       setGenerateResult(result);
       setPageState("ready");
       router.push(result.url);
-    } catch (err) {
-      console.error("Failed to generate living proposal:", err);
+    } catch {
       setError("Failed to generate proposal. Please try again.");
       setPageState("ready");
     }

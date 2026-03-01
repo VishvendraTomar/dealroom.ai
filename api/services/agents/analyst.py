@@ -92,7 +92,8 @@ async def run_analyst(rfp_text: str, interventions: list[dict] | None = None) ->
                 }
 
         yield {"event": "agent_done", "agent": "analyst", "status": "Analysis complete", "result": parsed}
-    except Exception:
+    except Exception as exc:
+        logger.warning("Analyst JSON parsing failed: %s", exc)
         yield {
             "event": "agent_insight",
             "agent": "analyst",
@@ -184,7 +185,8 @@ async def respond_to_challenge(challenge: dict, analyst_result: dict) -> dict:
     try:
         response = await call_llm(debate_prompt, user_content)
         return _extract_json(response)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Analyst respond_to_challenge failed: %s", exc)
         return {
             "action": "concede",
             "target_point": challenge.get("target_point", ""),

@@ -126,7 +126,7 @@ export function BookingFlow({
       )}
 
       {/* Step indicator */}
-      <div className={`${provider ? "mt-3" : "mt-3"} flex items-center gap-2`}>
+      <div className="mt-3 flex items-center gap-2">
         {steps.map((step: string, i: number) => (
           <div key={step} className="flex items-center gap-2">
             <div

@@ -24,13 +24,11 @@ const SEVERITY_STYLE: Record<string, string> = {
   low: "border-gray-200 dark:border-slate-600 bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-slate-400",
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function getReqText(req: any): string {
+function getReqText(req: { description?: string; text?: string; name?: string }): string {
   return req?.description || req?.text || req?.name || String(req ?? "");
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function getRiskText(risk: any): string {
+function getRiskText(risk: { message?: string; description?: string; text?: string; name?: string }): string {
   return risk?.description || risk?.text || risk?.message || String(risk ?? "");
 }
 
@@ -106,15 +104,18 @@ export function ProjectUnderstanding({ data }: ProjectUnderstandingProps) {
                     Compliance
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {compliance_needs.map((c, i) => (
-                      <Badge
-                        key={i}
-                        variant="outline"
-                        className="text-xs border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400"
-                      >
-                        {c.standard}
-                      </Badge>
-                    ))}
+                    {compliance_needs.map((c, i) => {
+                      const label = typeof c === "string" ? c : c.standard;
+                      return (
+                        <Badge
+                          key={i}
+                          variant="outline"
+                          className="text-xs border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400"
+                        >
+                          {label}
+                        </Badge>
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>

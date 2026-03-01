@@ -173,7 +173,7 @@ export function SellerDashboardScreen({
       </div>
 
       {/* Quick Actions */}
-      <div className={`mt-4 flex gap-2.5 ${desktop ? "" : ""}`}>
+      <div className="mt-4 flex gap-2.5">
         <button
           className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-3 text-xs font-semibold text-white"
           style={{ backgroundColor: primaryColor }}

@@ -1,6 +1,8 @@
-import json
+import logging
 
 from services.agents._llm import call_llm
+
+logger = logging.getLogger(__name__)
 
 
 async def respond_to_question(message: str, proposal_context: dict) -> str:
@@ -45,7 +47,8 @@ async def respond_to_question(message: str, proposal_context: dict) -> str:
     try:
         response = await call_llm(system_prompt, message)
         return response.strip()
-    except Exception:
+    except Exception as exc:
+        logger.warning("Discussion AI response failed: %s", exc)
         return (
             "I apologize, but I'm unable to process your question right now. "
             "Please try again in a moment."

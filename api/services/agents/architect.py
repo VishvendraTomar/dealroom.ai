@@ -173,7 +173,8 @@ async def challenge_analyst(analyst_result: dict, architect_result: dict) -> dic
         result["from"] = "architect"
         result["to"] = "analyst"
         return result
-    except Exception:
+    except Exception as exc:
+        logger.warning("Architect challenge_analyst failed: %s", exc)
         return None
 
 
@@ -199,7 +200,8 @@ async def respond_to_challenge(challenge: dict, architect_result: dict) -> dict:
     try:
         response = await call_llm(debate_prompt, user_content)
         return _extract_json(response)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Architect respond_to_challenge failed: %s", exc)
         return {
             "action": "concede",
             "target_point": challenge.get("target_point", ""),

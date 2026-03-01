@@ -81,22 +81,6 @@ interface LiveEvent {
   section?: string;
 }
 
-interface LiveEvent {
-  id: string;
-  event: string;
-  timestamp: string;
-  // toggle
-  feature_name?: string;
-  enabled?: boolean;
-  cost_impact?: string;
-  new_total?: string;
-  // question
-  message?: string;
-  ai_response?: string;
-  // section_view
-  section?: string;
-}
-
 // ─── Helpers ────────────────────────────────────────────
 
 function formatTime(seconds: number): string {

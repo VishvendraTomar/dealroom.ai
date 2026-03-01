@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import logging
+
 from services.knowledge_loader import (
     find_module_by_name,
     get_cascade_impact,
-    get_feature_impact,
     get_screen_patterns,
 )
+
 from services.validation_layer import validate_toggle
 from services.calculation_engine import calculate_module_cost, determine_team_size, calculate_timeline
+
+logger = logging.getLogger(__name__)
 
 
 def build_feature_tree(

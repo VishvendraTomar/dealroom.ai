@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, MicOff, Camera, Hand, MessageCircle, LogOut, Users, Monitor } from "lucide-react";
+import { MicOff, Camera, Hand, MessageCircle, LogOut, Users, Monitor } from "lucide-react";
 
 interface ClassroomScreenProps {
   title?: string;

@@ -1,8 +1,11 @@
 import json
+import logging
 from typing import AsyncGenerator
 
 from config import PROMPTS_DIR, MODEL_FAST
 from services.agents._llm import call_llm, extract_json
+
+logger = logging.getLogger(__name__)
 
 
 def _load_prompt() -> str:

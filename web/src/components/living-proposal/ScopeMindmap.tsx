@@ -312,21 +312,21 @@ function NodeView({
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
         className="absolute rounded-xl shadow-lg flex flex-col items-center justify-center text-center p-3 cursor-pointer
-          bg-gray-900 dark:bg-slate-800 border border-gray-700 dark:border-slate-600"
+          bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-600"
         style={{ left: node.x, top: node.y, width: node.w, height: node.h }}
         onDoubleClick={() => onToggle("__all__")}
         onMouseEnter={() => onHover(node)}
         onMouseLeave={() => onHover(null)}
       >
-        <p className="text-sm font-bold text-white truncate w-full">
+        <p className="text-sm font-bold text-gray-900 dark:text-white truncate w-full">
           {node.label}
         </p>
         <div className="mt-1.5 space-y-0.5">
-          <p className="text-[10px] text-gray-400">
+          <p className="text-[10px] text-gray-500 dark:text-gray-400">
             {node.meta.systems as number} Systems &middot;{" "}
             {node.meta.features as number} Features
           </p>
-          <p className="text-xs font-semibold text-emerald-400">
+          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
             ${(node.meta.cost as number).toLocaleString()}
           </p>
         </div>

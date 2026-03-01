@@ -1,10 +1,12 @@
 """Service for matching relevant case studies to proposals."""
 
 import json
-from pathlib import Path
+import logging
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
 
 from config import API_DIR
 from models.database import CaseStudy, async_session
@@ -158,7 +160,8 @@ Write a relevance summary (2-3 sentences):"""
     try:
         response = await call_llm(system_prompt, user_prompt)
         return response.strip()
-    except Exception:
+    except Exception as exc:
+        logger.warning("Case study summary generation failed: %s", exc)
         # Fallback to simple summary
         return f"Similar {case_study.get('domain', '')} project with comparable technical requirements."
 

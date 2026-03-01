@@ -10,8 +10,6 @@ from __future__ import annotations
 from services.knowledge_loader import (
     find_module_by_name,
     get_cascade_impact,
-    get_dependency_map,
-    get_feature_impact,
     get_feature_library,
     get_pricing,
     get_team_composition,

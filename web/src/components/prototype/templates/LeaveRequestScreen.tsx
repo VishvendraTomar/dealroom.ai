@@ -32,7 +32,7 @@ export function LeaveRequestScreen({
       <p className={`font-bold text-gray-900 ${desktop ? "text-xl" : "text-lg"}`}>{title}</p>
 
       {/* Leave balance cards */}
-      <div className={`mt-4 grid gap-2 ${desktop ? "grid-cols-3" : "grid-cols-3"}`}>
+      <div className="mt-4 grid gap-2 grid-cols-3">
         {LEAVE_BALANCES.map((leave) => {
           const remaining = leave.total - leave.used;
           const pct = ((remaining / leave.total) * 100).toFixed(0);
