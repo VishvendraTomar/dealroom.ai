@@ -25,8 +25,9 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://localhost:3001",
+        "https://dealroom-ai.vercel.app",
     ],
-    allow_origin_regex=r"https://.*\.(vercel\.app|ngrok-free\.app|ngrok-free\.dev|ngrok\.io)$",
+    allow_origin_regex=r"https://.*\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
