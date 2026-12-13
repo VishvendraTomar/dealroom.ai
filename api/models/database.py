@@ -157,3 +157,20 @@ async def init_db():
 async def get_db():
     async with async_session() as session:
         yield session
+
+
+class Prospect(Base):
+    __tablename__ = "prospects"
+
+    id = Column(String, primary_key=True)
+    mode = Column(String, nullable=False)
+    company = Column(String, nullable=False)
+    project = Column(String, nullable=False)
+    service = Column(String, nullable=False)
+    evidence = Column(JSON, nullable=False)
+    subject = Column(String, nullable=False)
+    body = Column(Text, nullable=False)
+    status = Column(String, default="review", nullable=False)
+    version = Column(Integer, default=1, nullable=False)
+    deal_id = Column(String, nullable=True)
+    created_at = Column(DateTime, default=utcnow)

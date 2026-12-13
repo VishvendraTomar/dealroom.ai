@@ -32,7 +32,8 @@ export function CreatorNavbar({ onNewDeal }: CreatorNavbarProps) {
   const [dynamicPageLabel, setDynamicPageLabel] = useState("");
 
   let pageLabel = "";
-  if (pathname.includes("/deals/")) pageLabel = dynamicPageLabel || "Gathering Sources";
+  if (pathname === "/prospects") pageLabel = "Prospects";
+  else if (pathname.includes("/deals/")) pageLabel = dynamicPageLabel || "Gathering Sources";
   else if (pathname.includes("/war-room/")) pageLabel = "War Room";
   else if (pathname.includes("/strategies/")) pageLabel = "Strategies";
   else if (pathname.includes("/analytics")) pageLabel = "Analytics";
@@ -142,6 +143,7 @@ export function CreatorNavbar({ onNewDeal }: CreatorNavbarProps) {
 
       {/* Right: Actions */}
       <div className="flex items-center gap-2">
+        {isDashboard && <Link href="/prospects" className="text-sm font-medium hover:text-emerald-600 sm:mr-3">Prospects</Link>}
         {isDashboard ? (
           <Button
             size="sm"
