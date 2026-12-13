@@ -38,7 +38,7 @@ def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-async def import_lead(db, lead):
+async def import_lead(db, lead, *, commit=True):
     key = digest([lead.source.casefold(), lead.external_id])
     fingerprint = digest(lead.model_dump())
     existing = await db.get(LeadReceipt, key)
@@ -53,9 +53,14 @@ async def import_lead(db, lead):
                               display_name=lead.project, content_text=lead.brief))
             db.add(LeadReceipt(key=key, fingerprint=fingerprint, proposal_id=deal_id,
                                source=lead.source, external_id=lead.external_id, service=lead.service))
-            await db.commit()
+            if commit:
+                await db.commit()
+            else:
+                await db.flush()
             return proposal, True
         except IntegrityError:
+            if not commit:
+                raise
             await db.rollback()
             existing = await db.get(LeadReceipt, key)
             if existing is None:

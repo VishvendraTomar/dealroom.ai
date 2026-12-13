@@ -15,6 +15,8 @@ MODEL_FAST = "openai/gpt-4.1"
 
 class Settings(BaseSettings):
     OPENROUTER_API_KEY: str = ""
+    BRAVE_SEARCH_API_KEY: str = ""
+    PROSPECT_QUERY: str = '("request for proposals" OR "seeking a partner") ("workforce management" OR "payroll integration" OR "workflow automation")'
     MINIMUM_PROJECT_USD: PositiveInt | None = None
     MINIMUM_PROJECT_WEEKS: PositiveInt | None = None
     DEMO_MODE: bool = False

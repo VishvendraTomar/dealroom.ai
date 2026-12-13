@@ -144,10 +144,6 @@ async def get_ask_backs(session_id: str):
     return {"pending": get_pending_ask_backs(session_id)}
 
 
-@router.get("/api/session/{session_id}/intel")
-async def get_intel(session_id: str):
-    """Get client intelligence brief."""
-    return {"status": "not_implemented"}
 
 
 @router.get("/api/session/{session_id}/state")

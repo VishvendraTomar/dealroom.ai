@@ -1,8 +1,24 @@
 # dealroom.ai
 
-A presales tool for software teams. Give it a client brief and it drafts a scope, compares delivery options and builds a clickable proposal that shows how feature choices affect cost.
+DealRoom helps software teams find project requests, check the buyer’s needs and turn an approved opportunity into a costed, interactive proposal.
 
 Started as a team project at a 24-hour GeekyAnts hackathon, where it placed second. GeekyAnts later adopted the idea for inbound lead qualification. This repository shows the hackathon implementation and follow-up work. It does not reproduce the live website deployment.
+
+## Find and review prospects
+
+Open **Dashboard → Prospects → Load sample leads** with the app running. Review a fictional buyer’s request and company context, edit the outreach draft, then approve it to create a deal. Nothing is emailed.
+
+```mermaid
+flowchart TD
+    A["Scheduled search"] --> B["Check quoted buyer request and match service"]
+    B --> C["Look for a second company source"]
+    C --> D["Draft a specific offer and question"]
+    D --> E{"Human review"}
+    E -->|Approve| F["Create deal for qualification"]
+    E -->|Dismiss| G["Keep out of the pipeline"]
+```
+
+For live discovery, configure Brave Search and OpenRouter and run `python scout.py --every-hours 24` from `api/`. The default query looks for software partners in workforce management, payroll integration and automation. [Setup, sample data and limitations](docs/discovery.md).
 
 ## Try three leads in under a minute
 
@@ -33,7 +49,7 @@ curl -X POST http://localhost:8000/api/leads \
   -d '{"source":"website","external_id":"request-42","company":"Cedar Shifts","project":"Payroll export","service":"Enterprise Solutions","brief":"Export approved shifts to payroll and flag duplicates.","budget_usd":12000,"weeks_available":6}'
 ```
 
-Open `http://localhost:3000/deals/<deal_id>` using the returned ID. Repeating the identical request returns the same deal. Reusing the same source and ID with changed content returns HTTP 409 for review. New project requests need their own external IDs. The API accepts supplied leads. It does not crawl prospect sites or send email.
+Open `http://localhost:3000/deals/<deal_id>` using the returned ID. Repeating the identical request returns the same deal. Reusing the same source and ID with changed content returns HTTP 409 for review. New project requests need their own external IDs. The prospect inbox uses the same import path on approval.
 
 ## From brief to proposal
 

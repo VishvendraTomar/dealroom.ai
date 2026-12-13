@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import case, delete as sql_delete, func, select
+from sqlalchemy import update, case, delete as sql_delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.database import (
@@ -10,6 +10,7 @@ from models.database import (
     AnalyticsEvent,
     DealSource,
     LeadReceipt,
+    Prospect,
     Discussion,
     Proposal,
     get_db,
@@ -271,6 +272,8 @@ async def delete_proposal(
         raise HTTPException(status_code=404, detail="Proposal not found")
 
     pid = proposal.id
+    await db.execute(update(Prospect).where(Prospect.deal_id == pid).values(
+        status="dismissed", deal_id=None, version=Prospect.version + 1))
     await db.execute(sql_delete(LeadReceipt).where(LeadReceipt.proposal_id == pid))
     await db.execute(sql_delete(DealSource).where(DealSource.proposal_id == pid))
     await db.execute(sql_delete(AnalyticsEvent).where(AnalyticsEvent.proposal_id == pid))
