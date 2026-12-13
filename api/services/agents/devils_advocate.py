@@ -33,6 +33,7 @@ async def run_devils_advocate(
         f"**Known Risks:** {len(analyst_result.get('risks', []))} identified\n\n"
         f"**Tech Stack:** {json.dumps(architect_result.get('tech_stack', {}), indent=2)}\n"
         f"**Modules:** {json.dumps([m.get('name') for m in architect_result.get('modules', [])])}\n"
+        f"Risk review notes: {analyst_result.get('review_notes', [])}\n"
         f"**Module Count:** {len(architect_result.get('modules', []))}\n\n"
         f"**Balanced Strategy:**\n"
         f"- Cost: ${balanced.get('total_cost', 'N/A')}\n"

@@ -193,7 +193,7 @@ async def respond_to_challenge(challenge: dict, architect_result: dict) -> dict:
         f"\"{challenge.get('message', '')}\"\n\n"
         f"Target: {challenge.get('target_point', '')}\n\n"
         f"Your architecture context:\n"
-        f"Modules: {json.dumps([m.get('name') for m in architect_result.get('modules', [])])}\n"
+        f"Modules and dependencies: {json.dumps(architect_result.get('modules', []))[:12000]}\n"
         f"Tech stack: {json.dumps(architect_result.get('tech_stack', {}), indent=2)}\n"
     )
 
@@ -202,13 +202,7 @@ async def respond_to_challenge(challenge: dict, architect_result: dict) -> dict:
         return _extract_json(response)
     except Exception as exc:
         logger.warning("Architect respond_to_challenge failed: %s", exc)
-        return {
-            "action": "concede",
-            "target_point": challenge.get("target_point", ""),
-            "message": "Valid point. We can phase this module into a later release to fit the budget.",
-            "resolution": "Module moved to Phase 2 to reduce initial scope.",
-            "confidence_delta": -0.03,
-        }
+        raise
 
 
 def _extract_json(text: str) -> dict:

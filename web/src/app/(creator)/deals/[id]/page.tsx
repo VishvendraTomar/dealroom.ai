@@ -61,6 +61,8 @@ interface DealInfo {
 }
 
 interface PreCheckResult {
+  service: string;
+  services: string[];
   budget_detected: boolean;
   budget_amount_low: number | null;
   budget_amount_high: number | null;
@@ -154,7 +156,7 @@ export default function DealWorkspacePage() {
 
   // Analysis state
   const [startingAnalysis, setStartingAnalysis] = useState(false);
-  const [reanalyzing, setReanalyzing] = useState(false);
+  const [service, setService] = useState("");
 
   // Pre-check & constraint form state
   const [preChecking, setPreChecking] = useState(false);
@@ -295,12 +297,30 @@ export default function DealWorkspacePage() {
   async function proceedToAnalysis() {
     setStartingAnalysis(true);
     try {
-      const res = await apiFetch<{ session_id: string }>(
+      type StartResult =
+        | { status: "ready_to_analyze"; session_id: string }
+        | { status: "review_required"; qualification: {
+            decision: string; reasons: string[]; review_id: string;
+          }};
+      const start = (review_id?: string) => apiFetch<StartResult>(
         `/api/deals/${dealId}/analyze`,
-        { method: "POST" }
+        { method: "POST", body: JSON.stringify({ service, review_id }) }
       );
-      router.push(`/war-room/${res.session_id}`);
+      let result = await start();
+      if (result.status === "review_required") {
+        const { decision, reasons, review_id } = result.qualification;
+        if (!confirm([decision, ...reasons, "Run analysis anyway?"].join("\n"))) return;
+        result = await start(review_id);
+      }
+      if (result.status === "review_required") {
+        alert("The deal changed. Review the current details before continuing.");
+        return;
+      }
+      setShowConstraintForm(false);
+      router.push(`/war-room/${result.session_id}`);
     } catch {
+      alert("Could not start analysis. Check for a brief of at least 20 characters and retry.");
+    } finally {
       setStartingAnalysis(false);
     }
   }
@@ -330,34 +350,14 @@ export default function DealWorkspacePage() {
       );
       setPreCheckResult(result);
 
-      if (result.budget_detected && result.timeline_detected) {
-        // Both found — save detected values as constraints and proceed
-        await apiFetch(`/api/deals/${dealId}/set-constraints`, {
-          method: "POST",
-          body: JSON.stringify({
-            budget_low: result.budget_amount_low,
-            budget_high: result.budget_amount_high,
-            timeline_weeks_low: result.timeline_weeks_low,
-            timeline_weeks_high: result.timeline_weeks_high,
-          }),
-        });
-        await proceedToAnalysis();
-      } else {
-        // Missing info — show constraint form
-        // Pre-fill detected values
-        if (result.budget_detected) {
-          setBudgetLow(result.budget_amount_low?.toString() || "");
-          setBudgetHigh(result.budget_amount_high?.toString() || "");
-        }
-        if (result.timeline_detected) {
-          setTimelineLow(result.timeline_weeks_low?.toString() || "");
-          setTimelineHigh(result.timeline_weeks_high?.toString() || "");
-        }
-        setShowConstraintForm(true);
-      }
+      setService(result.service);
+      setBudgetLow(result.budget_amount_low?.toString() || "");
+      setBudgetHigh(result.budget_amount_high?.toString() || "");
+      setTimelineLow(result.timeline_weeks_low?.toString() || "");
+      setTimelineHigh(result.timeline_weeks_high?.toString() || "");
+      setShowConstraintForm(true);
     } catch {
-      // If pre-check fails, just proceed to analysis without constraints
-      await proceedToAnalysis();
+      alert("Could not load the brief. Please retry.");
     } finally {
       setPreChecking(false);
     }
@@ -366,20 +366,21 @@ export default function DealWorkspacePage() {
   async function handleSaveAndAnalyze() {
     setSavingConstraints(true);
     try {
-      const constraints: Record<string, number | undefined> = {};
-      if (budgetLow) constraints.budget_low = parseInt(budgetLow, 10);
-      if (budgetHigh) constraints.budget_high = parseInt(budgetHigh, 10);
-      if (timelineLow) constraints.timeline_weeks_low = parseInt(timelineLow, 10);
-      if (timelineHigh) constraints.timeline_weeks_high = parseInt(timelineHigh, 10);
-
+      const constraints = {
+        budget_low: budgetLow ? Number(budgetLow) : null,
+        budget_high: budgetHigh ? Number(budgetHigh) : null,
+        timeline_weeks_low: timelineLow ? Number(timelineLow) : null,
+        timeline_weeks_high: timelineHigh ? Number(timelineHigh) : null,
+      };
       await apiFetch(`/api/deals/${dealId}/set-constraints`, {
         method: "POST",
         body: JSON.stringify(constraints),
       });
 
-      setShowConstraintForm(false);
       await proceedToAnalysis();
     } catch {
+      alert("Check that all amounts and weeks are positive whole numbers and each minimum fits its maximum.");
+    } finally {
       setSavingConstraints(false);
     }
   }
@@ -392,22 +393,6 @@ export default function DealWorkspacePage() {
   function applyTimelinePreset(low: number, high: number) {
     setTimelineLow(low.toString());
     setTimelineHigh(high.toString());
-  }
-
-  // ── Re-analyze (after already analyzed) ─────────────
-
-  async function handleReanalyze() {
-    if (!deal) return;
-    setReanalyzing(true);
-    try {
-      const res = await apiFetch<{ session_id: string }>(
-        `/api/deals/${dealId}/analyze`,
-        { method: "POST" }
-      );
-      router.push(`/war-room/${res.session_id}`);
-    } catch {
-      setReanalyzing(false);
-    }
   }
 
   // ── Derived state ─────────────────────────────────────
@@ -513,11 +498,11 @@ export default function DealWorkspacePage() {
                   View War Room
                 </Button>
                 <Button
-                  onClick={handleReanalyze}
-                  disabled={readyCount === 0 || reanalyzing}
+                  onClick={handleStartAnalysis}
+                  disabled={!canAnalyze || showConstraintForm}
                   className="bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-40 gap-2"
                 >
-                  {reanalyzing ? (
+                  {preChecking || startingAnalysis ? (
                     <>
                       <Loader2 className="size-4 animate-spin" />
                       Re-analyzing...
@@ -760,20 +745,24 @@ export default function DealWorkspacePage() {
                     <div className="flex items-center gap-2 mb-3">
                       <AlertTriangle className="size-4 text-amber-500" />
                       <h3 className="text-sm font-semibold text-slate-800 dark:text-white">
-                        Missing Information
+                        Review lead fit
                       </h3>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                      {!preCheckResult.budget_detected && !preCheckResult.timeline_detected
-                        ? "Budget and timeline weren't found in your sources. Please provide them for accurate estimation."
-                        : !preCheckResult.budget_detected
-                        ? "No budget information was found in your sources. Please provide it for accurate estimation."
-                        : "No timeline information was found in your sources. Please provide it for accurate estimation."}
+                      Check the suggested ranges. Leave unknown amounts blank to see follow-up questions.
                     </p>
-
+                    <label className="block text-sm mb-4">
+                      Requested service
+                      <select className="block w-full mt-1 rounded border bg-white dark:bg-slate-900 p-2"
+                        value={service} onChange={(e) => setService(e.target.value)}>
+                        <option value="">Unknown</option>
+                        {service && !preCheckResult.services.includes(service) &&
+                          <option value={service}>{service}</option>}
+                        {preCheckResult.services.map(item => <option key={item}>{item}</option>)}
+                      </select>
+                    </label>
                     <div className="space-y-5">
                       {/* Budget Section */}
-                      {!preCheckResult.budget_detected && (
                         <div>
                           <div className="flex items-center gap-1.5 mb-2">
                             <DollarSign className="size-3.5 text-emerald-500" />
@@ -829,10 +818,8 @@ export default function DealWorkspacePage() {
                             ))}
                           </div>
                         </div>
-                      )}
 
                       {/* Timeline Section */}
-                      {!preCheckResult.timeline_detected && (
                         <div>
                           <div className="flex items-center gap-1.5 mb-2">
                             <Clock className="size-3.5 text-blue-500" />
@@ -882,7 +869,6 @@ export default function DealWorkspacePage() {
                             ))}
                           </div>
                         </div>
-                      )}
 
                       {/* Detected values info */}
                       {(preCheckResult.budget_detected || preCheckResult.timeline_detected) && (
@@ -927,12 +913,12 @@ export default function DealWorkspacePage() {
                       <button
                         onClick={() => {
                           setShowConstraintForm(false);
-                          proceedToAnalysis();
+
                         }}
-                        disabled={startingAnalysis}
+                        disabled={savingConstraints || startingAnalysis}
                         className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
                       >
-                        Skip, analyze without constraints
+                        Cancel
                       </button>
                     </div>
                   </Card>

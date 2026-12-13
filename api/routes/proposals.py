@@ -9,6 +9,7 @@ from models.database import (
     AnalysisState,
     AnalyticsEvent,
     DealSource,
+    LeadReceipt,
     Discussion,
     Proposal,
     get_db,
@@ -235,6 +236,8 @@ async def cleanup_stale(db: AsyncSession = Depends(get_db)):
 
     stmt = select(Proposal).where(
         Proposal.status.in_(stale_statuses),
+        ~Proposal.id.in_(select(LeadReceipt.proposal_id)),
+        ~Proposal.id.in_(select(DealSource.proposal_id)),
         Proposal.created_at < cutoff,
     )
     rows = await db.execute(stmt)
@@ -268,6 +271,7 @@ async def delete_proposal(
         raise HTTPException(status_code=404, detail="Proposal not found")
 
     pid = proposal.id
+    await db.execute(sql_delete(LeadReceipt).where(LeadReceipt.proposal_id == pid))
     await db.execute(sql_delete(DealSource).where(DealSource.proposal_id == pid))
     await db.execute(sql_delete(AnalyticsEvent).where(AnalyticsEvent.proposal_id == pid))
     await db.execute(sql_delete(Discussion).where(Discussion.proposal_id == pid))

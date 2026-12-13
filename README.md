@@ -21,13 +21,25 @@ python -m unittest discover -s demo
 
 Change the service list, minimum budget or delivery window in [sample.json](demo/sample.json), then run `python demo/qualify.py demo/sample.json`. The thresholds are fictional. Passing them means a brief merits analysis. Only a scoped estimate can establish feasibility.
 
-The [demo](demo/qualify.py) runs separately from the web app. The app starts with an existing opportunity. Finding prospects and sending outreach are future work.
+The [demo](demo/qualify.py) and the web app share the [same policy](api/services/qualification.py). The app reads its service list from the company profile. Set optional positive integers `MINIMUM_PROJECT_USD` and `MINIMUM_PROJECT_WEEKS` in `api/.env` to enforce your own floors. No fictional minimums are imposed on live deals.
+
+## Bring in an opportunity
+
+A form or CRM can submit one lead to a local API. This step requires no model call.
+
+```sh
+curl -X POST http://localhost:8000/api/leads \
+  -H 'Content-Type: application/json' \
+  -d '{"source":"website","external_id":"request-42","company":"Cedar Shifts","project":"Payroll export","service":"Enterprise Solutions","brief":"Export approved shifts to payroll and flag duplicates.","budget_usd":12000,"weeks_available":6}'
+```
+
+Open `http://localhost:3000/deals/<deal_id>` using the returned ID. Repeating the identical request returns the same deal. Reusing the same source and ID with changed content returns HTTP 409 for review. New project requests need their own external IDs. The API accepts supplied leads. It does not crawl prospect sites or send email.
 
 ## From brief to proposal
 
 ```mermaid
 flowchart TD
-    A["Files, notes and links"] --> B["Check budget and timeline"]
+    A["Inbound lead, files, notes or links"] --> B["Check service fit, budget and timeline"]
     B --> C["Analyst extracts needs and ambiguities"]
     C --> D["Architect groups work into modules"]
     D --> E{"Feasible within constraints?"}
@@ -42,14 +54,14 @@ For example, a staffing company wants approved shifts exported to payroll. A use
 
 ### What the agents do
 
-The [Python orchestrator](api/services/agents/orchestrator.py) controls the order of work. The architect can challenge the analyst, and the estimator can challenge the architect. A fourth agent reviews risks while the estimator's challenge is being handled. The War Room streams events and accepts human input.
+The [Python orchestrator](api/services/agents/orchestrator.py) controls the order of work. The architect can challenge the analyst, and the estimator can challenge the architect. A fourth agent reviews the final scope after the human decision. The War Room streams events and accepts human input.
 
 | Decision | How it works | Where to look |
 | --- | --- | --- |
 | What did the client ask for? | Combine ready sources, extract requirements and flag missing information. | [Intake](api/routes/deals.py) · [Analyst](api/services/agents/analyst.py) |
 | What should we build? | Group features into modules and check whether the minimum scope fits. | [Architect](api/services/agents/architect.py) · [Feasibility](api/services/feasibility_checker.py) |
 | What will it cost? | The model proposes feature hours. Python applies pricing and overhead rules. Changing the hours can still change the quote. | [Estimator](api/services/agents/estimator.py) · [Calculations](api/services/calculation_engine.py) |
-| What might we have missed? | Review assumptions and record challenges, replies and resolutions. A recorded concession does not guarantee a revised estimate. | [Devil's advocate](api/services/agents/devils_advocate.py) |
+| What might we have missed? | Review assumptions and record challenges, replies and resolutions. A human can approve a specific deferral after seeing both prices. | [Devil's advocate](api/services/agents/devils_advocate.py) |
 | What can the client explore? | Feature selections update totals and mapped prototype screens using predefined templates. | [Proposal routes](api/routes/living_proposal.py) · [Templates](web/src/components/prototype/templates) |
 
 The [win score](api/services/win_probability.py) uses hand-written rules. Treat it as a review cue. It has no demonstrated calibration against closed deals.
@@ -80,10 +92,17 @@ Open [localhost:3000](http://localhost:3000). Create a deal and add the fictiona
 
 **Use synthetic briefs for local evaluation.** Live analysis sends content to a model provider and can incur charges. Demo mode allows replay of matching fixtures when no constraints or interventions are present. A cache miss can still call the provider. New runs no longer write demo fixtures. The app still stores deal data locally.
 
-## Next engineering milestones
+## Verify the workflow
 
-1. Connect qualification to deal intake and record the reason for each decision. Ask for missing details before running expensive agents.
-2. Make accepted scope changes update the feature list, rerun pricing and show the price difference for approval.
-3. Add a permissioned lead source, deduplicate by company and opportunity, and track which leads reach a meeting or a signed deal.
+From the repository root, with API dependencies installed, run:
 
-See [design notes and release checks](docs/presales.md) for tradeoffs and test cases.
+```sh
+python -m unittest discover -s demo
+(cd api && python -m unittest discover -s tests)
+```
+
+Tests use synthetic leads, in-memory SQLite, the pricing engine and simulated model responses. They cover duplicate intake, review decisions, timeouts, failed saves and the handoff from an approved price to the interactive proposal.
+
+Run one API worker locally. Sessions and pending questions live in memory. Do not expose this unauthenticated demo as a public intake endpoint.
+
+See [design notes and release checks](docs/presales.md) for decision rules, failure handling and remaining work.

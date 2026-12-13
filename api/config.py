@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import PositiveInt
 from pydantic_settings import BaseSettings
 
 API_DIR = Path(__file__).resolve().parent
@@ -14,6 +15,8 @@ MODEL_FAST = "openai/gpt-4.1"
 
 class Settings(BaseSettings):
     OPENROUTER_API_KEY: str = ""
+    MINIMUM_PROJECT_USD: PositiveInt | None = None
+    MINIMUM_PROJECT_WEEKS: PositiveInt | None = None
     DEMO_MODE: bool = False
     DATABASE_URL: str = f"sqlite+aiosqlite:///{DB_PATH}"
 

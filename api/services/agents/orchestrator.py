@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import time
+import uuid
 from pathlib import Path
 
 from sqlalchemy import select
@@ -12,10 +13,10 @@ from sqlalchemy import select
 from config import API_DIR, settings
 from models.database import AnalysisState, Proposal, async_session
 
-logger = logging.getLogger(__name__)
 from services.agents.analyst import run_analyst, respond_to_challenge as analyst_respond
 from services.agents.architect import run_architect, challenge_analyst, respond_to_challenge as architect_respond
-from services.agents.estimator import run_estimator, challenge_architect
+from services.agents.estimator import run_estimator
+from services.agents.review import scope_option
 from services.agents.devils_advocate import run_devils_advocate
 from services.estimation_validator import enrich_module_features
 from services.feasibility_checker import check_feasibility
@@ -46,25 +47,41 @@ def add_intervention(session_id: str, intervention: dict):
     _interventions.setdefault(session_id, []).append(intervention)
 
 
+_tasks: set[asyncio.Task] = set()
+
+
+def schedule_analysis(session_id: str) -> bool:
+    """Claim synchronously before yielding to another request in this worker."""
+    if is_running(session_id):
+        return False
+    _running[session_id] = True
+    _analysis_events[session_id] = []
+    task = asyncio.create_task(run_analysis(session_id))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return True
+
+
 def is_running(session_id: str) -> bool:
     return _running.get(session_id, False)
 
 
 def submit_ask_back_response(session_id: str, response: dict):
     """Called by the API endpoint when user responds to an ask-back question."""
-    _ask_back_responses.setdefault(session_id, {})
     qid = response.get("question_id", "")
+    pending_ids = {q["question_id"] for q in _ask_back_pending.get(session_id, [])}
+    if qid not in pending_ids or qid in _ask_back_responses.get(session_id, {}):
+        return False
     _ask_back_responses[session_id][qid] = response.get("answer")
 
     # Check if all pending questions have been answered
-    pending = _ask_back_pending.get(session_id, [])
     answered_ids = set(_ask_back_responses.get(session_id, {}).keys())
-    pending_ids = {q["question_id"] for q in pending}
 
     if pending_ids and pending_ids.issubset(answered_ids):
         event = _ask_back_events.get(session_id)
         if event:
             event.set()
+    return True
 
 
 def get_pending_ask_backs(session_id: str) -> list[dict]:
@@ -138,7 +155,7 @@ async def _replay_cached(session_id: str, cached: dict):
 
     for evt in cached.get("events", []):
         # Skip ask-back events during replay (already answered)
-        if evt.get("event") == "ask_back":
+        if evt.get("event") in ("ask_back", "phase_complete", "error"):
             continue
         events.append(evt)
         # Small delay to make the stream feel real in the UI
@@ -152,11 +169,6 @@ async def _replay_cached(session_id: str, cached: dict):
         elif event_type == "agent_flag":
             await asyncio.sleep(0.1)
         # Skip delay for agent_stream (fast replay)
-
-    # Ensure phase_complete is always the final event
-    if not any(e.get("event") == "phase_complete" for e in events):
-        events.append({"event": "phase_complete", "phase": "war_room"})
-
 
 async def _run_debate_round(
     events: list[dict],
@@ -181,8 +193,17 @@ async def _run_debate_round(
     events.append(challenge_event)
     debate_history.append(challenge_event)
 
-    # Get response from defender
-    response = await defender_respond_fn(challenge, defender_result)
+    response = await asyncio.wait_for(defender_respond_fn(challenge, defender_result), timeout=45)
+    if response.get("action") not in ("concede", "rebut"):
+        raise ValueError("Invalid debate action")
+    if not isinstance(response.get("resolution"), str) or not response["resolution"].strip():
+        raise ValueError("Missing debate resolution")
+    if defender_agent == "analyst" and response["action"] == "concede":
+        # Record mitigation without automatically downgrading a risk.
+        defender_result.setdefault("review_notes", []).append(response["resolution"])
+    if defender_agent == "architect":
+        response["resolution"] = ("Proposed for human approval" if response["action"] == "concede"
+                                  else "Keep the original scope")
 
     rebuttal_event = {
         "event": "agent_rebuttal",
@@ -282,19 +303,16 @@ async def run_analysis(session_id: str):
             cached = _load_cache(rfp_text)
         if cached:
             await _replay_cached(session_id, cached)
-            try:
-                await _save_to_db(
-                    session_id,
-                    cached.get("analyst_result", {}),
-                    cached.get("architect_result", {}),
-                    cached.get("estimator_result", {}),
-                    cached.get("devils_advocate_result", {}),
-                    cached.get("debate_history", []),
-                    cached.get("evolution_trail", []),
-                    cached.get("win_probability", {}),
-                )
-            except Exception:
-                pass  # DB save is best-effort on cache replay
+            await _save_to_db(
+                session_id,
+                cached.get("analyst_result", {}),
+                cached.get("architect_result", {}),
+                cached.get("estimator_result", {}),
+                cached.get("devils_advocate_result", {}),
+                cached.get("debate_history", []),
+                cached.get("evolution_trail", []),
+                cached.get("win_probability", {}),
+            )
             events.append({"event": "phase_complete", "phase": "war_room"})
             return
 
@@ -309,6 +327,8 @@ async def run_analysis(session_id: str):
             if evt.get("event") == "agent_done":
                 analyst_result = evt.get("result", {})
 
+        if not (analyst_result.get("requirements") or analyst_result.get("modules")):
+            raise ValueError("No requirements extracted. Check the brief and retry.")
         logger.info("[ANALYST] DONE: %.1fs | reqs=%d risks=%d",
                     time.monotonic() - t_step,
                     len(analyst_result.get("requirements", [])),
@@ -360,6 +380,8 @@ async def run_analysis(session_id: str):
             if evt.get("event") == "agent_done":
                 architect_result = evt.get("result", {})
 
+        if not architect_result.get("modules"):
+            raise ValueError("No modules produced. Check the requirements and retry.")
         logger.info("[ARCHITECT] DONE: %.1fs | modules=%d",
                     time.monotonic() - t_step,
                     len(architect_result.get("modules", [])))
@@ -375,26 +397,18 @@ async def run_analysis(session_id: str):
             ],
         })
 
-        # ── DEBATE: Architect challenges Analyst (BACKGROUND) ─
-        # Runs in parallel with enrichment+feasibility+estimator.
-        # Debate result is NOT consumed by the estimator — it only
-        # produces events + evolution_trail entries.
-        t_debate = time.monotonic()
-        debate_buffer: list[dict] = []
-
-        async def _run_analyst_debate():
-            try:
-                _challenge = await challenge_analyst(analyst_result, architect_result)
-                if _challenge:
-                    round_history = await _run_debate_round(
-                        debate_buffer, "architect", _challenge, "analyst",
-                        analyst_respond, analyst_result, evolution_trail,
-                    )
-                    debate_history.extend(round_history)
-            except Exception as exc:
-                debate_buffer.append({"event": "agent_insight", "agent": "architect", "text": f"Debate skipped: {exc}"})
-
-        analyst_debate_task = asyncio.create_task(_run_analyst_debate())
+        # Finish risk review before any pricing or final critique.
+        try:
+            challenge = await asyncio.wait_for(challenge_analyst(analyst_result, architect_result), 45)
+            if challenge:
+                debate_history.extend(await _run_debate_round(
+                    events, "architect", challenge, "analyst",
+                    analyst_respond, analyst_result, evolution_trail,
+                ))
+        except Exception:
+            logger.warning("Risk review unavailable", exc_info=True)
+            events.append({"event": "agent_insight", "agent": "analyst",
+                           "text": "Review unavailable. Original risk ratings retained."})
 
         # Intermediate confidence after architect
         events.append({
@@ -604,20 +618,57 @@ async def run_analysis(session_id: str):
                     len(enriched) if enriched else 0)
         estimator_result = {}
         async for evt in run_estimator(rfp_text, analyst_result, architect_result, interventions):
-            events.append(evt)
             if evt.get("event") == "agent_done":
                 estimator_result = evt.get("result", {})
-        logger.info("[ESTIMATOR] DONE: %.1fs | path=%s",
-                    time.monotonic() - t_step,
-                    "deterministic" if enriched else "llm")
+            else:
+                events.append(evt)
 
-        # ── Collect Architect→Analyst debate ──────────────────
-        await analyst_debate_task
-        for evt in debate_buffer:
-            events.append(evt)
-        logger.info("[DEBATE] Architect→Analyst: %.1fs, %d events",
-                    time.monotonic() - t_debate, len(debate_buffer))
+        total = estimator_result.get("strategies", {}).get("balanced", {}).get("total_cost")
+        if type(total) not in (int, float) or not 0 < total < float("inf"):
+            raise ValueError("No balanced estimate produced. Retry analysis.")
+        try:
+            option = scope_option(architect_result, estimator_result, analyst_result)
+            if option:
+                challenge, change, revised, priced = option
+                history = await _run_debate_round(
+                    events, "estimator", challenge, "architect",
+                    architect_respond, architect_result, evolution_trail,
+                )
+                debate_history.extend(history)
+                outcome = "rebutted"
+                if history[-1]["action"] == "concede":
+                    qid = f"scope_{uuid.uuid4().hex}"
+                    try:
+                        answers = await _wait_for_ask_back(session_id, [{
+                            "question_id": qid, "type": "feasibility_decision",
+                            "question": f"Move {change['feature']} to phase two?",
+                            "context": (f"Balanced price: ${change['before_usd']:,.2f} → "
+                                        f"${change['after_usd']:,.2f}. Check dependencies before accepting."),
+                            "options": [
+                                {"id": "keep", "label": "Keep scope", "description": "Keep the original price"},
+                                {"id": "defer", "label": "Defer feature", "description": "Apply the revised price"},
+                            ],
+                        }], events)
+                        outcome = "approved" if answers.get(qid) == "defer" else "declined"
+                    except asyncio.TimeoutError:
+                        outcome = "timed_out"
+                if outcome == "approved":
+                    architect_result, estimator_result = revised, priced
+                change["outcome"] = outcome
+                estimator_result["scope_review"] = change
+                evolution_trail.append({"phase": "scope_review", "agent": "estimator",
+                                        "key_changes": [{"field": change["feature"], "change": outcome,
+                                                         "reason": challenge["message"]}]})
+                events.append({"event": "agent_insight", "agent": "estimator",
+                               "text": f"Scope review: {outcome}. Balanced price: "
+                                       f"${estimator_result['strategies']['balanced']['total_cost']:,.2f}"})
+        except Exception:
+            logger.warning("Scope review unavailable", exc_info=True)
+            events.append({"event": "agent_insight", "agent": "estimator",
+                           "text": "Scope review unavailable. Original quote retained."})
 
+        events.append({"event": "agent_done", "agent": "estimator",
+                       "status": "Estimates complete", "result": estimator_result})
         # Evolution: Estimator phase
         strategies = estimator_result.get("strategies", {})
         balanced = strategies.get("balanced", {})
@@ -630,53 +681,17 @@ async def run_analysis(session_id: str):
             ],
         })
 
-        # ── PARALLEL: Challenge + Devil's Advocate ─────────────
-        t_step = time.monotonic()
-        # Run challenge_architect and devil's advocate concurrently
-        # to save 30-60s (whichever finishes first runs "for free").
-
-        async def _run_challenge_task():
-            try:
-                return await challenge_architect(architect_result, estimator_result)
-            except Exception as e:
-                logger.warning("Challenge architect failed: %s", e)
-                return None
-
-        async def _collect_devils_advocate():
-            da_events = []
-            da_result = {}
-            try:
-                async for evt in run_devils_advocate(analyst_result, architect_result, estimator_result):
-                    da_events.append(evt)
-                    if evt.get("event") == "agent_done":
-                        da_result = evt.get("result", {})
-            except Exception as e:
-                da_events.append({"event": "agent_insight", "agent": "devils_advocate", "text": f"Stress test skipped: {e}"})
-                da_events.append({"event": "agent_done", "agent": "devils_advocate", "status": "Stress test skipped", "result": {}})
-            return da_events, da_result
-
-        challenge_task = asyncio.create_task(_run_challenge_task())
-        da_task = asyncio.create_task(_collect_devils_advocate())
-
-        # Await challenge first (usually faster), then run debate round if needed
-        est_challenge = await challenge_task
-        if est_challenge:
-            try:
-                round_history = await _run_debate_round(
-                    events, "estimator", est_challenge, "architect",
-                    architect_respond, architect_result, evolution_trail,
-                )
-                debate_history.extend(round_history)
-            except Exception as e:
-                events.append({"event": "agent_insight", "agent": "estimator", "text": f"Debate skipped: {e}"})
-
-        # Then await devil's advocate and emit its buffered events
-        da_events, devils_advocate_result = await da_task
-        for evt in da_events:
-            events.append(evt)
-
-        logger.info("[POST-ESTIMATOR] DONE: %.1fs (Challenge+DA parallel)",
-                    time.monotonic() - t_step)
+        # Stress-test the final price and feature set only.
+        devils_advocate_result = {}
+        try:
+            async for evt in run_devils_advocate(analyst_result, architect_result, estimator_result):
+                events.append(evt)
+                if evt.get("event") == "agent_done":
+                    devils_advocate_result = evt.get("result", {})
+        except Exception:
+            logger.warning("Stress test unavailable", exc_info=True)
+            events.append({"event": "agent_done", "agent": "devils_advocate",
+                           "status": "Stress test unavailable", "result": {}})
 
         # Evolution: Devil's Advocate phase
         objections = devils_advocate_result.get("objections", [])
@@ -722,35 +737,23 @@ async def run_analysis(session_id: str):
         except Exception:
             pass
 
-        # Final confidence update
-        events.append({
-            "event": "confidence_update",
-            "scores": {
-                "requirements": 0.90,
-                "tech_stack": 0.80,
-                "estimates": 0.75,
-                "timeline": 0.70,
-                "overall": 0.80,
-            },
-        })
-
-        # ── Save to database ─────────────────────────────────
-        try:
-            await _save_to_db(
-                session_id, analyst_result, architect_result,
-                estimator_result, devils_advocate_result,
-                debate_history, evolution_trail, win_prob,
-            )
-        except Exception as e:
-            events.append({"event": "agent_insight", "agent": "system", "text": f"Save note: {e}"})
-
-        # ── Cache the results for future re-runs ─────────────
-        # ── Phase complete (ALWAYS emitted) ───────────────────
+        # Publish completion only after both records commit.
+        await _save_to_db(
+            session_id, analyst_result, architect_result, estimator_result,
+            devils_advocate_result, debate_history, evolution_trail, win_prob,
+        )
         logger.info("[PIPELINE] TOTAL: %.1fs session=%s", time.monotonic() - t_pipeline, session_id)
         events.append({"event": "phase_complete", "phase": "war_room"})
 
     except Exception as e:
-        events.append({"event": "error", "message": str(e)})
+        logger.exception("Analysis failed for %s", session_id)
+        events.append({"event": "error", "message": "Analysis failed. Check the brief and retry."})
+        async with async_session() as db:
+            failed = await db.get(Proposal, session_id)
+            if failed and failed.status == "analyzing":
+                failed.status = "parsed"
+                failed.deal_stage = "gathering"
+                await db.commit()
     finally:
         _running[session_id] = False
         _interventions.pop(session_id, None)
@@ -776,17 +779,16 @@ async def _save_to_db(
         row = await db.execute(stmt)
         proposal = row.scalar_one()
         proposal.status = "analyzed"
+        proposal.deal_stage = "ready"
 
         # Extract client/project name from analyst result, fall back to filename
         project_name = analyst_result.get("project_name", "")
-        if project_name:
+        if project_name and not proposal.client_name:
             proposal.client_name = project_name
         elif proposal.rfp_filename and not proposal.client_name:
             import os
             stem = os.path.splitext(proposal.rfp_filename)[0]
             proposal.client_name = stem.replace("_", " ").replace("-", " ")
-
-        await db.commit()
 
         # Upsert analysis state
         stmt = select(AnalysisState).where(AnalysisState.proposal_id == session_id).limit(1)

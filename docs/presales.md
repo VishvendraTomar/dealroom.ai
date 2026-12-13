@@ -8,22 +8,24 @@ Start with software agencies that receive a mix of vague enquiries and detailed 
 
 A buyer asks for payroll export in six weeks with a $12,000 cap. The sample profile accepts backend integrations starting at $8,000 and four weeks. That gets the brief into review. It does not promise delivery for $12,000.
 
-Suppose the architect assumes a CSV file and the estimator asks whether corrections must sync automatically. Today the debate records a response. A better flow would store the original assumption, the buyer's answer, affected feature IDs and who approved the change. Recalculate only after approval. If the revised price exceeds the cap, offer a smaller scope or ask the buyer to revisit the cap.
+Suppose the estimator flags a large module and asks to defer optional color tags. The architect can rebut or concede. A concession opens a review with both prices. Only explicit approval changes the balanced quote. The reviewer can decline or wait five minutes to retain the original scope.
 
-A useful regression test would accept a new correction feature, verify a single price change, then replay the approval and verify that the feature is charged only once.
+## What happens at each boundary
 
-## Why the implementation looks this way
+| Boundary | Decision and failure behavior |
+| --- | --- |
+| [Lead import](../api/services/intake.py) | Store the source ID, deal and brief together. A unique key prevents duplicate imports. Different content under an existing key requires review. |
+| [Qualification](../api/routes/deals.py) | GET `/api/deals/{id}/qualification` reports the current decision. POST `/api/deals/{id}/analyze` can return `review_required`. Resubmit with the same service and the current `review_id` to acknowledge the reasons. Changes to the brief, sources, limits or policy invalidate that acknowledgement. This is a workflow check, not authentication. |
+| [Risk review](../api/services/agents/orchestrator.py) | Preserve the original severity. Pass mitigation notes to the critic. A failed model response cannot manufacture a concession. |
+| [Scope review](../api/services/agents/review.py) | Check whether the largest module represents at least 35% of balanced development hours. Consider only its largest should-have feature. Skip ambiguous names, required features and changes that affect another package's price or scope. |
+| Pricing | Rebuild the candidate through the existing calculator. Model text never sets the price. The three packages may cross in price or duration because each uses its own assumptions. |
+| Approval | Save feature ID, original and proposed prices and outcome with the estimate. Reject duplicate or stale answers. The critic sees the chosen scope. The War Room waits for a committed analysis before showing strategies. |
 
-- **Rules before models.** A missing budget is easy to detect in structured data. Ask for it explicitly. Use a model when the source is ambiguous and preserve the source quote for review.
-- **Fixed sequence with limited debate.** Each agent needs the preceding output. A fixed order makes failures easier to locate. A challenge is useful when it changes a decision or surfaces an open question.
-- **Keep arithmetic in code.** Version the pricing inputs with each estimate. Test identical feature hours against the same rates and expect identical totals. Compare estimated hours with actual delivery hours separately.
-- **Keep replay explicit.** The old cache used only the brief text. Two identical briefs with different constraints could share a result. Replay is now limited to unconstrained demo requests and existing fixtures. For live use, retain a proposal version per customer and input revision.
+Source IDs identify opportunities only within a source. The same project arriving through a different channel may need manual reconciliation. The pre-check may call the provider to suggest missing numbers. A passing qualification is not a feasibility guarantee. Dependency review still requires a human.
 
-## Moving from inbound briefs to prospect discovery
+## Next steps
 
-Start with a single approved source of project requests. Save the source URL, date, company domain, project summary and evidence of buying intent. Merge repeated listings of the same project while keeping distinct projects for the same company. Route missing budgets to a human for follow-up.
-
-Measure qualified meetings per reviewed lead, missed opportunities from a sample of rejected leads, cost per reviewed brief and time to first proposal. Compare against manual review before expanding sources or automating outreach.
+Measure qualified meetings per reviewed lead, cost per brief and time to first proposal. Evaluate missed opportunities using a sample of declined leads. Add a permissioned discovery feed only after agreeing on buying signals and how to verify them.
 
 ## Before publishing or hosting
 

@@ -190,7 +190,7 @@ export default function WarRoomPage() {
   const [evolutionTrail, setEvolutionTrail] = useState<EvolutionStep[]>([]);
   const [showEvolution, setShowEvolution] = useState(false);
   const [phaseComplete, setPhaseComplete] = useState(false);
-  const [strategiesReady, setStrategiesReady] = useState(false);
+
   const [started, setStarted] = useState(false);
   const [isReplay, setIsReplay] = useState(false);
   const [interventionSent, setInterventionSent] = useState<string | null>(null);
@@ -214,7 +214,18 @@ export default function WarRoomPage() {
     if (started) return;
     setStarted(true);
 
-    await apiFetch(`/api/session/${sessionId}/start-analysis`, { method: "POST" });
+    try {
+      const result = await apiFetch<{ status: string }>(
+        `/api/session/${sessionId}/start-analysis`, { method: "POST" }
+      );
+      if (result.status === "already_analyzed") {
+        setPhaseComplete(true);
+        return;
+      }
+    } catch {
+      setSseStatus("failed");
+      return;
+    }
 
     const es = createSSEConnection(
       `/api/session/${sessionId}/stream`,
@@ -261,9 +272,7 @@ export default function WarRoomPage() {
           }
         } else if (eventName === "agent_done" && agent) {
           setAgentStatuses((prev) => ({ ...prev, [agent]: "done" }));
-          if (agent === "estimator") {
-            setStrategiesReady(true);
-          }
+          if (agent === "estimator") setAskBackQuestions([]);
           const doneKey = `done:${agent}:${evt.status as string}`;
           if (!seenMessages.current.has(doneKey)) {
             seenMessages.current.add(doneKey);
@@ -330,7 +339,7 @@ export default function WarRoomPage() {
             context: (evt.context as string) || "",
             options: (evt.options as AskBackOption[]) || [],
           };
-          setAskBackQuestions((prev) => [...prev, q]);
+          setAskBackQuestions((prev) => [...prev.filter(item => item.question_id !== q.question_id), q]);
         } else if (eventName === "infeasible_alert") {
           const alerts = (evt.alerts as string[]) || [];
           addMessage({
@@ -356,6 +365,8 @@ export default function WarRoomPage() {
           es.close();
         } else if (eventName === "error") {
           isTerminal.current = true;
+          setAskBackQuestions([]);
+          setSseStatus("failed");
           addMessage({
             agent: "analyst",
             type: "flag",
@@ -373,21 +384,6 @@ export default function WarRoomPage() {
         }
 
         sseErrorCount.current++;
-
-        // If all agents are done, the stream closed because analysis
-        // finished — treat as phase_complete, not a connection failure.
-        setAgentStatuses((prev) => {
-          const allDone =
-            prev.analyst === "done" &&
-            prev.architect === "done" &&
-            prev.estimator === "done";
-          if (allDone) {
-            setPhaseComplete(true);
-            setSseStatus("connected");
-            es.close();
-          }
-          return prev;
-        });
 
         if (sseErrorCount.current >= 5 && !sseHadSuccess.current) {
           // Never got a successful event — give up
@@ -427,10 +423,15 @@ export default function WarRoomPage() {
 
   const submitAskBack = useCallback(
     async (questionId: string, answer: unknown) => {
-      await apiFetch(`/api/session/${sessionId}/ask-back`, {
-        method: "POST",
-        body: JSON.stringify({ question_id: questionId, answer }),
-      });
+      try {
+        await apiFetch(`/api/session/${sessionId}/ask-back`, {
+          method: "POST",
+          body: JSON.stringify({ question_id: questionId, answer }),
+        });
+      } catch {
+        alert("Could not record that answer. Check whether the question is still open.");
+        return;
+      }
       setAskBackQuestions((prev) => prev.filter((q) => q.question_id !== questionId));
     },
     [sessionId]
@@ -679,7 +680,7 @@ export default function WarRoomPage() {
               <>
                 <Badge className="bg-red-100 dark:bg-red-500/10 text-red-600 dark:text-red-400 border-red-300 dark:border-red-500/20">
                   <WifiOff className="size-3 mr-1" />
-                  Connection lost
+                  Analysis interrupted
                 </Badge>
                 <Button
                   variant="ghost"
@@ -989,28 +990,8 @@ export default function WarRoomPage() {
               </Card>
             )}
 
-            {/* Strategy CTA — early access after estimator, full after phase complete */}
+            {/* Show strategies only after the server commits them */}
             <AnimatePresence>
-              {strategiesReady && !phaseComplete && (
-                <motion.div
-                  key="early-cta"
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  className="flex flex-col gap-2"
-                >
-                  <Button
-                    variant="outline"
-                    onClick={() => router.push(`/strategies/${sessionId}`)}
-                    className="w-full border-emerald-500/50 py-5 text-sm font-semibold text-emerald-400 hover:bg-emerald-500/10 hover:border-emerald-400"
-                    size="lg"
-                  >
-                    View Strategies
-                    <span className="ml-1 text-xs font-normal text-slate-400">(analysis continuing...)</span>
-                    <ArrowRight className="size-4" />
-                  </Button>
-                </motion.div>
-              )}
               {phaseComplete && (
                 <motion.div
                   key="full-cta"
