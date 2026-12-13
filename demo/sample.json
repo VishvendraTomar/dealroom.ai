@@ -1,0 +1,32 @@
+{
+  "profile": {
+    "services": [
+      "backend integration",
+      "workflow automation"
+    ],
+    "minimum_usd": 8000,
+    "minimum_weeks": 4
+  },
+  "leads": [
+    {
+      "company": "Cedar Shifts",
+      "service": "backend integration",
+      "brief": "Export approved shifts to payroll and flag duplicate submissions.",
+      "budget_usd": 12000,
+      "weeks_available": 6
+    },
+    {
+      "company": "Orbit Staffing",
+      "service": "workflow automation",
+      "brief": "Route timesheet exceptions to branch managers.",
+      "weeks_available": 5
+    },
+    {
+      "company": "Birch Retail",
+      "service": "backend integration",
+      "brief": "Sync store rosters with payroll.",
+      "budget_usd": 4000,
+      "weeks_available": 2
+    }
+  ]
+}
