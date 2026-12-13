@@ -678,48 +678,6 @@ def _build_insights(parsed: dict) -> list[str]:
     return insights
 
 
-async def challenge_architect(architect_result: dict, estimator_result: dict) -> dict | None:
-    """Challenge the Architect if any module is too expensive for the balanced budget."""
-    from config import PROMPTS_DIR
-    from services.agents._llm import call_llm
-
-    strategies = estimator_result.get("strategies", {})
-    balanced = strategies.get("balanced", {})
-    feature_estimates = estimator_result.get("feature_estimates", [])
-
-    # Find the most expensive module
-    if not feature_estimates:
-        return None
-    most_expensive = max(feature_estimates, key=lambda m: m.get("subtotal_hours", 0))
-    total_hours = sum(m.get("subtotal_hours", 0) for m in feature_estimates)
-
-    # Only challenge if one module takes >35% of total hours
-    if most_expensive.get("subtotal_hours", 0) < total_hours * 0.35:
-        return None
-
-    debate_prompt = (PROMPTS_DIR / "debate.txt").read_text()
-    debate_prompt = debate_prompt.replace("{role}", "The Estimator (pragmatic, budget-focused)")
-    debate_prompt = debate_prompt.replace("{challenging_or_responding}", "challenging")
-    debate_prompt = debate_prompt.replace("{other_agent}", "The Architect")
-
-    user_content = (
-        f"The most expensive module is '{most_expensive.get('module', 'Unknown')}' "
-        f"at {most_expensive.get('subtotal_hours', 0)} hours ({most_expensive.get('subtotal_hours', 0)/total_hours*100:.0f}% of total).\n\n"
-        f"Balanced strategy budget: ${balanced.get('total_cost', 'N/A')}\n"
-        f"Timeline: {balanced.get('timeline_weeks', 'N/A')} weeks\n\n"
-        f"Challenge the scope of this module. Suggest what can be phased or simplified."
-    )
-
-    try:
-        response = await call_llm(debate_prompt, user_content)
-        result = _extract_json(response)
-        result["from"] = "estimator"
-        result["to"] = "architect"
-        return result
-    except Exception:
-        return None
-
-
 def _compute_costs_from_llm_hours(parsed: dict) -> dict:
     """When engine can't match features, use LLM feature hours + engine cost formula.
 

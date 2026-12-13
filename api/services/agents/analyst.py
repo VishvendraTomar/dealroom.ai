@@ -187,13 +187,7 @@ async def respond_to_challenge(challenge: dict, analyst_result: dict) -> dict:
         return _extract_json(response)
     except Exception as exc:
         logger.warning("Analyst respond_to_challenge failed: %s", exc)
-        return {
-            "action": "concede",
-            "target_point": challenge.get("target_point", ""),
-            "message": "Point taken. Adjusting risk assessment based on the proposed mitigation.",
-            "resolution": "Risk rating adjusted downward with mitigation plan.",
-            "confidence_delta": 0.05,
-        }
+        raise
 
 
 def _extract_json(text: str) -> dict:

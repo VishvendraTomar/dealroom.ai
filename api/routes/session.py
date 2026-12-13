@@ -14,7 +14,7 @@ from services.agents.orchestrator import (
     get_events,
     get_pending_ask_backs,
     is_running,
-    run_analysis,
+    schedule_analysis,
     submit_ask_back_response,
 )
 
@@ -26,7 +26,7 @@ async def start_analysis(
     session_id: str,
     db: AsyncSession = Depends(get_db),
 ):
-    """Start the 3-agent analysis pipeline in the background."""
+    """Start the analysis pipeline in the background."""
     stmt = select(Proposal).where(Proposal.id == session_id)
     row = await db.execute(stmt)
     proposal = row.scalar_one_or_none()
@@ -49,7 +49,8 @@ async def start_analysis(
         )
 
     # Fire off the analysis pipeline
-    asyncio.create_task(run_analysis(session_id))
+    if not schedule_analysis(session_id):
+        return {"status": "already_running"}
 
     return {"status": "started", "session_id": session_id}
 
@@ -64,7 +65,7 @@ async def stream_analysis(session_id: str, request: Request):
 
     async def event_generator():
         sent = resume_from
-        max_empty_ticks = 3000  # 300 seconds timeout (5 agents + debates)
+        max_empty_ticks = 3600  # Allow a five-minute review plus processing time
         empty_ticks = 0
 
         # Handle reconnect to an already-finished pipeline
@@ -72,7 +73,7 @@ async def stream_analysis(session_id: str, request: Request):
             events = get_events(session_id)
             if resume_from >= len(events):
                 # Re-send the terminal event so the client closes cleanly
-                terminal = {"event": "phase_complete", "phase": "war_room"}
+                terminal = {"event": "error", "message": "Analysis ended before saving."}
                 for e in reversed(events):
                     if e.get("event") in ("phase_complete", "error"):
                         terminal = e
@@ -95,13 +96,13 @@ async def stream_analysis(session_id: str, request: Request):
 
             # If pipeline is no longer running and we've sent everything, stop
             if not is_running(session_id) and sent >= len(events) and sent > 0:
-                # Ensure client always gets phase_complete before we close.
+                # Never claim success without a commit event.
                 # Only send a synthetic terminal if the last event wasn't already terminal.
                 last_evt = events[-1] if events else {}
                 if last_evt.get("event") not in ("phase_complete", "error"):
                     yield {
                         "id": str(sent),
-                        "data": json.dumps({"event": "phase_complete", "phase": "war_room"}),
+                        "data": json.dumps({"event": "error", "message": "Analysis ended before saving."}),
                     }
                 return
 
@@ -128,10 +129,11 @@ async def respond_to_ask_back(session_id: str, body: AskBackResponse):
     if not is_running(session_id):
         raise HTTPException(status_code=400, detail="No analysis running for this session")
 
-    submit_ask_back_response(session_id, {
+    if not submit_ask_back_response(session_id, {
         "question_id": body.question_id,
         "answer": body.answer,
-    })
+    }):
+        raise HTTPException(409, "Question closed or already answered")
 
     return {"status": "response_received", "question_id": body.question_id}
 
@@ -304,7 +306,7 @@ async def get_analysis_summary(
         })
 
     # Phase complete
-    events.append({"event": "phase_complete", "phase": "war_room"})
+    events.append({"event": "error", "message": "Analysis ended before saving."})
 
     return {
         "status": "analyzed",

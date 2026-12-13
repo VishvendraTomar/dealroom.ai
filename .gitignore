@@ -38,3 +38,7 @@ api/uploads/
 
 # Docs
 Docs/
+
+# Local Python environments and generated demo responses
+.venv/
+api/data/demo_cache/*.json

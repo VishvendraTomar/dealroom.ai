@@ -454,24 +454,7 @@ def process_estimator_output(estimator_json: dict, enriched_modules: list[dict] 
             "phase_split": strategy_data.get("phase_split", {}),
         }
 
-    # ── Enforce strategy ordering (safety net) ──
-    con = results.get("conservative")
-    bal = results.get("balanced")
-    agg = results.get("aggressive")
-
-    if con and bal and agg:
-        # Timeline: conservative >= balanced >= aggressive
-        if agg["timeline_weeks"] >= bal["timeline_weeks"]:
-            agg["timeline_weeks"] = round(bal["timeline_weeks"] * 0.75, 1)
-        if con["timeline_weeks"] <= bal["timeline_weeks"]:
-            con["timeline_weeks"] = round(bal["timeline_weeks"] * 1.3, 1)
-
-        # Cost: conservative <= balanced <= aggressive
-        if agg["total_cost"] <= bal["total_cost"]:
-            agg["total_cost"] = round(bal["total_cost"] * 1.15, 2)
-        if con["total_cost"] >= bal["total_cost"]:
-            con["total_cost"] = round(bal["total_cost"] * 0.75, 2)
-
+    # Preserve each calculated quote, even when strategy prices or timelines cross.
     return {
         "strategies": results,
         "confidence_scores": estimator_json.get("confidence_scores", {}),

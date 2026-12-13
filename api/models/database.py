@@ -52,6 +52,18 @@ class Proposal(Base):
     shared_at = Column(DateTime, nullable=True)
 
 
+class LeadReceipt(Base):
+    __tablename__ = "lead_receipts"
+
+    key = Column(String, primary_key=True)
+    fingerprint = Column(String, nullable=False)
+    proposal_id = Column(String, ForeignKey("proposals.id"), unique=True, nullable=False)
+    source = Column(String, nullable=False)
+    external_id = Column(String, nullable=False)
+    service = Column(String, default="")
+    review = Column(JSON, nullable=True)
+
+
 class DealSource(Base):
     __tablename__ = "deal_sources"
 

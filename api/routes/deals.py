@@ -7,7 +7,10 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, File
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, PositiveInt
+from services.intake import IncomingLead, import_lead, assess, profile
+from models.database import LeadReceipt
+from services.agents.orchestrator import is_running
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,7 +59,7 @@ class CreateDealRequest(BaseModel):
 
 class UpdateSourceRequest(BaseModel):
     display_name: Optional[str] = None
-    sort_order: Optional[int] = None
+    sort_order: Optional[int] | None = None
 
 
 class TextSourceRequest(BaseModel):
@@ -69,11 +72,37 @@ class LinkSourceRequest(BaseModel):
     display_name: str = ""
 
 
+class ReviewRequest(BaseModel):
+    service: str | None = Field(default=None, max_length=200)
+    review_id: str | None = None
+
+
+@router.post("/api/leads")
+async def receive_lead(body: IncomingLead, db: AsyncSession = Depends(get_db)):
+    try:
+        proposal, created = await import_lead(db, body)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"created": created, "deal_id": proposal.id,
+            "qualification": await qualification(proposal.id, db)}
+
+
+@router.get("/api/deals/{deal_id}/qualification")
+async def qualification(deal_id: str, db: AsyncSession = Depends(get_db)):
+    proposal = await db.get(Proposal, deal_id)
+    if not proposal:
+        raise HTTPException(404, "Deal not found")
+    sources = (await db.scalars(select(DealSource).where(
+        DealSource.proposal_id == deal_id, DealSource.status == "ready"
+    ).order_by(DealSource.sort_order, DealSource.id))).all()
+    return await assess(db, proposal, sources)
+
+
 class DealConstraints(BaseModel):
-    budget_low: Optional[int] = None
-    budget_high: Optional[int] = None
-    timeline_weeks_low: Optional[int] = None
-    timeline_weeks_high: Optional[int] = None
+    budget_low: PositiveInt | None = None
+    budget_high: PositiveInt | None = None
+    timeline_weeks_low: PositiveInt | None = None
+    timeline_weeks_high: PositiveInt | None = None
 
 
 # ─── Endpoints ────────────────────────────────────────────────────────────────
@@ -266,7 +295,7 @@ async def list_sources(
     stmt = (
         select(DealSource)
         .where(DealSource.proposal_id == deal_id)
-        .order_by(DealSource.sort_order)
+        .order_by(DealSource.sort_order, DealSource.id)
     )
     rows = await db.execute(stmt)
     sources = rows.scalars().all()
@@ -381,13 +410,21 @@ async def pre_check_deal(
     stmt = (
         select(DealSource)
         .where(DealSource.proposal_id == deal_id, DealSource.status == "ready")
-        .order_by(DealSource.sort_order)
+        .order_by(DealSource.sort_order, DealSource.id)
     )
     rows = await db.execute(stmt)
     sources = rows.scalars().all()
 
     if not sources:
         raise HTTPException(status_code=400, detail="No ready sources to scan.")
+
+    receipt = await db.scalar(select(LeadReceipt).where(LeadReceipt.proposal_id == deal_id))
+    context = {"services": profile()["services"], "service": receipt.service if receipt else ""}
+    if proposal.budget_high and proposal.timeline_weeks_high:
+        return {**context, "budget_detected": True, "timeline_detected": True,
+                "budget_amount_low": proposal.budget_low, "budget_amount_high": proposal.budget_high,
+                "timeline_weeks_low": proposal.timeline_weeks_low, "timeline_weeks_high": proposal.timeline_weeks_high,
+                "budget_text": None, "timeline_text": None}
 
     # Combine source text (first 8000 chars — enough for budget/timeline detection)
     combined = "\n\n".join(
@@ -414,6 +451,8 @@ async def pre_check_deal(
     try:
         raw = await call_llm(system_prompt, combined, model=MODEL_FAST, max_tokens=512, json_mode=True)
         result = extract_json(raw)
+        if not isinstance(result, dict):
+            raise ValueError("Expected pre-check object")
     except Exception as e:
         logger.error("Pre-check LLM call failed: %s", e)
         # Return unknown for both — form will show
@@ -429,13 +468,14 @@ async def pre_check_deal(
         }
 
     return {
-        "budget_detected": bool(result.get("budget_detected")),
-        "budget_amount_low": result.get("budget_amount_low"),
-        "budget_amount_high": result.get("budget_amount_high"),
+        **context,
+        "budget_detected": bool(proposal.budget_high or result.get("budget_detected")),
+        "budget_amount_low": proposal.budget_low if proposal.budget_high else result.get("budget_amount_low"),
+        "budget_amount_high": proposal.budget_high if proposal.budget_high else result.get("budget_amount_high"),
         "budget_text": result.get("budget_text"),
-        "timeline_detected": bool(result.get("timeline_detected")),
-        "timeline_weeks_low": result.get("timeline_weeks_low"),
-        "timeline_weeks_high": result.get("timeline_weeks_high"),
+        "timeline_detected": bool(proposal.timeline_weeks_high or result.get("timeline_detected")),
+        "timeline_weeks_low": proposal.timeline_weeks_low if proposal.timeline_weeks_high else result.get("timeline_weeks_low"),
+        "timeline_weeks_high": proposal.timeline_weeks_high if proposal.timeline_weeks_high else result.get("timeline_weeks_high"),
         "timeline_text": result.get("timeline_text"),
     }
 
@@ -453,15 +493,14 @@ async def set_deal_constraints(
     if not proposal:
         raise HTTPException(status_code=404, detail="Deal not found")
 
-    if body.budget_low is not None:
-        proposal.budget_low = body.budget_low
-    if body.budget_high is not None:
-        proposal.budget_high = body.budget_high
-    if body.timeline_weeks_low is not None:
-        proposal.timeline_weeks_low = body.timeline_weeks_low
-    if body.timeline_weeks_high is not None:
-        proposal.timeline_weeks_high = body.timeline_weeks_high
-
+    if is_running(deal_id):
+        raise HTTPException(409, "Analysis in progress")
+    for name in body.model_fields_set:
+        setattr(proposal, name, getattr(body, name))
+    for low, high in ((proposal.budget_low, proposal.budget_high),
+                      (proposal.timeline_weeks_low, proposal.timeline_weeks_high)):
+        if low and high and low > high:
+            raise HTTPException(422, "Minimum exceeds maximum")
     await db.commit()
 
     return {
@@ -476,6 +515,7 @@ async def set_deal_constraints(
 @router.post("/api/deals/{deal_id}/analyze")
 async def start_deal_analysis(
     deal_id: str,
+    body: ReviewRequest | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     """Combine all ready sources into a single context and start War Room analysis."""
@@ -489,13 +529,31 @@ async def start_deal_analysis(
     stmt = (
         select(DealSource)
         .where(DealSource.proposal_id == deal_id, DealSource.status == "ready")
-        .order_by(DealSource.sort_order)
+        .order_by(DealSource.sort_order, DealSource.id)
     )
     rows = await db.execute(stmt)
     sources = rows.scalars().all()
 
     if not sources:
         raise HTTPException(status_code=400, detail="No ready sources. Upload at least one document.")
+
+    if is_running(deal_id):
+        raise HTTPException(409, "Analysis in progress")
+    if len(" ".join((s.content_text or "").strip() for s in sources).strip()) < 20:
+        raise HTTPException(422, "Add a project brief of at least 20 characters")
+    body = body or ReviewRequest()
+    review = await assess(db, proposal, sources, body.service)
+    needs_review = review["decision"] != "Ready for analysis"
+    if needs_review and body.review_id != review["review_id"]:
+        return {"status": "review_required", "qualification": review}
+
+    receipt = await db.scalar(select(LeadReceipt).where(LeadReceipt.proposal_id == deal_id))
+    if receipt is None:
+        receipt = LeadReceipt(key=deal_id, proposal_id=deal_id, source="manual",
+                              external_id=deal_id, fingerprint="")
+        db.add(receipt)
+    receipt.service = review["service"]
+    receipt.review = {**review, "override": needs_review}
 
     # Combine all sources into a single context document
     combined_sections = []
