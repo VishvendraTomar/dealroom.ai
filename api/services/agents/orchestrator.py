@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from config import API_DIR
+from config import API_DIR, settings
 from models.database import AnalysisState, Proposal, async_session
 
 logger = logging.getLogger(__name__)
@@ -81,7 +81,6 @@ def _load_cache(rfp_text: str) -> dict | None:
     """Load cached analysis results for this RFP, if available."""
     if not rfp_text or len(rfp_text.strip()) < 200:
         return None  # Never load cache for trivially short/empty RFP text
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
     cache_file = CACHE_DIR / f"{_rfp_hash(rfp_text)}.json"
     if cache_file.exists():
         try:
@@ -89,28 +88,11 @@ def _load_cache(rfp_text: str) -> dict | None:
             # Validate cached data has real modules (not just the prompt example)
             modules = cached.get("architect_result", {}).get("modules", [])
             if len(modules) < 2:
-                cache_file.unlink(missing_ok=True)
                 return None
             return cached
         except Exception:
             return None
     return None
-
-
-def _save_cache(rfp_text: str, data: dict):
-    """Save analysis results to cache."""
-    if not rfp_text or len(rfp_text.strip()) < 200:
-        return  # Don't cache results from trivially short/empty RFP text
-    # Don't cache if architect produced fewer than 2 modules (likely bad output)
-    modules = data.get("architect_result", {}).get("modules", [])
-    if len(modules) < 2:
-        return
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_file = CACHE_DIR / f"{_rfp_hash(rfp_text)}.json"
-    try:
-        cache_file.write_text(json.dumps(data, indent=2))
-    except Exception:
-        pass  # Non-critical — caching is best-effort
 
 
 async def _wait_for_ask_back(
@@ -289,7 +271,15 @@ async def run_analysis(session_id: str):
             await db.commit()
 
         # ── Check cache ─────────────────────────────────────
-        cached = _load_cache(rfp_text)
+        # Demo fixtures are keyed by text alone. Never replay them over user input.
+        cached = None
+        if settings.DEMO_MODE and not _interventions.get(session_id) and all(
+            value is None for value in (
+                proposal.budget_low, proposal.budget_high,
+                proposal.timeline_weeks_low, proposal.timeline_weeks_high,
+            )
+        ):
+            cached = _load_cache(rfp_text)
         if cached:
             await _replay_cached(session_id, cached)
             try:
@@ -755,25 +745,6 @@ async def run_analysis(session_id: str):
             events.append({"event": "agent_insight", "agent": "system", "text": f"Save note: {e}"})
 
         # ── Cache the results for future re-runs ─────────────
-        # Filter events to only cacheable ones (skip raw stream chunks)
-        try:
-            cacheable_events = [
-                e for e in events
-                if e.get("event") != "agent_stream"
-            ]
-            _save_cache(rfp_text, {
-                "events": cacheable_events,
-                "analyst_result": _make_serializable(analyst_result),
-                "architect_result": _make_serializable(architect_result),
-                "estimator_result": _make_serializable(estimator_result),
-                "devils_advocate_result": _make_serializable(devils_advocate_result),
-                "debate_history": _make_serializable_list(debate_history),
-                "evolution_trail": _make_serializable_list(evolution_trail),
-                "win_probability": win_prob,
-            })
-        except Exception:
-            pass  # Caching is best-effort
-
         # ── Phase complete (ALWAYS emitted) ───────────────────
         logger.info("[PIPELINE] TOTAL: %.1fs session=%s", time.monotonic() - t_pipeline, session_id)
         events.append({"event": "phase_complete", "phase": "war_room"})
